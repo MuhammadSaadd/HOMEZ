@@ -6,9 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "catalog:run": "tsx scripts/catalog/run.ts",
-    "catalog:enrich": "tsx scripts/catalog/enrich-products.ts"
+    "lint": "next lint"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.104.1",
