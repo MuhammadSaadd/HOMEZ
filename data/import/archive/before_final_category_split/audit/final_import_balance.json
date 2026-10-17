@@ -1,0 +1,35 @@
+{
+  "final_import_rows_total": 794,
+  "rows_per_category": {
+    "Small Appliances": 34,
+    "Coffee Machines": 146,
+    "Coffee": 614
+  },
+  "rows_per_subcategory": {
+    "Kitchen Machines": 1,
+    "Water Coolers & Filters": 3,
+    "Blenders & Mixers": 5,
+    "Juicers": 1,
+    "Specialty Appliances & Tools": 1,
+    "Toasters & Sandwich Makers": 2,
+    "Irons": 5,
+    "Kettles & Coffee Makers": 6,
+    "Food Processors & Grinders": 6,
+    "Vacuum Cleaners": 9,
+    "Fryers": 1,
+    "Coffee Capsules": 51,
+    "Coffee": 367,
+    "Espresso Coffee": 17,
+    "Filters": 5,
+    "Coffee Machines": 76,
+    "Beverages": 238
+  },
+  "rejected_bad_names_count": 365,
+  "rejected_price_issues_count": 213,
+  "final_coffee_count": 614,
+  "final_small_appliances_count": 34,
+  "final_coffee_machines_count": 146,
+  "final_spare_parts_count": 0,
+  "final_balanced_import_rows_total": 795,
+  "final_balanced_spare_parts_count": 1
+}

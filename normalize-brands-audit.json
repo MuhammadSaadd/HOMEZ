@@ -1,0 +1,35 @@
+{
+  "dryRun": false,
+  "scanned": 4146,
+  "wouldUpdate": 24,
+  "updated": 24,
+  "suppressed": 23,
+  "samples": {
+    "beforeAfter": [
+      "f68f120e-5805-4e36-937a-067f8bbf903b: \"Touch El-Zenouki\" → \"\"",
+      "7550d539-0364-4eb6-b46f-9203dbbb3f8c: \"Touch El-Zenouki\" → \"\"",
+      "01e85c59-d3ec-4d05-a1ff-b59a22a1bd28: \"Touch El-Zenouki\" → \"\"",
+      "769a493a-0d68-4a4e-881d-7298d33ca759: \"Touch El-Zenouki\" → \"\"",
+      "ebf13a4f-b55f-47ab-81ad-ae14f8e9818d: \"Deâ€™Longhi\" → \"De’Longhi\"",
+      "6f710fb8-eec4-4b31-b312-60af11250954: \"Touch El-Zenouki\" → \"\"",
+      "c2a6fcb8-83ab-48e2-a78d-940f761f27e8: \"TOSHIBAh\" → \"\"",
+      "41495f83-07c6-4650-a28e-cc1465c6f025: \"Touch El-Zenouki\" → \"\"",
+      "2e03e389-203a-44a0-9031-dcd254251e3b: \"Touch El-Zenouki\" → \"\"",
+      "56159c46-c720-4447-936d-c0b87765480b: \"Touch Elzenoky\" → \"\"",
+      "fa1d65be-a908-4255-9317-28229b225305: \"Black &amp; White\" → \"\"",
+      "2361915d-0d7f-40f1-a101-8133b2be3058: \"Touch El-Zenouki\" → \"\"",
+      "72091997-bac8-4c1f-b05a-a6c35e72fc37: \"Touch El-Zenouki\" → \"\"",
+      "b135ca8b-44d7-4486-924c-75a4d8bf85b3: \"Touch El-Zenouki\" → \"\"",
+      "68aaf984-86a5-4e49-8b22-b677088cf9fd: \"Touch El-Zenouki\" → \"\"",
+      "ac183030-fc7d-4307-b835-76739131d1b2: \"Black &amp; White\" → \"\"",
+      "7ed822b9-67d7-48d3-9278-f4cf099ed2b3: \"Touch El-Zenouki\" → \"\"",
+      "e8b116ee-f5c8-4528-b6e5-ab37d5a44345: \"Touch El-Zenouki\" → \"\"",
+      "04ac6c47-d991-4efb-b620-2a0cb0a4b408: \"Touch El-Zenouki\" → \"\"",
+      "b401ff41-c063-491f-81e2-aeb52f2b4a52: \"Touch El-Zenouki\" → \"\"",
+      "3e15bdc4-4f71-4839-8e8f-9d52ecbeb1d0: \"Touch El-Zenouki\" → \"\"",
+      "35f68fd4-5cd2-4bd7-8aed-a6275b7a2389: \"Touch El-Zenouki\" → \"\"",
+      "4d536ec7-5df1-4a8f-b572-2c35464f117e: \"Touch El-Zenouki\" → \"\"",
+      "8ebc6a3f-356c-4669-a9dc-0999c6ef2af3: \"Touch El-Zenouki\" → \"\""
+    ]
+  }
+}

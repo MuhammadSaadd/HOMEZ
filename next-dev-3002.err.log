@@ -1,0 +1,4 @@
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: EPERM: operation not permitted, rename 'D:\Website\.next\cache\webpack\client-development\2.pack.gz_' -> 'D:\Website\.next\cache\webpack\client-development\2.pack.gz'
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: Can't resolve 'D:\Website\node_modules\next\dist\build\webpack\loaders\next-client-pages-loader.js' in 'D:\Website'
+<w> while resolving 'D:\Website\node_modules\next\dist\build\webpack\loaders\next-client-pages-loader.js' in D:\Website as file
+<w>  at resolve commonjs D:\Website\node_modules\next\dist\build\webpack\loaders\next-client-pages-loader.js

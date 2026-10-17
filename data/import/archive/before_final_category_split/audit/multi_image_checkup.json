@@ -1,0 +1,37 @@
+{
+  "total_input_rows": 1286,
+  "multi_image_rows": 1286,
+  "single_image_rows": 9,
+  "rows_moved_to_review": 584,
+  "ready_rows": 683,
+  "review_rows": 580,
+  "do_not_activate_rows": 23,
+  "specs_complete": 94,
+  "specs_partial": 553,
+  "specs_missing": 639,
+  "products_with_2_plus_images": 1277,
+  "products_with_3_plus_images": 0,
+  "spare_parts_missing_compatibility": 2,
+  "category_distribution_by_activation_status": {
+    "Coffee Machines": {
+      "ready": 159,
+      "review": 7,
+      "do_not_activate": 0
+    },
+    "Coffee": {
+      "ready": 524,
+      "review": 511,
+      "do_not_activate": 0
+    },
+    "Small Appliances": {
+      "ready": 0,
+      "review": 60,
+      "do_not_activate": 23
+    },
+    "Spare Parts": {
+      "ready": 0,
+      "review": 2,
+      "do_not_activate": 0
+    }
+  }
+}

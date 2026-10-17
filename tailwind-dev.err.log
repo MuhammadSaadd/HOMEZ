@@ -1,0 +1,3148 @@
+ ⨯ ./src/data/categories.ts
+Error: Failed to read source code from D:\Website\src\data\categories.ts
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+
+Import trace for requested module:
+./src/data/categories.ts
+./src/components/layout/Footer.tsx
+ ⨯ ./src/data/categories.ts
+Error: Failed to read source code from D:\Website\src\data\categories.ts
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+
+Import trace for requested module:
+./src/data/categories.ts
+./src/components/layout/Footer.tsx
+ ⚠ ./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/components/layout/Footer.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Footer.tsx
+
+./src/components/layout/Header.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Header.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/components/layout/Footer.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Footer.tsx
+
+./src/components/layout/Header.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Header.tsx
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ src\components\layout\Header.tsx (125:16) @ categories
+ ⨯ TypeError: Cannot read properties of undefined (reading 'slice')
+    at Header (./src/components/layout/Header.tsx:342:104)
+digest: "324848110"
+[0m [90m 123 |[39m             [33m<[39m[33m/[39m[33mdiv[39m[33m>[39m[0m
+[0m [90m 124 |[39m             [33m<[39m[33mdiv[39m className[33m=[39m[32m"flex max-w-xl items-center gap-2 overflow-hidden text-xs font-bold text-gray-500"[39m[33m>[39m[0m
+[0m[31m[1m>[22m[39m[90m 125 |[39m               {categories[33m.[39mslice([35m0[39m[33m,[39m [35m5[39m)[33m.[39mmap((category) [33m=>[39m ([0m
+[0m [90m     |[39m                [31m[1m^[22m[39m[0m
+[0m [90m 126 |[39m                 [33m<[39m[33mLink[39m key[33m=[39m{category[33m.[39mid} href[33m=[39m{[32m`/products?category=${category.slug}`[39m} className[33m=[39m[32m"whitespace-nowrap hover:text-brand-700"[39m[33m>[39m[0m
+[0m [90m 127 |[39m                   {language [33m===[39m [32m'ar'[39m [33m?[39m category[33m.[39mnameAr [33m:[39m category[33m.[39mname}[0m
+[0m [90m 128 |[39m                 [33m<[39m[33m/[39m[33mLink[39m[33m>[39m[0m
+ ⨯ ./src/data/products.ts
+Error: Failed to read source code from D:\Website\src\data\products.ts
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+
+Import trace for requested module:
+./src/data/products.ts
+./src/app/(store)/page.tsx
+ ⨯ ./src/data/products.ts
+Error: Failed to read source code from D:\Website\src\data\products.ts
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+
+Import trace for requested module:
+./src/data/products.ts
+./src/app/(store)/page.tsx
+ ⚠ ./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/components/layout/Footer.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Footer.tsx
+
+./src/components/layout/Header.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Header.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/components/layout/Footer.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Footer.tsx
+
+./src/components/layout/Header.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Header.tsx
+ ⚠ ./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/components/layout/Footer.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Footer.tsx
+
+./src/components/layout/Header.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Header.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/components/layout/Footer.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Footer.tsx
+
+./src/components/layout/Header.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Header.tsx
+ ⚠ ./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/components/layout/Footer.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Footer.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/components/layout/Footer.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/layout/Footer.tsx
+ ⚠ ./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/CategoriesSection.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/CategoriesSection.tsx
+./src/app/(store)/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+ ⚠ ./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/components/home/HeroBanner.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/components/home/HeroBanner.tsx
+./src/app/(store)/page.tsx
+ ⚠ ./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/(store)/products/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'getProductById' is not exported from '@/data/products' (imported as 'getProductById').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/(store)/products/[id]/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/(store)/products/[id]/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+ ⚠ ./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'categories' is not exported from '@/data/categories' (imported as 'categories').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+
+./src/app/admin/dashboard/page.tsx
+Attempted import error: 'products' is not exported from '@/data/products' (imported as 'products').
+
+Import trace for requested module:
+./src/app/admin/dashboard/page.tsx
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, rename 'D:\Website\.next\cache\webpack\client-development\3.pack.gz_' -> 'D:\Website\.next\cache\webpack\client-development\3.pack.gz'
+<w> [webpack.cache.PackFileCacheStrategy] Restoring pack from D:\Website\.next\cache\webpack\client-development.pack.gz failed: TypeError: Cannot read properties of undefined (reading 'hasStartTime')
+<w> [webpack.cache.PackFileCacheStrategy] Restoring pack from D:\Website\.next\cache\webpack\client-development.pack.gz failed: TypeError: Cannot read properties of undefined (reading 'hasStartTime')
+<w> [webpack.cache.PackFileCacheStrategy] Restoring pack from D:\Website\.next\cache\webpack\client-development.pack.gz failed: TypeError: Cannot read properties of undefined (reading 'hasStartTime')
+<w> [webpack.cache.PackFileCacheStrategy] Restoring pack from D:\Website\.next\cache\webpack\client-development.pack.gz failed: TypeError: Cannot read properties of undefined (reading 'hasStartTime')
+<w> [webpack.cache.PackFileCacheStrategy] Restoring pack from D:\Website\.next\cache\webpack\client-development.pack.gz failed: TypeError: Cannot read properties of undefined (reading 'hasStartTime')
+[Error: ENOENT: no such file or directory, stat 'D:\Website\.next\cache\webpack\client-development\3.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Website\\.next\\cache\\webpack\\client-development\\3.pack.gz'
+}
+ ⨯ unhandledRejection: [Error: ENOENT: no such file or directory, stat 'D:\Website\.next\cache\webpack\client-development\3.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Website\\.next\\cache\\webpack\\client-development\\3.pack.gz'
+}
+ ⨯ unhandledRejection: [Error: ENOENT: no such file or directory, stat 'D:\Website\.next\cache\webpack\client-development\3.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Website\\.next\\cache\\webpack\\client-development\\3.pack.gz'
+}
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, stat 'D:\Website\.next\cache\webpack\client-development\3.pack.gz'
+[Error: ENOENT: no such file or directory, stat 'D:\Website\.next\cache\webpack\client-development\0.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Website\\.next\\cache\\webpack\\client-development\\0.pack.gz'
+}
+ ⨯ unhandledRejection: [Error: ENOENT: no such file or directory, stat 'D:\Website\.next\cache\webpack\client-development\0.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Website\\.next\\cache\\webpack\\client-development\\0.pack.gz'
+}
+ ⨯ unhandledRejection: [Error: ENOENT: no such file or directory, stat 'D:\Website\.next\cache\webpack\client-development\0.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Website\\.next\\cache\\webpack\\client-development\\0.pack.gz'
+}
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, stat 'D:\Website\.next\cache\webpack\client-development\0.pack.gz'
+ ⨯ ./src/components/layout/Header.tsx
+Error: Failed to read source code from D:\Website\src\components\layout\Header.tsx
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+
+Import trace for requested module:
+./src/components/layout/Header.tsx
+ ⨯ ./src/components/home/AnnouncementBar.tsx
+Error: Failed to read source code from D:\Website\src\components\home\AnnouncementBar.tsx
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+
+Import trace for requested module:
+./src/components/home/AnnouncementBar.tsx
+./src/components/layout/Header.tsx
+ ⨯ ./src/components/layout/Header.tsx
+Error: Failed to read source code from D:\Website\src\components\layout\Header.tsx
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+
+Import trace for requested module:
+./src/components/layout/Header.tsx
+ ⨯ ./src/components/ui/PaymentBadges.tsx
+Error: Failed to read source code from D:\Website\src\components\ui\PaymentBadges.tsx
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+
+Import trace for requested module:
+./src/components/ui/PaymentBadges.tsx
+./src/components/layout/Footer.tsx
+ ⨯ ./src/components/layout/Footer.tsx
+Error: Failed to read source code from D:\Website\src\components\layout\Footer.tsx
+
+Caused by:
+    The system cannot find the file specified. (os error 2)
+
+Import trace for requested module:
+./src/components/layout/Footer.tsx

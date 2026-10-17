@@ -1,0 +1,93 @@
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, lstat 'D:\Website\.next\server\app\(store)\products\page.js'
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Resolving '../../../../.next/server/app/(store)/products/page' in D:\Website\node_modules\next\dist\server for build dependencies doesn't lead to expected result 'D:\Website\.next\server\app\(store)\products\page.js', but to 'Error: Can't resolve '../../../../.next/server/app/(store)/products/page' in 'D:\Website\node_modules\next\dist\server'' instead. Resolving dependencies are ignored for this path.
+<w>  at resolve commonjs file ../../../../.next/server/app/(store)/products/page (expected D:\Website\.next\server\app\(store)\products\page.js)
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\require.js
+<w>  at file D:\Website\node_modules\next\dist\server\require.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\handle-externals.js
+<w>  at file D:\Website\node_modules\next\dist\build\handle-externals.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at resolve commonjs D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, lstat 'D:\Website\.next\server\app\(store)\products\page.js'
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Resolving '../../../../.next/server/app/(store)/products/page' in D:\Website\node_modules\next\dist\server for build dependencies doesn't lead to expected result 'D:\Website\.next\server\app\(store)\products\page.js', but to 'Error: Can't resolve '../../../../.next/server/app/(store)/products/page' in 'D:\Website\node_modules\next\dist\server'' instead. Resolving dependencies are ignored for this path.
+<w>  at resolve commonjs file ../../../../.next/server/app/(store)/products/page (expected D:\Website\.next\server\app\(store)\products\page.js)
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\require.js
+<w>  at file D:\Website\node_modules\next\dist\server\require.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\plugins\flight-client-entry-plugin.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\plugins\flight-client-entry-plugin.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack-config.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack-config.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at resolve commonjs D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, lstat 'D:\Website\.next\server\app\(store)\products\page.js'
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Resolving '../../../../.next/server/app/(store)/products/page' in D:\Website\node_modules\next\dist\server for build dependencies doesn't lead to expected result 'D:\Website\.next\server\app\(store)\products\page.js', but to 'Error: Can't resolve '../../../../.next/server/app/(store)/products/page' in 'D:\Website\node_modules\next\dist\server'' instead. Resolving dependencies are ignored for this path.
+<w>  at resolve commonjs file ../../../../.next/server/app/(store)/products/page (expected D:\Website\.next\server\app\(store)\products\page.js)
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\require.js
+<w>  at file D:\Website\node_modules\next\dist\server\require.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\loaders\next-app-loader.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\loaders\next-app-loader.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\compiled\loader-runner\LoaderRunner.js
+<w>  at file D:\Website\node_modules\next\dist\compiled\loader-runner\LoaderRunner.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\compiled\webpack\bundle5.js
+<w>  at file D:\Website\node_modules\next\dist\compiled\webpack\bundle5.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\compiled\webpack\webpack.js
+<w>  at file D:\Website\node_modules\next\dist\compiled\webpack\webpack.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\plugins\define-env-plugin.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\plugins\define-env-plugin.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\swc\index.js
+<w>  at file D:\Website\node_modules\next\dist\build\swc\index.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at resolve commonjs D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, lstat 'D:\Website\.next\server\vendor-chunks'
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Resolving './vendor-chunks/iceberg-js' in D:\Website\.next\server for build dependencies doesn't lead to expected result 'D:\Website\.next\server\vendor-chunks\iceberg-js.js', but to 'Error: Can't resolve './vendor-chunks/iceberg-js' in 'D:\Website\.next\server'' instead. Resolving dependencies are ignored for this path.
+<w>  at resolve commonjs file ./vendor-chunks/iceberg-js (expected D:\Website\.next\server\vendor-chunks\iceberg-js.js)
+<w>  at file dependencies D:\Website\.next\server\webpack-runtime.js
+<w>  at file D:\Website\.next\server\webpack-runtime.js
+<w>  at file dependencies D:\Website\.next\server\app\(store)\products\page.js
+<w>  at file D:\Website\.next\server\app\(store)\products\page.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\require.js
+<w>  at file D:\Website\node_modules\next\dist\server\require.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\plugins\flight-client-entry-plugin.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\plugins\flight-client-entry-plugin.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack-config.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack-config.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at resolve commonjs D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Resolving './vendor-chunks/tslib' in D:\Website\.next\server for build dependencies doesn't lead to expected result 'D:\Website\.next\server\vendor-chunks\tslib.js', but to 'Error: Can't resolve './vendor-chunks/tslib' in 'D:\Website\.next\server'' instead. Resolving dependencies are ignored for this path.
+<w>  at resolve commonjs file ./vendor-chunks/tslib (expected D:\Website\.next\server\vendor-chunks\tslib.js)
+<w>  at file dependencies D:\Website\.next\server\webpack-runtime.js
+<w>  at file D:\Website\.next\server\webpack-runtime.js
+<w>  at file dependencies D:\Website\.next\server\app\(store)\products\page.js
+<w>  at file D:\Website\.next\server\app\(store)\products\page.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\require.js
+<w>  at file D:\Website\node_modules\next\dist\server\require.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file D:\Website\node_modules\next\dist\server\load-components.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file D:\Website\node_modules\next\dist\build\utils.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\plugins\flight-client-entry-plugin.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\plugins\flight-client-entry-plugin.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack-config.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack-config.js
+<w>  at file dependencies D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at file D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js
+<w>  at resolve commonjs D:\Website\node_modules\next\dist\build\webpack\loaders\next-swc-loader.js

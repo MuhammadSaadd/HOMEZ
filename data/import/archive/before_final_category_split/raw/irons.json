@@ -1,0 +1,231 @@
+{
+  "input": {
+    "url": "https://btech.com/en/c/small-home-appliances/irons",
+    "category": "Small Appliances",
+    "subcategory": "Irons",
+    "maxProducts": 50
+  },
+  "found": 20,
+  "products": [
+    {
+      "name": "kenwood steam iron 2200w stp60000wb",
+      "brand": "Kenwood Steam Iron , 2200 Watt , White Blue - STP60WB",
+      "model": "IRON-2200W",
+      "price": "1550",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/kenwood-steam-iron-2200w-stp60000wb?offering_id=64695a4c-e891-4b33-9f85-72b7c003b16c",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F4%2F3%2F4%2Fa%2F434acaaf019576a9620ccdadbbaba34279fccad7_81isgi9ftil._ac_sl1500_.jpeg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "5125e2cc ed4a 4568 a7b8 79cf2145ef79",
+      "brand": "Tornado Steam Iron , 2000 Watt , Blue White - TST-2000D",
+      "model": "ED4A",
+      "price": "1384",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/5125e2cc-ed4a-4568-a7b8-79cf2145ef79?offering_id=007fdf53-e3fd-43ac-a731-6a379a9ecebf",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F4%2Fd%2Fe%2F7%2F4de740038116cbcbe6c433d2f4bfecf77ce44dc3_Screenshot_2026_02_23_105253.png&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "37261b0c 1200 41ba 8962 5b98eecd9ddd",
+      "brand": "Tornado Steam Iron , 2200 Watt , Multi Color - TST-2200NC",
+      "model": "",
+      "price": "1950",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/37261b0c-1200-41ba-8962-5b98eecd9ddd?offering_id=91948eef-e1be-4796-b7d5-a714038af579",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2Fc%2F0%2F0%2Fa%2Fc00a735bcb3452982425eef34b8e68263dec5828_41QZOflRUxL._AC_.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "kenwood steam iron 250ml 2000w purple stp46000wp",
+      "brand": "Kenwood Steam Iron , 2000 Watt , Purple - STP46000WP",
+      "model": "IRON-250ML",
+      "price": "1148",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/kenwood-steam-iron-250ml-2000w-purple-stp46000wp?offering_id=7af236e8-7ff8-434c-b164-49b3721cb933",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2Fa%2F4%2F9%2F6%2Fa496a647be8e030a07d76ea6bbb6cc23fcabacd0_hqzvmb6_fky0zd8onf5x1aas.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "tornado steam iron 300ml 1800 watt multi color tst 1800nt",
+      "brand": "Tornado Steam Iron , 1800 Watt , Multi Color - TST-1800NT",
+      "model": "IRON-300ML",
+      "price": "1234",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/tornado-steam-iron-300ml-1800-watt-multi-color-tst-1800nt?offering_id=2278d001-3fc6-4cdb-b9b4-9201be88bc64",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2Fc%2F4%2Fe%2F7%2Fc4e77e1471752bd677a54ff931581b816d5b00cd_tornado_steam_iron_1800_watt_teflon_soleplate_red_blue_tst_1800nt.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "philips steam iron 250ml 1800 watt white purple dst1020 30",
+      "brand": "Philips Steam Iron , 1800 Watt , White Purple - DST1020-30",
+      "model": "IRON-250ML",
+      "price": "1399",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/philips-steam-iron-250ml-1800-watt-white-purple-dst1020-30?offering_id=1a800be3-e8f0-4cb5-b605-317715ab97ee",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2Fa%2F0%2F0%2Fe%2Fa00e2ae63b71478b926302d4b86f7f83612a88dd_vrs_9784c791823ce2965e91a9acd3f6ece3494aa25a_1.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "tornado steam iron 1800w 300ml baby blue tst 1800l",
+      "brand": "Tornado Steam Iron , 1800 Watt , Baby Blue - TST-1800L",
+      "model": "IRON-1800W",
+      "price": "1499",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/tornado-steam-iron-1800w-300ml-baby-blue-tst-1800l?offering_id=d7e04e9c-b1dd-4ee4-8de2-68c050ad6c75",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2Fc%2Fd%2F6%2F5%2Fcd658cae1faa406692151fe0228cb960271e7b76_tornado_steam_iron_1800_watt_teflon_soleplate_yellow_baby_blue_tst_1800l.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "mienta steam iron 400ml 2400 watt black si181640a",
+      "brand": "Mienta Steam Iron , 2400 Watt , Black - SI181640A",
+      "model": "IRON-400ML",
+      "price": "1354",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/mienta-steam-iron-400ml-2400-watt-black-si181640a?offering_id=fee25004-0abc-4144-8c94-a40fa33868fc",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F7%2F0%2Fb%2F6%2F70b6c0b9b91ed9955a56b12976d0513c6e047c23_el1131317blk.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "tornado steam iron 300ml 2400 watt multi color tst 2400nc",
+      "brand": "Tornado Steam Iron , 2400 Watt , Multi Color - TST-2400NC",
+      "model": "IRON-300ML",
+      "price": "2250",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/tornado-steam-iron-300ml-2400-watt-multi-color-tst-2400nc?offering_id=4be74217-99a7-4f26-a683-c31549384efa",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F0%2Fe%2F0%2Fb%2F0e0bd83a35d4088bdeb5e63afdf282fc7d667014_tornado_steam_iron_2400_watt_ceramic_soleplate_rose_violet_tst_2400nc.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "tefal express steam steam iron 2200 watt fv2831e2 blue",
+      "brand": "Tefal Express Steam Steam Iron , 2200 Watt , White Blue - FV2831E2",
+      "model": "IRON-2200",
+      "price": "1584",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/tefal-express-steam-steam-iron-2200-watt-fv2831e2-blue?offering_id=891deb61-3eef-4f00-8d5d-1a545898d787",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F3%2F4%2F9%2F3%2F349399d0ab8699c17c03b32dcbf92014f609d418_0476a824b12a67f5d851d7a914978ec1dae3b52c53b6572f771334e2c8171e2e.jpeg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "ultra steam iron 300ml 2100 watt white red ui2100srw1",
+      "brand": "Ultra Steam Iron , 2100 Watt , White Red - UI2100SRW1",
+      "model": "IRON-300ML",
+      "price": "20",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/ultra-steam-iron-300ml-2100-watt-white-red-ui2100srw1?offering_id=4bcd5407-647d-459c-8c30-5bcbf8329185",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F2%2Ff%2Fa%2F9%2F2fa9f7c31888eb03753874bb7240107c8d5e7d1b__2_1_1_.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "a3f8d13b debe 4045 9b90 f2e0aa022451",
+      "brand": "Ultra Steam Iron , 2400 Watt , Blue White - UI24BKSE2",
+      "model": "A3F8D13B",
+      "price": "20",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/a3f8d13b-debe-4045-9b90-f2e0aa022451?offering_id=8d896277-1395-4dd1-b974-2ac94a7e62bd",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F3%2F3%2F1%2F2%2F3312d712fc41e6c0885f22e8229f107293998be8_Picture1.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "95d22ccd bb03 42c7 8a79 06105bdd5713",
+      "brand": "Ultra Steam Iron , 1500 Watt , Blue White - UI15WLE2",
+      "model": "BB03",
+      "price": "20",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/95d22ccd-bb03-42c7-8a79-06105bdd5713?offering_id=956e4bde-0845-4afe-9af1-bcfa7844bc0b",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F6%2F3%2F4%2F0%2F6340462bcc81e0dc02fddc9e327e92505fffe3ea_57ec86d4e1ba41c92c6aa20660c5f1d110e5564852c562334a91ba8275c5d898_copy.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "ultra steam iron 300ml 1500w red ui15rwe1",
+      "brand": "Ultra Steam Iron , 1500 Watt , Red - UI15RWE1",
+      "model": "IRON-300ML",
+      "price": "20",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/ultra-steam-iron-300ml-1500w-red-ui15rwe1?offering_id=85b739b6-68a4-4750-a7ca-d270d4327a33",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F0%2F9%2F9%2Fd%2F099dfc5f3cf86d63f3836ee4279de875c861d0b0_6da1e9ec16970e34be2e8f83c87c59633c5153ec9b80b3302c23039afb4ae618.jpeg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "panasonic steam iron 1800w purple nim300t",
+      "brand": "Panasonic Steam Iron , 1800 Watt , Violet - NI-M300T",
+      "model": "IRON-1800W",
+      "price": "1799",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/panasonic-steam-iron-1800w-purple-nim300t?offering_id=8740c5e3-2504-45ba-88d4-2ea9f28f9aad",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2Fa%2F9%2F1%2F9%2Fa919842f827a7482504155a6a3feea291cc86e0f_ni_m300tvtm_variation_image_for_see_all_1global_1_mi_en.png&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "e641bba6 c502 4264 bee3 81ea74c27c6b",
+      "brand": "Black + Decker Garment Steamer , 2 Liter , 2000 Watt , White Rose Gold - GSTD2075",
+      "model": "E641BBA6",
+      "price": "9749",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/e641bba6-c502-4264-bee3-81ea74c27c6b?offering_id=9159dba1-e8e1-4979-9a21-398f4d566347",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F5%2Fe%2Fe%2F4%2F5ee45e0f6de444f85b5c1ba75f35c67def652314_bb52102c69eed037e30d65740c2e5bcdb018d6479c2cf0ca2f86930d0160f776_copy.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "severin steam iron 0 2 liters 2400 watt white and violet ba 3243",
+      "brand": "Severin Steam Iron , 2400 Watt , White Violet - BA 3243",
+      "model": "BA-3243",
+      "price": "2144",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/severin-steam-iron-0-2-liters-2400-watt-white-and-violet-ba-3243?offering_id=0b2cb067-ae31-4c8a-b4ce-f6ba5943ec7c",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F4%2F9%2F2%2F6%2F4926459bff29ed718c5a59e5ccf95180d219a00d_Capture.JPG&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "a63f2248 c1fc 47a3 bf98 5fa7728992cc",
+      "brand": "Braun TexStyle 3 Steam Iron , 2000 Watt , White Blue - TS 340 C",
+      "model": "A63F2248",
+      "price": "2840",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/a63f2248-c1fc-47a3-bf98-5fa7728992cc?offering_id=65e5169e-226c-471b-a90d-fba2362de34e",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F4%2F7%2F9%2F7%2F47975368138da1819bd3f2f6f1b0e893e2e900cc_braun_tex_style_3_ts_340c_steamm_iron_1_hero1.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "f72c8d46 ebf6 4b3b a193 754c45fb8259",
+      "brand": "Fresh Steam Iron , 2000 Watt , White and Blue",
+      "model": "F72C8D46",
+      "price": "1899",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/f72c8d46-ebf6-4b3b-a193-754c45fb8259?offering_id=49f2dd06-ea86-459e-920a-9dc36435a3d6",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2Fa%2F7%2F0%2F0%2Fa7002758ea7f80e339c82a957c58220bb1905085__2200.jpg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    },
+    {
+      "name": "black decker steam iron 1750w white and blue x1750 b5",
+      "brand": "Black + Decker Steam Iron , 1750 Watt , White Blue - X1750-B5",
+      "model": "IRON-1750W",
+      "price": "1924",
+      "description": "",
+      "reference_url": "https://btech.com/en/p/black-decker-steam-iron-1750w-white-and-blue-x1750-b5?offering_id=ce3de0cd-c539-4edf-81f6-d8507c2e6303",
+      "image_source_url": "https://btech.com/_next/image?url=https%3A%2F%2Fdwecxxryy5p59.cloudfront.net%2Fcatalogs%2F4%2F4%2F9%2Fa%2F449af5956a0509ac11eae3bd7ac40c120f7ca630_480wx480h_1943760_main_11zon.jpeg&w=640&q=75",
+      "category": "Small Appliances",
+      "subcategory": "Irons"
+    }
+  ]
+}

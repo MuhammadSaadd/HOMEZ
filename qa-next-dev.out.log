@@ -1,0 +1,19 @@
+
+> appliance-store-eg@0.1.0 dev
+> next dev -p 3000
+
+  ▲ Next.js 14.2.3
+  - Local:        http://localhost:3000
+  - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 4.1s
+ ○ Compiling /src/middleware ...
+ ✓ Compiled /src/middleware in 1421ms (77 modules)
+ ○ Compiling /products ...
+ ✓ Compiled /products in 8.6s (775 modules)
+ ✓ Compiled in 476ms (380 modules)
+ ✓ Compiled in 566ms (380 modules)
+ ✓ Compiled in 367ms (380 modules)
+ ✓ Compiled in 320ms (380 modules)
+ ✓ Compiled in 649ms (380 modules)

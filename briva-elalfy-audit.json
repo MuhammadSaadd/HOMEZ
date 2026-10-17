@@ -1,0 +1,31 @@
+[
+  {
+    "id": "717d4bf6-7ca0-4a77-bc3b-b1dec4f91120",
+    "status": "unmatched-product",
+    "combined": "BRIVA GRINDER PLUS C60 BRIVA GRINDER PLUS C60 BRIVA GRINDER PLUS C60",
+    "score": 0.6666666666666666
+  },
+  {
+    "id": "77f97abf-24fb-4f3e-89ad-29484989d603",
+    "status": "unmatched-product",
+    "combined": "BRIVA GRINDER AF 74 BRIVA GRINDER AF 74 BRIVA GRINDER AF 74",
+    "score": 0.5
+  },
+  {
+    "id": "faefd199-fb03-4b17-8377-f52cd92b4d57",
+    "status": "unmatched-product",
+    "combined": "BRIVA GRINDER PRO C40 BRIVA GRINDER PRO C40 BRIVA GRINDER PRO C40",
+    "score": 0.5
+  },
+  {
+    "id": "dc307711-3ddd-4399-93e1-308cd8b5a758",
+    "status": "unmatched-product",
+    "combined": "BRIVA KNEADING MACHINE STEEL MASTER 1800 BRIVA KNEADING MACHINE STEEL MASTER 1800 BRIVA KNEADING MACHINE STEEL MASTER 1800",
+    "score": 0.5
+  },
+  {
+    "id": "78973b06-04e0-47cd-b7b7-26863ebea7d6",
+    "status": "skipped-has-image",
+    "matched": "BRIVA BARISTA DUAL BOILER"
+  }
+]

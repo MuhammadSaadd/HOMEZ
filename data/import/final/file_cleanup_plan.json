@@ -1,0 +1,319 @@
+{
+  "generated_at": "2026-04-29T02:10:12.461Z",
+  "keep_files": [
+    "data/import/final/coffee_final_ready.csv",
+    "data/import/final/coffee_machines_final_ready.csv",
+    "data/import/final/small_appliances_final_ready.csv",
+    "data/import/final/import_readiness_audit.json",
+    "data/import/final/FINAL_IMPORT_INSTRUCTIONS.md"
+  ],
+  "archive_files": [
+    {
+      "file": "data/import/audit/image_audit.csv",
+      "reason": "Audit artifact; keep archived for traceability."
+    },
+    {
+      "file": "data/import/audit/rejected_products.csv",
+      "reason": "Audit artifact; keep archived for traceability."
+    },
+    {
+      "file": "data/import/batches/all_products_missing_images.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/batches/all_products_needs_review.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/all_products_ready.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/batches/bad_names.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/batches/coffee_import_ready.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/batches/coffee_machines_import_ready.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/batches/import_ready_balanced.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/import_ready_clean.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/batches/import_ready_final_clean.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/import_ready_final_multi_image.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/import_ready_final.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/import_ready_multi_image_review.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/import_ready_review.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_coffee_all.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_coffee_machines_all.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_coffee_machines_ready.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_coffee_ready.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_small_appliances_all.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_small_appliances_needs_review.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_small_appliances_ready.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_spare_parts_all.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_spare_parts_needs_review.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/master_spare_parts_ready.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/pricing_review_required.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/pricing_warnings.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/batches/small_appliances_import_ready.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/batches/spare_parts_import_ready.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/batches/spare_parts_needs_review.csv",
+      "reason": "Intermediate/legacy batch output; keep out of final import set."
+    },
+    {
+      "file": "data/import/batches/spare_parts_recovered_ready.csv",
+      "reason": "Not part of final category-ready import."
+    },
+    {
+      "file": "data/import/final/health_care_final_ready.csv",
+      "reason": "Valid future phase ready file; hold for later import wave."
+    },
+    {
+      "file": "data/import/final/personal_care_final_ready.csv",
+      "reason": "Valid future phase ready file; hold for later import wave."
+    },
+    {
+      "file": "data/import/final/rejected/final_bad_images.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/rejected/final_bad_pricing.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/rejected/final_category_mismatch.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/rejected/final_duplicates_removed.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/rejected/final_rejected_rows.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/review/coffee_machines_review.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/review/coffee_review.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/review/health_care_review.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/review/personal_care_review.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/review/small_appliances_review.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/review/spare_parts_review.csv",
+      "reason": "Review/rejected set, not for ready import."
+    },
+    {
+      "file": "data/import/final/spare_parts_final_ready.csv",
+      "reason": "Valid future phase ready file; hold for later import wave."
+    }
+  ],
+  "delete_candidates": [
+    {
+      "file": "data/import/audit/image_audit.csv",
+      "reason": "Duplicate of archived audit artifact."
+    },
+    {
+      "file": "data/import/audit/rejected_products.csv",
+      "reason": "Duplicate of archived audit artifact."
+    },
+    {
+      "file": "data/import/batches/all_products_missing_images.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/all_products_needs_review.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/all_products_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/bad_names.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/coffee_import_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/coffee_machines_import_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/import_ready_balanced.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/import_ready_clean.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/import_ready_final_clean.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/import_ready_final_multi_image.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/import_ready_final.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/import_ready_multi_image_review.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/import_ready_review.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_coffee_all.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_coffee_machines_all.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_coffee_machines_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_coffee_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_small_appliances_all.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_small_appliances_needs_review.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_small_appliances_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_spare_parts_all.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_spare_parts_needs_review.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/master_spare_parts_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/pricing_review_required.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/pricing_warnings.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/small_appliances_import_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/spare_parts_import_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/spare_parts_needs_review.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    },
+    {
+      "file": "data/import/batches/spare_parts_recovered_ready.csv",
+      "reason": "Already represented in data/import/archive snapshot."
+    }
+  ],
+  "reason": "Conservative plan: keep final ready set for import, archive intermediate/audit datasets, and only mark duplicates as delete candidates."
+}

@@ -1,0 +1,66 @@
+
+> appliance-store-eg@0.1.0 dev
+> next dev -p 3002
+
+  ▲ Next.js 14.2.3
+  - Local:        http://localhost:3002
+
+ ✓ Starting...
+ ✓ Ready in 2.9s
+ ○ Compiling / ...
+ ✓ Compiled / in 4.1s (683 modules)
+ GET / 200 in 4563ms
+ ✓ Compiled in 1259ms (343 modules)
+ ○ Compiling /products ...
+ ✓ Compiled /products in 3s (672 modules)
+ GET /products 200 in 3873ms
+ ✓ Compiled /admin/dashboard in 276ms (701 modules)
+ GET /admin/dashboard 200 in 455ms
+ GET / 200 in 112ms
+ GET /products 200 in 125ms
+ GET /admin/dashboard 200 in 29ms
+ ✓ Compiled in 17ms
+ ✓ Compiled in 227ms (347 modules)
+ ✓ Compiled in 504ms (347 modules)
+ ✓ Compiled in 357ms (361 modules)
+ ✓ Compiled in 179ms (361 modules)
+ ✓ Compiled in 303ms (361 modules)
+ ✓ Compiled in 243ms (361 modules)
+ ✓ Compiled in 207ms (361 modules)
+ ✓ Compiled in 236ms (362 modules)
+ ✓ Compiled in 447ms (362 modules)
+ ✓ Compiled in 290ms (348 modules)
+ ✓ Compiled in 247ms (362 modules)
+ ✓ Compiled in 174ms (362 modules)
+ ✓ Compiled in 162ms (362 modules)
+ ✓ Compiled in 196ms (362 modules)
+ ✓ Compiled in 305ms (362 modules)
+ ✓ Compiled in 275ms (362 modules)
+ ✓ Compiled in 230ms (362 modules)
+ ✓ Compiled in 242ms (358 modules)
+ ✓ Compiled /categories in 458ms (310 modules)
+ ✓ Compiled in 556ms (357 modules)
+ GET /checkout 200 in 1439ms
+ GET /categories 200 in 1328ms
+ GET /cart 200 in 1466ms
+ GET /products 200 in 1561ms
+ GET / 200 in 1479ms
+ ✓ Compiled /privacy-policy in 219ms (370 modules)
+ ✓ Compiled in 349ms (360 modules)
+ GET /privacy-policy 200 in 966ms
+ GET /admin/categories 200 in 996ms
+ GET /admin/products 200 in 1000ms
+ GET /admin/orders 200 in 1004ms
+ GET /admin/dashboard 200 in 1096ms
+ ○ Compiling /return-policy ...
+ ✓ Compiled /return-policy in 585ms (746 modules)
+ GET /terms 200 in 667ms
+ GET /return-policy 200 in 648ms
+ GET / 200 in 159ms
+ ✓ Compiled /_not-found in 285ms (723 modules)
+ GET /_next/static/css/app/layout.css?v=1777130607396 404 in 410ms
+ GET /_next/static/chunks/app-pages-internals.js 404 in 412ms
+ GET /_next/static/chunks/app/(store)/layout.js 404 in 398ms
+ GET /_next/static/chunks/app/(store)/page.js 404 in 414ms
+ GET /_next/static/chunks/main-app.js?v=1777130607396 404 in 418ms
+ ✓ Compiled in 535ms (374 modules)

@@ -1,0 +1,14 @@
+{
+  "summary": {
+    "dryRun": true,
+    "totalProducts": 4200,
+    "storefrontVisibleBefore": 4091,
+    "matchedNoUsableImage": 0,
+    "brivaMatched": 0,
+    "nonBrivaMatched": 0,
+    "updated": 0,
+    "remainingNoImageVisible": 0,
+    "errors": []
+  },
+  "rows": []
+}

@@ -1,0 +1,77 @@
+{
+  "input": {
+    "url": "https://www.cafelax.com/collections/coffee-accessories",
+    "category": "Coffee",
+    "subcategory": "Coffee Accessories",
+    "source": "Cafelax",
+    "maxProducts": 10000
+  },
+  "found": 5,
+  "products": [
+    {
+      "name": "Coffee Needle Distributor With Wooden Base",
+      "brand": "CAFELAX",
+      "model": "7892365464",
+      "price": "399.00",
+      "description": "Coffee Needle Distributor With Wooden Base",
+      "reference_url": "https://www.cafelax.com/products/beanwrap-coffee-needle-distributor-with-wooden-base",
+      "image_source_url": "https://cdn.shopify.com/s/files/1/0677/2939/1906/files/10_37de7e9c-ffb5-4d48-995c-83a40bc686c5.png?v=1738180567",
+      "category": "Coffee",
+      "subcategory": "Coffee Accessories",
+      "source": "Cafelax",
+      "canonical_slug": "beanwrap-coffee-needle-distributor-with-wooden-base"
+    },
+    {
+      "name": "Delonghi Double-Wall Latte Macchiato Glasses - Set of 2 - 220ml",
+      "brand": "Delonghi",
+      "model": "8004399324795 , 8004399324794",
+      "price": "1999.00",
+      "description": "Savor your latte macchiato in style with Delonghi’s Double-Wall Latte Macchiato Glasses. This set of two keeps your drink perfectly layered and at the ideal temperature, while the exterior stays cool. With a sleek design, these glasses add elegance to every sip. Perfect for latte lovers who appreciate both form and function.",
+      "reference_url": "https://www.cafelax.com/products/delonghi-double-wall-latte-macchiato-glasses-set-of-2",
+      "image_source_url": "https://cdn.shopify.com/s/files/1/0677/2939/1906/files/1_ddb956f0-3c66-429c-90e5-616a6b1af9b4.png?v=1738180842",
+      "category": "Coffee",
+      "subcategory": "Coffee Accessories",
+      "source": "Cafelax",
+      "canonical_slug": "delonghi-double-wall-latte-macchiato-glasses-set-of-2"
+    },
+    {
+      "name": "Delonghi Connoisseur Collection Double-Wall Thermo Glasses - Set of 6 Mixed",
+      "brand": "Delonghi",
+      "model": "8004399329973",
+      "price": "6990.00",
+      "description": "The Connoisseur Glass Gift collection features two each of espresso, cappuccino and latte glasses. Made from hand-blown borosilicate glass, these beautiful glasses keep your drinks hot for longer, whilst displaying your Barista quality results beautifully. A beautiful gift any coffee lover would love to receive. Made of borosilicate, hand-blown glass. Thermal properties help keep your coffee warm longer. Comfortable to hold, condensation free. 2 Espresso: 90 ml capacity - 2 Cappuccino: 270 ml capacity – 2 Lattemacchiato: 330 ml capacity. Dishwasher safe. Strong, beautiful box, perfect for gifting.",
+      "reference_url": "https://www.cafelax.com/products/delonghi-connoisseur-collection-double-wall-thermo-glasses-set-of-6-mixed",
+      "image_source_url": "https://cdn.shopify.com/s/files/1/0677/2939/1906/files/171_e60bec0d-9f0b-4b0e-9628-c83f2d6b0dd9.png?v=1738181762",
+      "category": "Coffee",
+      "subcategory": "Coffee Accessories",
+      "source": "Cafelax",
+      "canonical_slug": "delonghi-connoisseur-collection-double-wall-thermo-glasses-set-of-6-mixed"
+    },
+    {
+      "name": "Delonghi Travel Mug 705ml",
+      "brand": "Delonghi",
+      "model": "8004399028692",
+      "price": "2990.00",
+      "description": "Made of high-quality stainless steel, plastic and silicone. Double-wall vacuumed structure, keeps hot and cold drinks at their ideal temperature for longer. Safe and watertight lid. Spill and leak proof for easy transportation. One-click opening provides quick and easy access. The mug is wrapped in a non-slip silicone sleeve for comfortable carrying. Fits nicely in the car's cup holder.",
+      "reference_url": "https://www.cafelax.com/products/delonghi-travel-mug-silver-705ml",
+      "image_source_url": "https://cdn.shopify.com/s/files/1/0677/2939/1906/files/DLSC083-2.jpg?v=1754404675",
+      "category": "Coffee",
+      "subcategory": "Coffee Accessories",
+      "source": "Cafelax",
+      "canonical_slug": "delonghi-travel-mug-silver-705ml"
+    },
+    {
+      "name": "Delonghi Double-Wall Amricano Glasses - Set of 2 - 480ml",
+      "brand": "Delonghi",
+      "model": "8004399020740",
+      "price": "2999.00",
+      "description": "New original DeLonghi product 2x glasses set Product features Made of hand blown borosilicate glass. Double wall, the bicchiere stays cool on the outside even with a hot drink. The thermal properties ensure that your drinks stay hot or cold for much longer. Can be used with both cold and hot drinks Comfortable to hold and free of condensation. Capacity: 490 ml Dishwasher safe. Can be used in a microwave oven. Dimensions External diameter 90mm Height 140mm",
+      "reference_url": "https://www.cafelax.com/products/delonghi-2x-glasses-glass-borosilicate-double-wall-thermal-490ml-formal",
+      "image_source_url": "https://cdn.shopify.com/s/files/1/0677/2939/1906/files/47_0a25c1b0-d032-4d9a-b140-ecc9cc1c9fed.png?v=1747327003",
+      "category": "Coffee",
+      "subcategory": "Coffee Accessories",
+      "source": "Cafelax",
+      "canonical_slug": "delonghi-2x-glasses-glass-borosilicate-double-wall-thermal-490ml-formal"
+    }
+  ]
+}

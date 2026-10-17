@@ -1,0 +1,2 @@
+export const ADMIN_JSON_BODY_MAX_BYTES = 64 * 1024;
+export const ADMIN_BULK_JSON_MAX_BYTES = 2 * 1024 * 1024;

@@ -1,0 +1,12 @@
+{
+  "total_products_extracted_raw": 4318,
+  "total_products_exported_after_dedupe": 2019,
+  "ready_products_with_images": 1489,
+  "products_missing_images": 149,
+  "needs_review_products": 530,
+  "duplicates_removed": 2299,
+  "pricing_warnings_count": 100,
+  "ehab_products_found": 148,
+  "ehab_products_with_clean_replacement_images": 0,
+  "ehab_products_missing_images": 148
+}
