@@ -4,6 +4,7 @@ import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { rejectAdminMutationIfInvalid } from '@/lib/server/adminMutationGuard';
 import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_BULK_JSON_MAX_BYTES } from '@/lib/server/adminApiLimits';
+import { revalidateStorefrontHomepage } from '@/lib/server/storefrontCacheInvalidation';
 
 const CMS_SECTION_TYPES = new Set([
   'hero_carousel',
@@ -108,6 +109,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Could not reset CMS homepage rows.' }, { status: 400 });
   }
 
+  // The delete already changed public data; invalidate even if a following insert fails.
+  revalidateStorefrontHomepage();
+
   if (rows.length === 0) {
     return NextResponse.json({ ok: true });
   }
@@ -123,5 +127,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Could not save homepage CMS sections.' }, { status: 400 });
   }
 
+  revalidateStorefrontHomepage();
   return NextResponse.json({ ok: true });
 }

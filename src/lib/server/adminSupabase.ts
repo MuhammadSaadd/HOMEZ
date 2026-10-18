@@ -2,6 +2,23 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 let singleton: SupabaseClient | null = null;
+const ADMIN_FETCH_TIMEOUT_MS = 12_000;
+
+const adminFetch: typeof fetch = async (input, init = {}) => {
+  const controller = new AbortController();
+  const upstreamSignal = init.signal;
+  const abortFromUpstream = () => controller.abort(upstreamSignal?.reason);
+  if (upstreamSignal?.aborted) abortFromUpstream();
+  else upstreamSignal?.addEventListener('abort', abortFromUpstream, { once: true });
+  const timeout = setTimeout(() => controller.abort('ADMIN_SUPABASE_FETCH_TIMEOUT'), ADMIN_FETCH_TIMEOUT_MS);
+
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+    upstreamSignal?.removeEventListener('abort', abortFromUpstream);
+  }
+};
 
 /** Canonical service-role key name; documented alternates checked only if absent. */
 export const ADMIN_SUPABASE_SERVICE_ROLE_ENV_PRIMARY = 'SUPABASE_SERVICE_ROLE_KEY';
@@ -117,6 +134,7 @@ export async function getAdminSupabaseHealthFlags(): Promise<AdminSupabaseHealth
   try {
     const probe = createClient(resolved.url, resolved.serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: adminFetch },
     });
     canCreateServiceClient = true;
     const countRes = await probe.from('products').select('id', { count: 'exact', head: true });
@@ -154,6 +172,7 @@ export function getAdminServiceSupabase(): SupabaseClient {
   try {
     singleton = createClient(resolved.url, resolved.serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: adminFetch },
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:catalog-search": "tsx tests/catalog-search.fixture.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.104.1",

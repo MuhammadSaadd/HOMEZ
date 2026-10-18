@@ -160,7 +160,7 @@ export default function CheckoutPage() {
           subtotal: total,
           shippingFee,
           total: grandTotal,
-          items: items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+          items: items.map(({ product, quantity, variantId }) => ({ productId: product.id, quantity, variantId })),
         }),
       });
       const raw = await res.json().catch(() => ({}));
@@ -168,6 +168,8 @@ export default function CheckoutPage() {
         throw new Error(
           typeof raw?.error === 'string' && raw.error.includes('out of date')
             ? 'TOTAL_MISMATCH'
+            : raw?.code === 'STOCK_UNAVAILABLE'
+              ? 'STOCK_UNAVAILABLE'
             : res.status === 429
               ? 'RATE_LIMIT'
               : 'CHECKOUT_FAILED',
@@ -199,6 +201,8 @@ export default function CheckoutPage() {
         setSubmitError(ar ? 'محاولات كثيرة في وقت قصير. حاول مرة أخرى بعد قليل.' : 'Too many checkout attempts from this connection. Try again shortly.');
       } else if (code === 'TOTAL_MISMATCH') {
         setSubmitError(ar ? 'حدّث الصفحة وحاول مرة أخرى، فإجمالي السلة تغيّر.' : 'Please refresh the page — your cart total is out of date.');
+      } else if (code === 'STOCK_UNAVAILABLE') {
+        setSubmitError(ar ? 'بعض المنتجات لم تعد متوفرة بالكمية المطلوبة. راجع السلة وحاول مرة تانية.' : 'Some items are no longer available in the requested quantity. Review your cart and try again.');
       } else if (code === 'PHONE_INVALID' || code === 'ORDER_ITEMS_INVALID') {
         setSubmitError(
           ar
@@ -321,13 +325,14 @@ export default function CheckoutPage() {
             <div className="card sticky top-28 p-4 md:p-5">
               <h2 className="mb-4 text-lg font-extrabold text-gray-950">{t('orderSummary')}</h2>
               <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
-                {items.map(({ product, quantity }) => {
+                {items.map(({ product, quantity, cartKey, variantLabel }) => {
                   const name = ar && product.nameAr ? product.nameAr : product.name;
                   return (
-                    <div key={product.id} className="flex gap-3 rounded-xl border border-gray-100 bg-white p-2.5">
+                    <div key={cartKey ?? product.id} className="flex gap-3 rounded-xl border border-gray-100 bg-white p-2.5">
                       <LineItemThumb product={product} alt={name} />
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 text-sm font-bold leading-snug text-gray-950">{name}</p>
+                        {variantLabel && <p className="mt-1 text-xs font-semibold text-gray-700">{variantLabel}</p>}
                         <p className="mt-1 text-xs font-semibold text-gray-600">
                           {ar ? 'الكمية' : 'Qty'}: {quantity}
                           {quantity > 1 ? ` · ${formatPrice(product.price, language)} ${ar ? 'للقطعة' : 'each'}` : ''}

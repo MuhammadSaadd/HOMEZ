@@ -8,7 +8,7 @@ import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/li
 const MAX_ITEMS = 80;
 const EPSILON = 0.51;
 
-export type CheckoutLineInput = { productId: string; quantity: number };
+export type CheckoutLineInput = { productId: string; quantity: number; variantId?: string };
 
 export type CheckoutCreateInput = {
   firstName: string;
@@ -19,7 +19,7 @@ export type CheckoutCreateInput = {
   city: string;
   area?: string;
   notes?: string;
-  paymentMethod: 'cod' | 'online';
+  paymentMethod: 'cod';
   lines: CheckoutLineInput[];
   /** When provided (from client), totals must match server recomputation exactly within EPSILON */
   expectedSubtotal?: number;
@@ -54,14 +54,39 @@ export async function executeTrustedCheckout(payload: CheckoutCreateInput): Prom
   const cityTrim = clampText(payload.city, 80);
   const areaTrim = payload.area ? clampText(payload.area, 120) : '';
   const notesTrim = payload.notes ? clampText(payload.notes, 2000) : '';
+  if (!firstName || !lastName || !addressTrim || !cityTrim) {
+    throw new Error('ORDER_DETAILS_INVALID');
+  }
+
+  const normalizedLines = new Map<string, CheckoutLineInput>();
+  for (const line of payload.lines) {
+    const productId = line.productId.trim();
+    const variantId = line.variantId?.trim() || undefined;
+    const quantity = Math.floor(Number(line.quantity));
+    if (
+      !productId
+      || productId.length > 200
+      || (variantId && variantId.length > 200)
+      || !Number.isFinite(quantity)
+      || quantity < 1
+      || quantity > 99
+    ) {
+      throw new Error('ORDER_ITEMS_INVALID');
+    }
+    const key = `${productId}::${variantId ?? ''}`;
+    const combinedQuantity = (normalizedLines.get(key)?.quantity ?? 0) + quantity;
+    if (combinedQuantity > 99) throw new Error('ORDER_ITEMS_INVALID');
+    normalizedLines.set(key, { productId, variantId, quantity: combinedQuantity });
+  }
+  const lines = Array.from(normalizedLines.values());
 
   const admin = getAdminServiceSupabase();
-  const ids = Array.from(new Set(payload.lines.map((l) => l.productId.trim()).filter(Boolean)));
+  const ids = Array.from(new Set(lines.map((line) => line.productId)));
   if (ids.length === 0) throw new Error('ORDER_ITEMS_INVALID');
 
   const { data: productRows, error: fetchErr } = await admin
     .from('products')
-    .select('id,name_en,name_ar,price,price_egp,image,image_url,is_active,client_approved,needs_price,price_strategy')
+    .select('id,name_en,name_ar,price,price_egp,image,image_url,is_active,client_approved,needs_price,price_strategy,stock,stock_count,in_stock')
     .in('id', ids);
 
   if (fetchErr || !productRows?.length) {
@@ -72,6 +97,24 @@ export async function executeTrustedCheckout(payload: CheckoutCreateInput): Prom
   for (const row of productRows as Record<string, unknown>[]) {
     const id = asString(row, 'id');
     if (id) byId.set(id, row);
+  }
+
+  const requestedVariantIds = Array.from(new Set(
+    lines.map((line) => line.variantId).filter((id): id is string => Boolean(id)),
+  ));
+  const variantsById = new Map<string, Record<string, unknown>>();
+  if (requestedVariantIds.length > 0) {
+    const { data: variantRows, error: variantsError } = await admin
+      .from('product_variants')
+      .select('id,product_id,variant_name,color,size,capacity,price,stock,is_active')
+      .in('id', requestedVariantIds);
+    if (variantsError || !variantRows || variantRows.length !== requestedVariantIds.length) {
+      throw new Error('ORDER_ITEMS_INVALID');
+    }
+    for (const row of variantRows as Record<string, unknown>[]) {
+      const id = asString(row, 'id');
+      if (id) variantsById.set(id, row);
+    }
   }
 
   let subtotal = 0;
@@ -86,12 +129,9 @@ export async function executeTrustedCheckout(payload: CheckoutCreateInput): Prom
     image_url: string | null;
   }[] = [];
 
-  for (const line of payload.lines) {
-    const pid = line.productId.trim();
-    const qty = Math.floor(Number(line.quantity));
-    if (!pid || !Number.isFinite(qty) || qty < 1 || qty > 99) {
-      throw new Error('ORDER_ITEMS_INVALID');
-    }
+  for (const line of lines) {
+    const pid = line.productId;
+    const qty = line.quantity;
     const row = byId.get(pid);
     if (!row) throw new Error('ORDER_ITEMS_INVALID');
     const active = row.is_active !== false;
@@ -102,17 +142,44 @@ export async function executeTrustedCheckout(payload: CheckoutCreateInput): Prom
       || String(row.price_strategy ?? '').trim().toLowerCase() === 'contact'
       || String(row.price_strategy ?? '').trim().toLowerCase() === 'inquiry';
     if (needsPrice) throw new Error('ORDER_ITEMS_INVALID');
-    const priceNum = Number(row.price ?? row.price_egp ?? 0);
+    const variantId = line.variantId ?? '';
+    const variant = variantId ? variantsById.get(variantId) : null;
+    if (variantId && (!variant || asString(variant, 'product_id') !== pid || variant.is_active === false)) {
+      throw new Error('ORDER_ITEMS_INVALID');
+    }
+    if (variant) {
+      const variantStock = Number(variant.stock);
+      if (Number.isFinite(variantStock) && variantStock < qty) throw new Error('STOCK_UNAVAILABLE');
+    } else {
+      if (row.in_stock === false) throw new Error('STOCK_UNAVAILABLE');
+      const rawAvailable = row.stock_count ?? row.stock;
+      if (rawAvailable !== null && rawAvailable !== undefined && String(rawAvailable).trim() !== '') {
+        const available = Number(rawAvailable);
+        if (Number.isFinite(available) && available < qty) throw new Error('STOCK_UNAVAILABLE');
+      }
+    }
+
+    const variantPrice = variant ? Number(variant.price) : Number.NaN;
+    const priceNum = Number.isFinite(variantPrice) && variantPrice > 0
+      ? variantPrice
+      : Number(row.price ?? row.price_egp ?? 0);
     if (!Number.isFinite(priceNum) || priceNum <= 0) throw new Error('ORDER_ITEMS_INVALID');
     subtotal += priceNum * qty;
     const nm = clampText(asString(row, 'name_en', 'name'), 400);
     const nmar = clampText(asString(row, 'name_ar', 'name_ar', 'name_en', 'name'), 400);
+    const variantLabel = variant
+      ? clampText(asString(variant, 'variant_name') || [
+        asString(variant, 'color'),
+        asString(variant, 'size'),
+        asString(variant, 'capacity'),
+      ].filter(Boolean).join(' / '), 160)
+      : '';
     const imgRaw = asString(row, 'image_url', 'image');
     itemPayload.push({
       order_id: '',
       product_id: pid,
-      product_name: nm || 'Product',
-      product_name_ar: nmar || nm || 'Product',
+      product_name: variantLabel ? `${nm || 'Product'} - ${variantLabel}` : (nm || 'Product'),
+      product_name_ar: variantLabel ? `${nmar || nm || 'Product'} - ${variantLabel}` : (nmar || nm || 'Product'),
       quantity: qty,
       unit_price: priceNum,
       line_total: priceNum * qty,

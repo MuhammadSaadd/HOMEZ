@@ -7,6 +7,7 @@ import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_JSON_BODY_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { adminImportSourceFieldsEnabled } from '@/lib/server/adminFeatureFlags';
 import { adminProductSelectList } from '@/lib/server/adminSnapshotSelect';
+import { revalidateStorefrontCatalog } from '@/lib/server/storefrontCacheInvalidation';
 
 function safeError(lastErr?: unknown) {
   const code = (lastErr as { code?: string } | undefined)?.code;
@@ -58,6 +59,7 @@ export async function POST(request: NextRequest) {
     if (!Object.keys(body).length) continue;
     const { data, error } = await admin.from('products').insert(body).select(responseCols).maybeSingle();
     if (!error && data) {
+      revalidateStorefrontCatalog();
       return NextResponse.json({ ok: true, product: data });
     }
     lastErr = error;

@@ -8,6 +8,7 @@ import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_JSON_BODY_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { adminImportSourceFieldsEnabled } from '@/lib/server/adminFeatureFlags';
 import { adminProductSelectList } from '@/lib/server/adminSnapshotSelect';
+import { revalidateStorefrontCatalog } from '@/lib/server/storefrontCacheInvalidation';
 
 function safeError(lastErr?: unknown) {
   const code = (lastErr as { code?: string } | undefined)?.code;
@@ -88,7 +89,10 @@ export async function PATCH(request: NextRequest, context: Ctx) {
     const keys = Object.keys(body).filter((k) => body[k as keyof typeof body] !== undefined);
     if (!keys.length) continue;
     const { data, error } = await admin.from('products').update(body).eq('id', id).select(responseCols).maybeSingle();
-    if (!error && data) return NextResponse.json({ ok: true, product: data });
+    if (!error && data) {
+      revalidateStorefrontCatalog();
+      return NextResponse.json({ ok: true, product: data });
+    }
     lastErr = error;
     const code = (error as { code?: string })?.code;
     if (code && code !== '42703') break;
@@ -117,5 +121,6 @@ export async function DELETE(request: NextRequest, context: Ctx) {
     if (process.env.NODE_ENV !== 'production') console.warn('[admin-products DELETE]', error);
     return NextResponse.json({ ok: false, error: 'Could not delete product.' }, { status: 400 });
   }
+  revalidateStorefrontCatalog();
   return NextResponse.json({ ok: true });
 }

@@ -10,6 +10,7 @@ import {
 } from '@/lib/server/adminCatalogSearchNormalize';
 
 const HAS_ARABIC = /[\u0600-\u06FF]/;
+const MODEL_LIKE_QUERY = /^[a-z0-9][a-z0-9._+\/-]{1,31}$/i;
 
 /** Fix UTF-8 mojibake often seen in queries / legacy imports (Deâ€™Longhi). */
 export function unwrapMojibakeApostropheArtifacts(s: string): string {
@@ -24,6 +25,9 @@ export function storefrontSearchQueryVariants(raw: string): string[] {
   const t = unwrapMojibakeApostropheArtifacts(raw).trim();
   if (!t) return [];
   const out = new Set<string>();
+  // Preserve exact model punctuation for PostgREST. General text normalization turns
+  // `V-102` into `v 102`, which cannot match a model stored with its hyphen.
+  if (MODEL_LIKE_QUERY.test(t) && /\d/.test(t)) out.add(t.toLowerCase());
   const ex = expandSearchQuery(t);
   if (ex.rawTrim) out.add(normalizeEnglishSearch(ex.rawTrim));
   if (ex.normalized) out.add(ex.normalized);

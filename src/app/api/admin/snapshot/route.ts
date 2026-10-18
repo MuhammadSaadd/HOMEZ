@@ -38,43 +38,43 @@ export async function GET(request: NextRequest) {
   if (!Number.isFinite(pageSize) || pageSize < 1) pageSize = 30;
   pageSize = Math.min(30, Math.floor(pageSize));
 
-  // Use '*' — see catalog/products/route.ts comment for rationale.
-  const productSelect = '*';
-  let previewProducts: Record<string, unknown>[] = [];
-  let productsCount = 0;
+  // Start independent dashboard reads together. During an outage this prevents each
+  // Supabase retry window from being paid serially.
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+  const homepageSelect = homepageSectionSelectForAdmin();
+  const [countRes, previewRes, categoriesRes, ordersRes, reviewsRes, homepageSectionsRes, contactsRes] = await Promise.all([
+    admin.from('products').select('id', { count: 'exact', head: true }),
+    // Use '*' - see catalog/products/route.ts for the legacy-schema rationale.
+    admin.from('products').select('*').order('id').range(from, to),
+    admin.from('categories').select(CATEGORY_ADMIN).order('name'),
+    admin.from('orders').select(ORDER_ADMIN_SAFE).order('created_at', { ascending: false }).limit(MAX_ORDERS),
+    admin.from('product_reviews').select(REVIEW_ADMIN).order('created_at', { ascending: false }).limit(MAX_REVIEWS),
+    admin.from('homepage_sections').select(homepageSelect).order('sort_order', { ascending: true }).limit(MAX_SECTIONS),
+    admin.from('contact_messages').select(CONTACT_ADMIN).order('created_at', { ascending: false }).limit(MAX_CONTACT),
+  ]);
 
-  const countRes = await admin.from('products').select('id', { count: 'exact', head: true });
-  if (!countRes.error && typeof countRes.count === 'number') {
-    productsCount = countRes.count;
-  }
-
-  if (page >= 1 && pageSize > 0) {
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
-    const { data, error } = await admin.from('products').select(productSelect).order('id').range(from, to);
-    if (!error) previewProducts = ((data ?? []) as unknown) as Record<string, unknown>[];
-  }
-
-  const categoriesRes = await admin.from('categories').select(CATEGORY_ADMIN).order('name');
-
-  const ordersRes = await admin
-    .from('orders')
-    .select(ORDER_ADMIN_SAFE)
-    .order('created_at', { ascending: false })
-    .limit(MAX_ORDERS);
-
+  const productsCount = !countRes.error && typeof countRes.count === 'number' ? countRes.count : 0;
+  const previewProducts = previewRes.error
+    ? []
+    : (((previewRes.data ?? []) as unknown) as Record<string, unknown>[]);
   const orderRows = ordersRes.error
     ? []
     : (((ordersRes.data ?? []) as unknown) as Record<string, unknown>[]);
   const orderIds = orderRows.map((o) => String(o.id ?? '')).filter(Boolean);
 
   let orderItems: Record<string, unknown>[] = [];
+  let orderItemsError: string | null = null;
   if (orderIds.length > 0) {
     const chunks: string[][] = [];
     for (let i = 0; i < orderIds.length; i += 120) chunks.push(orderIds.slice(i, i + 120));
     for (const chunk of chunks) {
       const itemRes = await admin.from('order_items').select(ORDER_ITEM_ADMIN).in('order_id', chunk);
-      if (!itemRes.error && itemRes.data?.length) {
+      if (itemRes.error) {
+        orderItemsError = 'unavailable';
+        break;
+      }
+      if (itemRes.data?.length) {
         orderItems.push(...(((itemRes.data ?? []) as unknown) as Record<string, unknown>[]));
         if (orderItems.length >= MAX_ORDER_ITEMS) break;
       }
@@ -82,23 +82,30 @@ export async function GET(request: NextRequest) {
     orderItems = orderItems.slice(0, MAX_ORDER_ITEMS);
   }
 
-  const homepageSelect = homepageSectionSelectForAdmin();
+  const partialErrors = {
+    products: countRes.error || previewRes.error ? 'unavailable' : null,
+    categories: categoriesRes.error ? 'unavailable' : null,
+    orders: ordersRes.error ? 'unavailable' : null,
+    order_items: orderItemsError,
+    product_reviews: reviewsRes.error ? 'unavailable' : null,
+    homepage_sections: homepageSectionsRes.error ? 'unavailable' : null,
+    contact_messages: contactsRes.error ? 'unavailable' : null,
+  };
 
-  const [
-    reviewsRes,
-    homepageSectionsRes,
-    contactsRes,
-  ] = await Promise.all([
-    admin.from('product_reviews').select(REVIEW_ADMIN).order('created_at', { ascending: false }).limit(MAX_REVIEWS),
-    admin.from('homepage_sections').select(homepageSelect).order('sort_order', { ascending: true }).limit(MAX_SECTIONS),
-    admin.from('contact_messages').select(CONTACT_ADMIN).order('created_at', { ascending: false }).limit(MAX_CONTACT),
-  ]);
+  // Core dashboard failures are not successful empty states. Optional panels may still
+  // return partial data with a warning so one missing ancillary table does not block admin.
+  if (partialErrors.products || partialErrors.categories || partialErrors.orders || partialErrors.order_items) {
+    return NextResponse.json(
+      { ok: false, error: 'Admin data unavailable.', partial_errors: partialErrors },
+      { status: 503 },
+    );
+  }
 
   return NextResponse.json({
     ok: true,
     products_count: productsCount,
     products: previewProducts,
-    categories: categoriesRes.error ? [] : (((categoriesRes.data ?? []) as unknown) as Record<string, unknown>[]),
+    categories: (((categoriesRes.data ?? []) as unknown) as Record<string, unknown>[]),
     orders: orderRows,
     order_items: orderItems,
     product_reviews: reviewsRes.error ? [] : (((reviewsRes.data ?? []) as unknown) as Record<string, unknown>[]),
@@ -106,11 +113,6 @@ export async function GET(request: NextRequest) {
       ? []
       : (((homepageSectionsRes.data ?? []) as unknown) as Record<string, unknown>[]),
     contact_messages: contactsRes.error ? [] : (((contactsRes.data ?? []) as unknown) as Record<string, unknown>[]),
-    partial_errors: {
-      categories: categoriesRes.error ? 'unavailable' : null,
-      orders: ordersRes.error ? 'unavailable' : null,
-      homepage_sections: homepageSectionsRes.error ? 'unavailable' : null,
-      contact_messages: contactsRes.error ? 'unavailable' : null,
-    },
+    partial_errors: partialErrors,
   });
 }

@@ -3,6 +3,9 @@
 Written 2026-10-18 after the laptop shutdown interrupted the previous Claude Code session.
 Labels: **[V]** verified in this session, **[R]** from earlier reports (`docs/stage-1-frontend-report.md`), **[A]** assumption.
 
+> **Latest status:** section 15 records the completed Codex continuation on 2026-10-18 and supersedes
+> earlier counts, test results and next actions where they differ.
+
 ## 1. Verified project state
 - Root `D:\Website`, brand homeX, Next 14.2.3 / React 18 / TS / Tailwind 3 / Supabase / Vercel. [V]
 - **No file was lost in the shutdown.** Last source edits are timestamped 2026-10-17 22:31; all are on disk and compile. [V]
@@ -78,3 +81,99 @@ Run `git status --short` and confirm it matches section 2, ask the owner to comm
 - Do not copy third-party retailer images or specs; do not invent product data.
 - Do not point test runs at the real Supabase project; keep the offline host override.
 - **Traps:** (a) Git Bash rewrites `/control-room-localtest` into a Windows path — set `MSYS_NO_PATHCONV=1` or admin returns 404; (b) `.next/cache/fetch-cache` persists across builds and silently serves the previous lab's catalogue (120 fixture products appeared today); delete it between differently-seeded runs; (c) a `next build` with the default `.env.local` prerenders `/` and may perform read-only anon catalogue reads against whatever `NEXT_PUBLIC_SUPABASE_URL` is set there — today's first build did this; later builds used the offline override.
+
+## 15. Codex continuation completed — 2026-10-18
+
+### Recovery and safety
+
+- Verified the real dirty tree at `D:\Website`, the expected remote and Claude's reported 58 modified,
+  34 deleted and 24 grouped untracked paths before application edits. [V]
+- Reviewed tracked/untracked changes for credentials, private environment files, generated output and
+  unintended deletion. No real credential was staged. `.env.local`, `.claude/settings.local.json`,
+  `graphify-out/` and generated `tsconfig.tsbuildinfo` were excluded from the checkpoint. [V]
+- Created local branch `recovery/claude-handoff-2026-10-18` and the single authorised recovery commit
+  `f7485cf checkpoint: preserve Claude handoff state` (192 added, 57 modified, 34 deleted). [V]
+- All work after the checkpoint is intentionally uncommitted. Nothing was pushed, deployed or connected
+  to production/Supabase. [V]
+
+### Storefront, search and cache
+
+- Confirmed home, products and store layout use server-provided public catalog data with client fallback
+  only when server data is unavailable. Failed requests return unavailable/503 states, not successful empty
+  catalogs. No fixture data exists under `src` or `public`. [V]
+- Added tagged invalidation for catalog, category and homepage mutations. The 60-second cache contains
+  public fields only. Next may still serve the last good public listing beyond 60 seconds when
+  revalidation fails; checkout does not trust that cache for price/stock. [V]
+- Exact hyphenated model queries preserve `V-102`; exact compact model equality outranks partial matches.
+  English and Arabic product-name fixture searches pass. Search suggestions share the corrected query-
+  variant builder. [V fixture]
+
+### Checkout and admin stabilisation
+
+- Checkout now sends/validates `variantId`, reads current product/variant price and stock from the database,
+  aggregates duplicate lines, validates required delivery fields, snapshots the variant label, maps stock
+  failures truthfully and rejects the unsupported `online` method while the UI is COD-only. [V code + fixture]
+- This is not sufficient for launch: stock checking and order/header line persistence are not one database
+  transaction and no idempotency key exists. See `docs/HOMEX_DIFFERENTIAL_REVIEW_2026-10-18.md` (DR-1). [V]
+- Admin snapshot reads independent tables concurrently; core-table failures now return 503 instead of
+  zero-filled success. Service queries have a 12-second upper bound. In the offline fixture environment,
+  the visible admin error state appeared after about 5.0 seconds (previous test remained loading beyond
+  100 seconds). The error banner now has `role=alert`. [V fixture]
+- Existing AdminControlSystem features were preserved: product/category/order/inventory/homepage panels,
+  bilingual editing, drafts/publishing, image controls, filters and search. No fake success state or admin
+  rewrite was added. Owner/Employee enforcement is designed in the Stage 2 plan, not provisioned. [V]
+
+### Catalog preparation
+
+- Re-read `WEB.xlsx` read-only: one `PRESONAL CARE ` sheet, 119 data rows, all 119 prices present (200-7450),
+  all 119 descriptions blank, four missing models. V-102, V-335 and V-413 still have conflicting selling
+  prices. The owner-confirmed `PRICE` meaning is now recorded as customer selling price; tax treatment,
+  approval and refresh cadence remain open. [V]
+- Added `catalog/pilot-12.json` and `catalog/README.md`: 12 draft products with workbook provenance,
+  bilingual original copy, verified/specification references, selling prices, exact-model confidence,
+  unresolved suffixes, null stock and uncleared image rights. No third-party image/description was copied
+  and nothing was imported. [V]
+- Product research used manufacturer/support evidence plus Egyptian retailer identification where needed.
+  Five Philips base models still need their regional suffix confirmed; MG5720 remains deliberately
+  ambiguous because official bundles differ. [V]
+
+### Database and security boundary
+
+- Replaced `docs/stage-2-plan.md` with an implementation-ready plan covering product/category/variant and
+  inventory tables, atomic checkout, immutable lines, idempotency, Owner/Employee capabilities, audit,
+  RLS/grants, media, search indexes, delivery/COD and returns. [V]
+- No schema migration, Supabase project, user, password, bucket or product row was created. D1-D8 in that
+  document are the remaining owner decisions. [V]
+
+### Recovered tests and final evidence
+
+- Moved Claude's reproducible Playwright fixture harness into `tests/lab/`, added pinned requirements,
+  documentation and a PowerShell build/run wrapper. Replaced obsolete A2 with the real failed-search path
+  and added exact-model, bilingual-name and COD-only API cases. [V]
+- Final checks on the finished code: `npx tsc --noEmit` pass; `npx next lint` pass; production `next build`
+  pass; `npm run test:catalog-search` pass; pilot JSON validation pass; Playwright Chromium **89/89** pass
+  at 390 px and 1440 px in English and Arabic. [V fixture]
+- The production build used fake local Supabase values. Its catalog reads failed explicitly during static
+  generation and the build completed with unavailable semantics. These are fixture/offline results, not
+  real-data or real-RLS verification. [V]
+
+### Files changed after checkpoint
+
+- Catalog/cache/search: `src/lib/server/catalogIndex.ts`, `storefrontCacheInvalidation.ts`,
+  `storefrontSearchPatterns.ts`, `src/lib/catalog/smartSearch.ts`, product/category/homepage admin routes.
+- Checkout: `src/lib/server/storeCheckout.ts`, `src/app/api/store/checkout/route.ts`,
+  `src/app/(store)/checkout/page.tsx`.
+- Admin: `src/app/api/admin/snapshot/route.ts`, `src/lib/server/adminSupabase.ts`,
+  `src/components/admin/AdminControlSystem.tsx`.
+- Tests/docs/data: `package.json`, `tests/`, `catalog/`, `docs/product-catalog-review.md`,
+  `docs/stage-2-plan.md`, `docs/HOMEX_DIFFERENTIAL_REVIEW_2026-10-18.md`, this handoff.
+
+### Remaining blockers and exact next step
+
+- Not launch-ready: no real Supabase/RLS/schema test, no atomic stock/order transaction or idempotency,
+  no approved delivery/returns/warranty/contact policy, unresolved workbook duplicates/prices/suffixes,
+  unknown stock and no cleared product images. [V]
+- Exact next step: owner answers D1-D8 and confirms the 12 pilot suffixes/prices/image sources. With explicit
+  approval, create a non-production Supabase branch and implement only the atomic checkout/inventory/order-
+  line, individual staff profile and RLS foundation, then run real end-to-end tests there. Do not import or
+  deploy before that gate.

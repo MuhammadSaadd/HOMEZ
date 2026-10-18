@@ -573,7 +573,10 @@ export function computeSmartSearchScore(rawQuery: string, product: Product): num
   else if (qComparable.length >= 4 && nameComparable.startsWith(`${qComparable} `)) score += 360;
 
   const modComparable = normalizeSearchText(String(product.model ?? '')).replace(/\s+/g, '');
-  if (modComparable.length >= 4) {
+  const queryModelComparable = normalizeSearchText(rawQuery).replace(/\s+/g, '');
+  if (modComparable.length >= 2 && queryModelComparable.length >= 2 && modComparable === queryModelComparable) {
+    score += 420;
+  } else if (modComparable.length >= 4) {
     for (const qt of tokens) {
       const qtc = qt.replace(/\s+/g, '');
       if (qtc.length >= 4 && (modComparable === qtc || modComparable.includes(qtc) || qtc.includes(modComparable))) {

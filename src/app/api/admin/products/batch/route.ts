@@ -6,6 +6,7 @@ import { ADMIN_BULK_JSON_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { rejectAdminMutationIfInvalid } from '@/lib/server/adminMutationGuard';
 import { adminImportSourceFieldsEnabled } from '@/lib/server/adminFeatureFlags';
 import { adminProductSelectList } from '@/lib/server/adminSnapshotSelect';
+import { revalidateStorefrontCatalog } from '@/lib/server/storefrontCacheInvalidation';
 
 export async function POST(request: NextRequest) {
   const rejected = rejectAdminMutationIfInvalid(request);
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
       const fallback = active ? { is_active: true, needs_review: false } : { is_active: false, needs_review: true };
       const minimal = { is_active: active };
       const rows = await tryUpdateChain([primary, fallback, minimal]);
+      revalidateStorefrontCatalog();
       return NextResponse.json({ ok: true, products: rows ?? [] });
     }
 
@@ -72,12 +74,16 @@ export async function POST(request: NextRequest) {
       const fallback = { is_active: false, needs_review: true };
       const minimal = { is_active: false };
       const rows = await tryUpdateChain([primary, fallback, minimal]);
+      revalidateStorefrontCatalog();
       return NextResponse.json({ ok: true, products: rows ?? [] });
     }
 
     if (operation === 'bulk_delete') {
       const del = await admin.from('products').delete().in('id', ids);
-      if (!del.error) return NextResponse.json({ ok: true });
+      if (!del.error) {
+        revalidateStorefrontCatalog();
+        return NextResponse.json({ ok: true });
+      }
       const dc = String((del.error as { code?: string }).code ?? '');
       if (dc === '23503') {
         return NextResponse.json(
@@ -91,6 +97,7 @@ export async function POST(request: NextRequest) {
     if (operation === 'mark_cheapest' && ids.length === 1) {
       const v = Boolean(raw.payload?.is_cheapest);
       await admin.from('products').update({ is_cheapest: v }).eq('id', ids[0]).select(responseCols).maybeSingle();
+      revalidateStorefrontCatalog();
       return NextResponse.json({ ok: true });
     }
 

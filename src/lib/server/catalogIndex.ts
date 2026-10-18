@@ -8,6 +8,11 @@ import {
   STOREFRONT_DB_HAS_IMAGE_OR_PRIMARY,
 } from '@/lib/server/storefrontPublicVisibility';
 import { PUBLIC_CATEGORY_SELECT, PUBLIC_HOMEPAGE_SECTION_SELECT } from '@/lib/publicCatalogSelect';
+import {
+  STOREFRONT_CATALOG_TAG,
+  STOREFRONT_CATEGORIES_TAG,
+  STOREFRONT_HOMEPAGE_TAG,
+} from '@/lib/server/storefrontCacheInvalidation';
 
 /**
  * Server-side, cached read of the public catalogue.
@@ -66,17 +71,17 @@ async function readHomepageSections(): Promise<Row[]> {
 
 const cachedHomepageSections = unstable_cache(readHomepageSections, ['storefront-homepage-sections-v1'], {
   revalidate: CATALOG_REVALIDATE_SECONDS,
-  tags: ['catalog', 'homepage'],
+  tags: [STOREFRONT_HOMEPAGE_TAG],
 });
 
 const cachedIndex = unstable_cache(readCatalogIndex, ['storefront-catalog-index-v2'], {
   revalidate: CATALOG_REVALIDATE_SECONDS,
-  tags: ['catalog'],
+  tags: [STOREFRONT_CATALOG_TAG],
 });
 
 const cachedCategories = unstable_cache(readActiveCategories, ['storefront-active-categories-v1'], {
   revalidate: CATALOG_REVALIDATE_SECONDS,
-  tags: ['catalog'],
+  tags: [STOREFRONT_CATEGORIES_TAG],
 });
 
 /** Cached catalogue rows, or `null` when the database cannot be read (callers must show an unavailable state). */

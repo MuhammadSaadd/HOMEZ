@@ -8,7 +8,8 @@ Row numbers below are Excel row numbers (header = row 1, data = rows 2-120).
 
 - One worksheet, named `PRESONAL CARE ` (typo and trailing space). Columns: `BRAND `, `ITEM `, `DSC `, `PRICE ` (header cells also have trailing spaces).
 - **119 data rows**; every row has a brand and a price (all whole numbers, 200-7450, median 825).
-- `DSC` (description) is **empty on all 119 rows**. There are no product names, images, stock quantities, categories, specifications, warranty or supplier fields, and no currency or price label.
+- `DSC` (description) is **empty on all 119 rows**. There are no product names, images, stock quantities, categories, specifications, warranty or supplier fields.
+- The owner has confirmed that `PRICE` is the **customer selling price**. All 119 rows have a price; the workbook still does not say whether the price is tax-inclusive, when it was approved, or when it expires.
 - This is a **personal-care price list only**. It says nothing about Coffee, Kitchen, Small Appliances, Health Care or Spare Parts, so those departments are unconfirmed rather than known to be empty.
 
 ### Brands as written
@@ -47,7 +48,7 @@ V-212 (row 34) and V-212PRO (row 35) are different model codes and are treated a
 - **Row 27 (AKITZ / `LESS`)**: `LESS` is not a model code; brand unverified.
 - **Row 32 (VGR / `V-71`)**: two digits where every other VGR code has three (`V-###`). Do not "fix" it to V-071; confirm with the supplier.
 - **Row 120 (MOHAIR / `X6`)**: breaks the `MO####` pattern used by the other four MOHAIR rows.
-- **Price column**: labelled just `PRICE`. It is unknown whether this is supplier cost, wholesale, or the customer selling price, or whether it includes tax. **Treat every price as unapproved for display.**
+- **Price column**: confirmed by the owner as the customer selling price. Currency is treated as EGP from the project context. Tax treatment, approval date and update cadence remain unknown, so prices stay draft until the owner approves the import batch.
 
 ### Record counts
 
@@ -104,7 +105,7 @@ Proposed customer-facing groups for this inventory, mapped onto the existing chi
 
 ## 4. Confirmations required before any import
 
-1. Is the `PRICE` column the customer selling price (EGP, tax included?), a wholesale price, or supplier cost? Who approves display prices?
+1. Confirm whether the customer selling prices include tax, who approves them for publication, and how often they must be refreshed. The column's purpose is no longer open: it is the customer selling price.
 2. Resolve the price conflicts: V-102 (750 vs 757), V-335 (900 / 900 / 225), V-413 (875 vs 750). Confirm whether any are separate variants.
 3. A supplier or manufacturer product list (names, product type, key specs) for the 97 unidentified rows, especially the 84 VGR codes. Without it they cannot be categorised, named or described.
 4. Model numbers for the 4 Tornado rows (28-30, 115), confirmation that TORANDO means Tornado, and a real model for Akitz (row 27).
@@ -114,7 +115,22 @@ Proposed customer-facing groups for this inventory, mapped onto the existing chi
 8. Warranty and delivery terms per brand. None are in the file and none should be displayed until supplied.
 9. Whether other departments (Coffee, Kitchen, Small Appliances, Health Care, Spare Parts) have stock. Each likely needs its own workbook.
 
-## 5. Recommended import shape for later (not implemented)
+## 5. Initial 12-product pilot
+
+`catalog/pilot-12.json` contains 12 draft records from rows 5-8, 13-14, 18-21, 24 and 26. It
+includes original bilingual names and descriptions, workbook selling prices, model-level references,
+image-rights status and explicit uncertainties.
+
+- Exact model confirmed from manufacturer or exact retail evidence: FS1000, SES9341, MGK7490,
+  AIO3540, 6704E and ST395E.
+- Base model confirmed but the regional bundle suffix must be checked on the physical stock: BRE710,
+  BHD170, BHS375, BG5020 and MG5920.
+- MG5720 is deliberately marked `ambiguous_suffix` because official `/13`, `/15` and `/90` bundles
+  differ.
+- All 12 remain `draft`; stock is unknown and no image has cleared usage rights. Retailer images and
+  descriptions were not copied.
+
+## 6. Recommended import shape for later (not implemented)
 
 A staged, reviewable path that works for every future spreadsheet:
 

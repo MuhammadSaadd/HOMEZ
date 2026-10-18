@@ -1074,6 +1074,14 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     setLoading(true);
     setError('');
 
+    const facetPromise: Promise<{ ok?: boolean; categories?: string[]; brands?: string[] }> = adminApiJson<{
+      ok?: boolean;
+      categories?: string[];
+      brands?: string[];
+    }>(
+      '/api/admin/catalog/facets',
+    ).catch(() => ({}));
+
     type SnapshotPayload = {
       ok: boolean;
       products?: Row[];
@@ -1104,7 +1112,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       return;
     }
 
-    /* The API answers 200 with empty lists when a table cannot be read; never present that as "no data". */
+    /* Optional-table failures are partial; never present their empty fallback as confirmed no data. */
     const failedParts = Object.entries(snapshot.partial_errors ?? {}).filter(([, v]) => Boolean(v)).map(([k]) => k);
     if (failedParts.length > 0) {
       setError(
@@ -1113,14 +1121,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       );
     }
 
-    let facetBag: { ok?: boolean; categories?: string[]; brands?: string[] } = {};
-    try {
-      facetBag = await adminApiJson<{ ok?: boolean; categories?: string[]; brands?: string[] }>(
-        '/api/admin/catalog/facets',
-      );
-    } catch {
-      facetBag = {};
-    }
+    const facetBag = await facetPromise;
     setCatalogFacetCategories(Array.isArray(facetBag.categories) ? facetBag.categories : []);
     setCatalogFacetBrands(Array.isArray(facetBag.brands) ? facetBag.brands : []);
 
@@ -2787,7 +2788,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
               {error}
             </div>
           )}

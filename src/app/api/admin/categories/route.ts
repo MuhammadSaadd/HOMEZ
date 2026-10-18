@@ -5,6 +5,7 @@ import { rejectAdminMutationIfInvalid } from '@/lib/server/adminMutationGuard';
 import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_JSON_BODY_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { CATEGORY_ADMIN } from '@/lib/server/adminSnapshotSelect';
+import { revalidateStorefrontCategories } from '@/lib/server/storefrontCacheInvalidation';
 
 export async function POST(request: NextRequest) {
   const forbid = rejectAdminMutationIfInvalid(request);
@@ -45,5 +46,6 @@ export async function POST(request: NextRequest) {
     if (process.env.NODE_ENV !== 'production') console.warn(error);
     return NextResponse.json({ ok: false, error: 'Could not create category.' }, { status: 400 });
   }
+  revalidateStorefrontCategories();
   return NextResponse.json({ ok: true, category: data });
 }

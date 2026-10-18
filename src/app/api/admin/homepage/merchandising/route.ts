@@ -4,6 +4,7 @@ import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { rejectAdminMutationIfInvalid } from '@/lib/server/adminMutationGuard';
 import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_BULK_JSON_MAX_BYTES } from '@/lib/server/adminApiLimits';
+import { revalidateStorefrontHomepage } from '@/lib/server/storefrontCacheInvalidation';
 
 function clampStr(v: unknown, max: number): string | null {
   if (v === null || v === undefined) return null;
@@ -99,6 +100,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Could not reset homepage merchandising rows.' }, { status: 400 });
   }
 
+  // The delete already changed public data; invalidate even if a following insert fails.
+  revalidateStorefrontHomepage();
+
   let { error: insertError } = await admin.from('homepage_sections').insert(rows);
   if (insertError && (insertError as { code?: string }).code === '42703') {
     const retry = await admin.from('homepage_sections').insert(toLegacyPayload(rows));
@@ -117,5 +121,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Could not save homepage merchandising.' }, { status: 400 });
   }
 
+  revalidateStorefrontHomepage();
   return NextResponse.json({ ok: true });
 }

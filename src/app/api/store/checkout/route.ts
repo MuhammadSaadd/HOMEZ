@@ -3,10 +3,10 @@ import type { NextRequest } from 'next/server';
 import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { parseJsonBody, sanitizeApiError } from '@/lib/server/httpJson';
 import { guardRateLimitedApi } from '@/lib/server/rateLimit';
-import { executeTrustedCheckout } from '@/lib/server/storeCheckout';
+import { executeTrustedCheckout, type CheckoutLineInput } from '@/lib/server/storeCheckout';
 
-function isCodOnly(method: unknown): method is 'cod' | 'online' {
-  return method === 'cod' || method === 'online';
+function isCodOnly(method: unknown): method is 'cod' {
+  return method === 'cod';
 }
 
 export async function POST(request: NextRequest) {
@@ -38,14 +38,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Invalid cart.' }, { status: 400 });
   }
 
-  const lines = linesRaw.map((row) => {
+  const lines = linesRaw.map((row): CheckoutLineInput | null => {
     if (!row || typeof row !== 'object') return null;
     const r = row as Record<string, unknown>;
     const productId = typeof r.productId === 'string' ? r.productId : typeof r.id === 'string' ? r.id : '';
+    const variantId = typeof r.variantId === 'string' ? r.variantId.trim() : undefined;
     const quantity = typeof r.quantity === 'number' ? r.quantity : Number(r.quantity);
     if (!productId.trim() || !Number.isFinite(quantity)) return null;
-    return { productId: productId.trim(), quantity };
-  }).filter((x): x is { productId: string; quantity: number } => x != null);
+    return { productId: productId.trim(), quantity, variantId };
+  }).filter((x): x is CheckoutLineInput => x != null);
 
   if (lines.length !== linesRaw.length) {
     return NextResponse.json({ ok: false, error: 'Invalid cart lines.' }, { status: 400 });
@@ -75,11 +76,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, orderId });
   } catch (e) {
     const code = e instanceof Error ? e.message : '';
-    if (code === 'PHONE_INVALID' || code === 'ORDER_ITEMS_INVALID') {
+    if (code === 'PHONE_INVALID' || code === 'ORDER_DETAILS_INVALID' || code === 'ORDER_ITEMS_INVALID') {
       return NextResponse.json({ ok: false, error: 'Could not place order. Check your details and try again.' }, { status: 400 });
     }
     if (code === 'TOTAL_MISMATCH') {
       return NextResponse.json({ ok: false, error: 'Cart totals are out of date. Refresh and try again.' }, { status: 409 });
+    }
+    if (code === 'STOCK_UNAVAILABLE') {
+      return NextResponse.json(
+        { ok: false, code: 'STOCK_UNAVAILABLE', error: 'Some items are no longer available in the requested quantity.' },
+        { status: 409 },
+      );
     }
     if (code === 'ORDER_PERSIST_FAILED') {
       return NextResponse.json({ ok: false, error: 'Could not save your order. Please try again.' }, { status: 503 });
