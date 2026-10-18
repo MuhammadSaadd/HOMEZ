@@ -6,13 +6,13 @@ import {
   fetchProductMetaForSeo,
 } from '@/lib/seo/fetchProductMeta';
 
-const SITE = 'https://imzoneonline.com';
+import { BRAND_NAME, SITE_URL as SITE } from '@/lib/brand';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const row = await fetchProductMetaForSeo(params.id);
   if (!row) {
     return {
-      title: { absolute: `Product | Buy Online in Egypt | IM ZONE` },
+      title: { absolute: `Product | ${BRAND_NAME}` },
       alternates: { canonical: `${SITE}/products/${params.id}` },
     };
   }
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
       locale: 'en_EG',
       alternateLocale: ['ar_EG'],
       url,
-      siteName: 'IM ZONE',
+      siteName: BRAND_NAME,
       title,
       description,
       images: [{ url: image, width: 1200, height: 1200, alt: String(row.name_en ?? row.name ?? 'Product') }],

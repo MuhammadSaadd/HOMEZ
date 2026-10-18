@@ -12,6 +12,9 @@ import RetailIcon from '@/components/ui/RetailIcon';
 import PaymentBadges from '@/components/ui/PaymentBadges';
 import { Product } from '@/types';
 import { formatPrice } from '@/lib/format';
+import { shippingFor } from '@/lib/shipping';
+import CartSkeleton from '@/components/ui/CartSkeleton';
+import ProductImage from '@/components/ui/ProductImage';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
 import { supabase } from '@/lib/supabase';
 import { trackInitiateCheckout } from '@/lib/analytics';
@@ -45,7 +48,7 @@ export default function CheckoutPage() {
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<Partial<typeof form>>({});
 
-  const shippingFee = total >= 500 ? 0 : 50;
+  const shippingFee = shippingFor(total);
   const grandTotal = total + shippingFee;
   const ar = language === 'ar';
 
@@ -82,8 +85,9 @@ export default function CheckoutPage() {
 
   function validate() {
     const errs: Partial<typeof form> = {};
-    if (!form.firstName.trim()) errs.firstName = 'Required';
-    if (!form.lastName.trim()) errs.lastName = 'Required';
+    const required = ar ? 'هذا الحقل مطلوب' : 'This field is required';
+    if (!form.firstName.trim()) errs.firstName = required;
+    if (!form.lastName.trim()) errs.lastName = required;
     const primary = normalizePhoneDigits(form.phone);
     if (!primary || primary.length > 15 || !isValidEgyptianPhoneLoose(primary)) {
       errs.phone = ar ? 'أدخل رقمًا مصريًا صحيحًا للجوال أو الأرضي' : 'Enter a valid Egyptian phone number';
@@ -94,8 +98,8 @@ export default function CheckoutPage() {
         errs.phone2 = ar ? 'أدخل رقمًا مصريًا صحيحًا للجوال أو الأرضي' : 'Enter a valid Egyptian phone number';
       }
     }
-    if (!form.address.trim()) errs.address = 'Required';
-    if (!form.city) errs.city = 'Required';
+    if (!form.address.trim()) errs.address = required;
+    if (!form.city) errs.city = ar ? 'اختر المدينة' : 'Select a city';
     return errs;
   }
 
@@ -116,6 +120,10 @@ export default function CheckoutPage() {
 
     if (Object.keys(errs).length) {
       setErrors(errs);
+      const firstInvalid = (['firstName', 'lastName', 'phone', 'phone2', 'address', 'city'] as const).find((k) => errs[k]);
+      if (firstInvalid) {
+        window.requestAnimationFrame(() => document.getElementById(`checkout-${firstInvalid}`)?.focus());
+      }
       return;
     }
 
@@ -188,13 +196,13 @@ export default function CheckoutPage() {
     } catch (submitErr) {
       const code = submitErr instanceof Error ? submitErr.message : '';
       if (code === 'RATE_LIMIT') {
-        setSubmitError(ar ? 'طلبات كثيرة من هذا الاتصال. حاول لاحقاً.' : 'Too many checkout attempts from this connection. Try again shortly.');
+        setSubmitError(ar ? 'محاولات كثيرة في وقت قصير. حاول مرة أخرى بعد قليل.' : 'Too many checkout attempts from this connection. Try again shortly.');
       } else if (code === 'TOTAL_MISMATCH') {
-        setSubmitError(ar ? 'تحديث الصفحة ثم المحاولة — إجمالي السلة غير محدّث.' : 'Please refresh the page — your cart total is out of date.');
+        setSubmitError(ar ? 'حدّث الصفحة وحاول مرة أخرى، فإجمالي السلة تغيّر.' : 'Please refresh the page — your cart total is out of date.');
       } else if (code === 'PHONE_INVALID' || code === 'ORDER_ITEMS_INVALID') {
         setSubmitError(
           ar
-            ? 'تعذّر إتمام الطلب. تأكد من البيانات وحجم السلة وحاول مجدداً.'
+            ? 'تعذّر إتمام الطلب. راجع بياناتك وحاول مرة أخرى.'
             : 'Could not place this order. Check your details and cart, then try again.',
         );
       } else {
@@ -205,9 +213,7 @@ export default function CheckoutPage() {
     }
   }
 
-  if (!hydrated) {
-    return <div className="container-main py-20" />;
-  }
+  if (!hydrated) return <CartSkeleton />;
 
   if (items.length === 0) {
     return (
@@ -234,7 +240,7 @@ export default function CheckoutPage() {
           {ar ? 'سنتصل بك لتأكيد الطلب قبل التوصيل. الدفع عند الاستلام دون دفع مقدم.' : 'We call to confirm before delivery. Cash on delivery, no upfront payment.'}
         </div>
 
-        <form onSubmit={handleSubmit} className="grid min-w-0 gap-6 lg:grid-cols-[1fr_390px]">
+        <form onSubmit={handleSubmit} noValidate className="grid min-w-0 gap-6 lg:grid-cols-[1fr_390px]">
           <div className="space-y-5">
             {submitError && (
               <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
@@ -244,12 +250,12 @@ export default function CheckoutPage() {
 
             <CheckoutPanel number="1" title={t('contactInfo')} subtitle={ar ? 'بيانات التأكيد والتواصل' : 'Confirmation and contact details'}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={ar ? 'الاسم الأول' : 'First Name'} name="firstName" value={form.firstName} error={errors.firstName} onChange={handleChange} placeholder="Ahmed" />
-                <Field label={ar ? 'اسم العائلة' : 'Last Name'} name="lastName" value={form.lastName} error={errors.lastName} onChange={handleChange} placeholder="Mohamed" />
-                <Field label={ar ? 'رقم الموبايل' : 'Phone Number'} name="phone" value={form.phone} error={errors.phone} onChange={handleChange} placeholder="01xxxxxxxxx" type="tel" />
-                <Field label={ar ? 'رقم موبايل إضافي' : 'Second Phone'} name="phone2" value={form.phone2} error={errors.phone2} onChange={handleChange} placeholder="Optional" type="tel" required={false} />
+                <Field label={ar ? 'الاسم الأول' : 'First name'} name="firstName" value={form.firstName} error={errors.firstName} onChange={handleChange} autoComplete="given-name" />
+                <Field label={ar ? 'اسم العائلة' : 'Last name'} name="lastName" value={form.lastName} error={errors.lastName} onChange={handleChange} autoComplete="family-name" />
+                <Field label={ar ? 'رقم الموبايل' : 'Mobile number'} name="phone" value={form.phone} error={errors.phone} onChange={handleChange} placeholder="01xxxxxxxxx" type="tel" autoComplete="tel-national" dirLtr />
+                <Field label={ar ? 'رقم موبايل إضافي' : 'Second mobile number'} name="phone2" value={form.phone2} error={errors.phone2} onChange={handleChange} placeholder="01xxxxxxxxx" type="tel" required={false} autoComplete="off" dirLtr />
                 <div className="sm:col-span-2">
-                  <Field label={ar ? 'البريد الإلكتروني' : 'Email'} name="email" value={form.email} onChange={handleChange} placeholder="email@example.com" type="email" required={false} />
+                  <Field label={ar ? 'البريد الإلكتروني' : 'Email'} name="email" value={form.email} onChange={handleChange} placeholder="name@example.com" type="email" required={false} autoComplete="email" dirLtr />
                 </div>
               </div>
               <p className="mt-4 text-xs font-semibold text-gray-500">
@@ -259,26 +265,36 @@ export default function CheckoutPage() {
 
             <CheckoutPanel number="2" title={t('deliveryAddress')} subtitle={ar ? 'اكتب العنوان بالتفصيل لتقليل تأخير التوصيل' : 'Add complete address details to avoid delivery delays'}>
               <div className="space-y-4">
-                <Field label={ar ? 'العنوان / الشارع' : 'Street Address'} name="address" value={form.address} error={errors.address} onChange={handleChange} placeholder={ar ? 'اسم الشارع والعلامة المميزة' : 'Street name and nearest landmark'} />
+                <Field label={ar ? 'العنوان / الشارع' : 'Street address'} name="address" value={form.address} error={errors.address} onChange={handleChange} placeholder={ar ? 'اسم الشارع والعلامة المميزة' : 'Street name and nearest landmark'} autoComplete="address-line1" />
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label={ar ? 'المبنى / رقم العمارة' : 'Building Name / Number'} name="building" value={form.building} onChange={handleChange} placeholder={ar ? 'مثال: عمارة 12' : 'Example: Building 12'} required={false} />
-                  <Field label={ar ? 'الدور' : 'Floor'} name="floor" value={form.floor} onChange={handleChange} placeholder={ar ? 'مثال: الدور الثالث' : 'Example: 3rd floor'} required={false} />
-                  <Field label={ar ? 'الشقة' : 'Apartment'} name="apartment" value={form.apartment} onChange={handleChange} placeholder={ar ? 'رقم الشقة' : 'Apartment number'} required={false} />
-                  <Field label={ar ? 'المنطقة / الحي' : 'Area / District'} name="area" value={form.area} onChange={handleChange} placeholder="Nasr City" required={false} />
+                  <Field label={ar ? 'المبنى / رقم العمارة' : 'Building name or number'} name="building" value={form.building} onChange={handleChange} placeholder={ar ? 'مثال: عمارة 12' : 'e.g. Building 12'} required={false} autoComplete="address-line2" />
+                  <Field label={ar ? 'الدور' : 'Floor'} name="floor" value={form.floor} onChange={handleChange} placeholder={ar ? 'مثال: الدور الثالث' : 'e.g. 3rd floor'} required={false} autoComplete="off" />
+                  <Field label={ar ? 'الشقة' : 'Apartment'} name="apartment" value={form.apartment} onChange={handleChange} placeholder={ar ? 'رقم الشقة' : 'Apartment number'} required={false} autoComplete="off" />
+                  <Field label={ar ? 'المنطقة / الحي' : 'Area / district'} name="area" value={form.area} onChange={handleChange} required={false} autoComplete="address-level3" />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-bold text-gray-800">
-                    {ar ? 'المحافظة / المدينة' : 'City'} <span className="text-red-600">*</span>
+                  <label htmlFor="checkout-city" className="mb-1.5 block text-sm font-bold text-gray-800">
+                    {ar ? 'المحافظة / المدينة' : 'City'} <span className="text-red-700" aria-hidden>*</span>
                   </label>
-                  <select name="city" value={form.city} onChange={handleChange} className={`input-base min-h-11 ${errors.city ? 'border-red-400' : ''}`}>
+                  <select
+                    id="checkout-city"
+                    name="city"
+                    required
+                    autoComplete="address-level2"
+                    value={form.city}
+                    onChange={handleChange}
+                    aria-invalid={errors.city ? true : undefined}
+                    aria-describedby={errors.city ? 'checkout-city-error' : undefined}
+                    className={`input-base min-h-11 ${errors.city ? 'border-red-500' : ''}`}
+                  >
                     <option value="">{ar ? 'اختر المدينة' : 'Select city'}</option>
                     {egyptCities.map((city) => <option key={city} value={city}>{city}</option>)}
                   </select>
-                  {errors.city && <p className="mt-1 text-xs font-semibold text-red-600">{errors.city}</p>}
+                  {errors.city && <p id="checkout-city-error" className="mt-1 text-sm font-semibold text-red-700">{errors.city}</p>}
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-bold text-gray-800">{ar ? 'ملاحظات التوصيل' : 'Delivery Notes'} <span className="font-medium text-gray-400">({ar ? 'اختياري' : 'optional'})</span></label>
-                  <textarea name="notes" value={form.notes} onChange={handleChange} rows={4} className="input-base min-h-28 resize-none" placeholder={ar ? 'أي تعليمات للتوصيل أو وقت مناسب للتواصل' : 'Any delivery instructions or preferred call time'} />
+                  <label htmlFor="checkout-notes" className="mb-1.5 block text-sm font-bold text-gray-800">{ar ? 'ملاحظات التوصيل' : 'Delivery notes'} <span className="font-medium text-gray-500">({ar ? 'اختياري' : 'optional'})</span></label>
+                  <textarea id="checkout-notes" name="notes" value={form.notes} onChange={handleChange} rows={4} className="input-base min-h-28 resize-none" placeholder={ar ? 'أي تعليمات للتوصيل أو وقت مناسب للتواصل' : 'Any delivery instructions or preferred call time'} />
                 </div>
               </div>
             </CheckoutPanel>
@@ -290,10 +306,10 @@ export default function CheckoutPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-bold text-gray-950">{t('cashOnDelivery')}</p>
-                      <span className="rounded bg-green-700 px-2 py-0.5 text-[10px] font-bold uppercase text-white">{t('codRecommended')}</span>
+                      <span className="rounded bg-green-700 px-2 py-0.5 text-xs font-semibold text-white">{t('codRecommended')}</span>
                     </div>
                     <p className="mt-1 text-sm leading-6 text-gray-600">
-                      {ar ? 'ادفع عند استلام الطلب. سنتصل لتأكيد الطلب أولا.' : 'Pay cash on delivery. No upfront payment. We call first to confirm.'}
+                      {ar ? 'ادفع نقدًا عند استلام الطلب. سنتصل بك أولًا لتأكيده.' : 'Pay cash on delivery. No upfront payment. We call first to confirm.'}
                     </p>
                   </div>
                 </div>
@@ -312,7 +328,10 @@ export default function CheckoutPage() {
                       <LineItemThumb product={product} alt={name} />
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 text-sm font-bold leading-snug text-gray-950">{name}</p>
-                        <p className="mt-1 text-xs font-semibold text-gray-500">Qty: {quantity}</p>
+                        <p className="mt-1 text-xs font-semibold text-gray-600">
+                          {ar ? 'الكمية' : 'Qty'}: {quantity}
+                          {quantity > 1 ? ` · ${formatPrice(product.price, language)} ${ar ? 'للقطعة' : 'each'}` : ''}
+                        </p>
                       </div>
                       <p className="shrink-0 text-sm font-extrabold text-gray-950">{formatPrice(product.price * quantity, language)}</p>
                     </div>
@@ -322,7 +341,7 @@ export default function CheckoutPage() {
 
               <div className="mt-5 space-y-3 border-t border-gray-200 pt-4 text-sm">
                 <SummaryRow label={`${ar ? 'المجموع الفرعي' : 'Subtotal'} (${itemCount})`} value={formatPrice(total, language)} />
-                <SummaryRow label={ar ? 'الشحن' : 'Shipping'} value={shippingFee === 0 ? (ar ? 'مجاني' : 'FREE') : formatPrice(shippingFee, language)} positive={shippingFee === 0} />
+                <SummaryRow label={ar ? 'الشحن' : 'Shipping'} value={shippingFee === 0 ? (ar ? 'شحن مجاني' : 'Free') : formatPrice(shippingFee, language)} positive={shippingFee === 0} />
                 <div className="flex justify-between border-t border-gray-200 pt-4 text-lg font-extrabold text-gray-950">
                   <span>{ar ? 'الإجمالي' : 'Total'}</span>
                   <span>{formatPrice(grandTotal, language)}</span>
@@ -331,8 +350,8 @@ export default function CheckoutPage() {
 
               <div className="mt-5 rounded-xl border border-green-100 bg-green-50 p-4 text-sm text-green-900">
                 <TrustLine Icon={Banknote} text={ar ? 'الدفع عند الاستلام متاح' : 'COD available'} />
-                <TrustLine Icon={PhoneCall} text={ar ? 'مكالمة تأكيد آمنة قبل التوصيل' : 'Secure confirmation call'} />
-                <TrustLine Icon={Headphones} text={ar ? 'دعم للتوصيل والمتابعة' : 'Delivery support'} />
+                <TrustLine Icon={PhoneCall} text={ar ? 'مكالمة لتأكيد الطلب قبل التوصيل' : 'Confirmation call before delivery'} />
+                <TrustLine Icon={Headphones} text={ar ? 'لأي استفسار عن طلبك تواصل معنا' : 'Questions about your order? Contact us'} />
               </div>
 
               <div className="sticky bottom-3 z-10 mt-5 rounded-2xl bg-white/95 pt-2 backdrop-blur lg:static lg:rounded-none lg:bg-transparent lg:p-0">
@@ -342,13 +361,13 @@ export default function CheckoutPage() {
                 </button>
                 <p className="mt-2 text-center text-xs font-semibold text-gray-500">
                   <Lock size={13} className="me-1 inline" />
-                  {ar ? 'بدون دفع مقدم' : 'No upfront payment'}
+                  {ar ? 'لا يوجد دفع مسبق' : 'No upfront payment'}
                 </p>
               </div>
 
               <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3">
-                <p className="mb-2 text-xs font-black uppercase text-gray-500">
-                  {ar ? 'التوصيل والدفع عند الاستلام' : 'Delivery & Cash on Delivery'}
+                <p className="mb-2 text-xs font-bold text-gray-600">
+                  {ar ? 'الدفع' : 'Payment'}
                 </p>
                 <PaymentBadges />
               </div>
@@ -364,7 +383,7 @@ function CheckoutPanel({ number, title, subtitle, children }: { number: string; 
   return (
     <section className="card p-5 md:p-6">
       <div className="mb-5 flex gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white">{number}</span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-store-navy text-xs font-bold text-white" aria-hidden>{number}</span>
         <div>
           <h2 className="text-lg font-extrabold text-gray-950">{title}</h2>
           {subtitle && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
@@ -384,19 +403,38 @@ interface FieldProps {
   error?: string;
   type?: string;
   required?: boolean;
+  autoComplete?: string;
+  /** Phone numbers and emails stay left-to-right inside RTL layouts. */
+  dirLtr?: boolean;
 }
 
-function Field({ label, name, value, onChange, placeholder, error, type = 'text', required = true }: FieldProps) {
+function Field({ label, name, value, onChange, placeholder, error, type = 'text', required = true, autoComplete, dirLtr = false }: FieldProps) {
   const { language } = useLanguage();
   const ar = language === 'ar';
+  const id = `checkout-${name}`;
+  const errorId = `${id}-error`;
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-bold text-gray-800">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-bold text-gray-800">
         {label}{' '}
-        {required ? <span className="text-red-600">*</span> : <span className="font-medium text-gray-400">({ar ? 'اختياري' : 'optional'})</span>}
+        {required ? <span className="text-red-700" aria-hidden>*</span> : <span className="font-medium text-gray-500">({ar ? 'اختياري' : 'optional'})</span>}
       </label>
-      <input type={type} name={name} value={value} onChange={onChange} placeholder={placeholder} className={`input-base min-h-11 ${error ? 'border-red-400' : ''}`} />
-      {error && <p className="mt-1 text-xs font-semibold text-red-600">{error}</p>}
+      <input
+        id={id}
+        type={type}
+        name={name}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        required={required}
+        autoComplete={autoComplete}
+        inputMode={type === 'tel' ? 'tel' : type === 'email' ? 'email' : undefined}
+        dir={dirLtr ? 'ltr' : undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        className={`input-base min-h-11 ${dirLtr && ar ? 'text-end' : ''} ${error ? 'border-red-500' : ''}`}
+      />
+      {error && <p id={errorId} className="mt-1 text-sm font-semibold text-red-700">{error}</p>}
     </div>
   );
 }
@@ -423,14 +461,11 @@ function LineItemThumb({ product, alt }: { product: Product; alt: string }) {
   const [failed, setFailed] = useState(false);
 
   return (
-    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-gray-100 bg-white">
+    <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-100 bg-white">
       {product.imageUrl && !failed ? (
-        <img
-          src={product.imageUrl}
-          alt={alt}
-          className="h-full w-full object-contain p-2"
-          onError={() => setFailed(true)}
-        />
+        <div className="absolute inset-2">
+          <ProductImage src={product.imageUrl} alt={alt} sizes="64px" className="object-contain" />
+        </div>
       ) : (
         <RetailIcon name={product.icon} size={25} className="text-gray-400" />
       )}

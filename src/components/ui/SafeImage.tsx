@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useState } from 'react';
+import { HomexSymbol } from '@/components/brand/HomexLogo';
 
 interface SafeImageProps {
   src?: string | null;
@@ -13,7 +14,7 @@ interface SafeImageProps {
   placeholderVariant?: 'default' | 'hero';
 }
 
-function BrandedPlaceholder({
+export function BrandedPlaceholder({
   className,
   alt,
   variant,
@@ -25,7 +26,7 @@ function BrandedPlaceholder({
   if (variant === 'hero') {
     return (
       <div
-        className={`imzone-image-placeholder imzone-image-placeholder--hero ${className}`}
+        className={`homex-image-placeholder homex-image-placeholder--hero ${className}`}
         role={alt ? 'img' : 'presentation'}
         aria-label={alt || undefined}
         aria-hidden={!alt}
@@ -35,13 +36,13 @@ function BrandedPlaceholder({
 
   return (
     <div
-      className={`imzone-image-placeholder imzone-image-placeholder--card relative overflow-hidden ${className}`}
+      className={`homex-image-placeholder homex-image-placeholder--card relative overflow-hidden ${className}`}
       role={alt ? 'img' : 'presentation'}
       aria-label={alt || undefined}
       aria-hidden={!alt}
     >
-      <span className="imzone-placeholder-mark" aria-hidden>
-        IM ZONE
+      <span className="homex-placeholder-mark" aria-hidden>
+        <HomexSymbol className="h-4 w-auto" />
       </span>
     </div>
   );
@@ -81,6 +82,7 @@ export default function SafeImage({
       alt={alt}
       className={className}
       loading={loading}
+      decoding="async"
       onError={() => {
         if (!primaryFailed) setPrimaryFailed(true);
         else setFallbackFailed(true);

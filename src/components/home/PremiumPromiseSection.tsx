@@ -1,62 +1,56 @@
 'use client';
 
 import Link from 'next/link';
-import { Gem, Handshake, LayoutList, ShieldCheck, Wallet } from 'lucide-react';
+import { Handshake, LayoutList, Wallet } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
+/** Brand promise band. Claims are limited to what the storefront enforces (no warranty terms). */
 export default function PremiumPromiseSection() {
   const { language } = useLanguage();
   const ar = language === 'ar';
 
   const points = ar
     ? [
-        { icon: Wallet, text: 'أسعار واضحة بالجنيه المصري — لا تكاليف مخفية' },
-        { icon: ShieldCheck, text: 'الدفع عند الاستلام + ضمان 6 أشهر' },
-        { icon: LayoutList, text: 'تشكيلة منتجات مختارة ومنظمة حسب القسم' },
-        { icon: Handshake, text: 'دعم قبل الشراء لاتخاذ القرار الأنسب' },
+        { icon: Wallet, title: 'أسعار واضحة', text: 'كل الأسعار بالجنيه المصري، والدفع نقدًا عند الاستلام.' },
+        { icon: LayoutList, title: 'أقسام منظمة', text: 'تصفح حسب القسم والماركة للوصول إلى المنتج المناسب أسرع.' },
+        { icon: Handshake, title: 'دعم قبل الشراء', text: 'راسلنا قبل الطلب إذا كنت غير متأكد من التوافق أو الموديل.' },
       ]
     : [
-        { icon: Wallet, text: 'Clear EGP pricing — no hidden charges' },
-        { icon: ShieldCheck, text: 'Cash on delivery + 6-month warranty' },
-        { icon: LayoutList, text: 'Curated catalog organized by department' },
-        { icon: Handshake, text: 'Support before buying to guide your choice' },
+        { icon: Wallet, title: 'Clear prices', text: 'Every price is in EGP, and you pay in cash when your order arrives.' },
+        { icon: LayoutList, title: 'Organised departments', text: 'Browse by department and brand to reach the right product faster.' },
+        { icon: Handshake, title: 'Help before you buy', text: 'Message us before ordering if you are unsure about fit or model.' },
       ];
 
   return (
-    <section className="store-section border-b border-store-divider bg-gradient-to-r from-[#0b1727] via-[#10263f] to-[#132a45] py-8 text-white md:py-10">
-      <div className="container-main">
-        <div className="grid gap-6 rounded-2xl border border-white/15 bg-black/20 p-5 md:grid-cols-[1.1fr_1fr] md:items-center md:p-7">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-store-wood">
-              {ar ? 'تسوق بثقة' : 'Shop with confidence'}
-            </p>
-            <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight md:text-3xl">
-              {ar ? 'أسعار واضحة. دفع عند الاستلام. دعم قبل الشراء.' : 'Clear EGP pricing, cash on delivery, and support before buying.'}
-            </h2>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 md:text-[15px]">
-              {ar
-                ? 'IM ZONE: متجر أجهزة منزلية مصري — تشكيلة عملية، معلومات مباشرة، ومتابعة من الاختيار حتى الاستلام.'
-                : 'IM ZONE: Egyptian home appliance retailer — practical selection, straightforward info, and support from choice to delivery.'}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2.5">
-              <Link href="/products" className="inline-flex items-center gap-2 rounded-lg bg-store-wood px-4 py-2 text-sm font-semibold text-white transition hover:bg-store-wood/85">
-                {ar ? 'تسوق المنتجات' : 'Shop products'}
-              </Link>
-              <Link href="/contact" className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2 text-sm font-semibold transition hover:border-store-wood/70 hover:bg-white/15">
-                <Gem size={15} />
-                {ar ? 'دعم قبل الشراء' : 'Support before buying'}
-              </Link>
-            </div>
+    <section className="store-section homex-surface border-y border-store-divider py-12 md:py-16" aria-labelledby="promise-title">
+      <div className="container-main grid gap-10 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-start">
+        <div>
+          <h2 id="promise-title" className="section-heading max-w-md">
+            {ar ? 'طريقك إلى بيت أفضل، بخطوات أبسط.' : 'The journey to a better home, made simpler.'}
+          </h2>
+          <p className="section-subheading max-w-md">
+            {ar
+              ? 'homeX يجمع أجهزة البيت اليومية في مكان واحد، بمعلومات مباشرة وطريقة شراء واضحة.'
+              : 'homeX brings everyday home appliances together in one place, with straightforward information and a clear way to buy.'}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/products" className="btn-primary">
+              {ar ? 'تسوق المنتجات' : 'Shop products'}
+            </Link>
+            <Link href="/contact" className="btn-outline">
+              {ar ? 'تواصل معنا' : 'Contact us'}
+            </Link>
           </div>
-          <ul className="grid gap-2.5 sm:grid-cols-2">
-            {points.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-start gap-2.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white/90">
-                <Icon size={16} className="mt-0.5 shrink-0 text-store-wood" />
-                <span>{text}</span>
-              </li>
-            ))}
-          </ul>
         </div>
+        <ul className="grid gap-px overflow-hidden rounded-xl border border-store-divider bg-store-divider sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
+          {points.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="bg-ivory-50 p-5">
+              <Icon size={20} className="text-homex-terracotta" strokeWidth={1.75} aria-hidden />
+              <p className="mt-3 font-semibold text-store-navy">{title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-store-muted">{text}</p>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

@@ -16,8 +16,8 @@ export default function SupportBeforeBuy({ variant = 'compact' }: { variant?: Va
 
   const title = ar ? 'توافق وتأكيد قبل الشراء' : 'Fit check before you buy';
   const body = ar
-    ? 'غير متأكد أن القطعة تناسب جهازك؟ تواصل مع IM ZONE قبل الشراء.'
-    : 'Not sure this fits? Contact IM ZONE before buying.';
+    ? 'غير متأكد أن القطعة تناسب جهازك؟ تواصل معنا قبل الشراء.'
+    : 'Not sure this fits? Contact us before buying.';
 
   const cardCls =
     variant === 'prominent'

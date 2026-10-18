@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { Product } from '@/types';
 import ProductCard from '@/components/ui/ProductCard';
 import { useLanguage } from '@/context/LanguageContext';
@@ -23,7 +23,6 @@ interface ProductRailProps {
 }
 
 const SCROLL_AMOUNT = 280;
-const AUTO_SCROLL_MS = 3600;
 
 export default function ProductRail({
   title,
@@ -46,9 +45,6 @@ export default function ProductRail({
 
   const isEmpty = products.length === 0;
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const [paused, setPaused] = useState(false);
-  const [autoReady, setAutoReady] = useState(false);
-
   const scrollDir = useCallback((dir: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
@@ -56,47 +52,16 @@ export default function ProductRail({
     el.scrollBy({ left: delta, behavior: 'smooth' });
   }, []);
 
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    if (el.scrollWidth <= el.clientWidth + 4) {
-      setAutoReady(false);
-      return;
-    }
-    setAutoReady(true);
-  }, [products.length]);
-
-  useEffect(() => {
-    if (!autoReady || paused || products.length < 2) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const el = scrollerRef.current;
-    if (!el) return;
-
-    const id = window.setInterval(() => {
-      const max = el.scrollWidth - el.clientWidth - 2;
-      if (max <= 0) return;
-      const step = Math.min(max - el.scrollLeft, SCROLL_AMOUNT);
-      if (el.scrollLeft >= max - 4 || step <= 0) {
-        el.scrollTo({ left: 0, behavior: 'smooth' });
-      } else {
-        el.scrollBy({ left: step, behavior: 'smooth' });
-      }
-    }, AUTO_SCROLL_MS);
-
-    return () => window.clearInterval(id);
-  }, [autoReady, paused, products.length]);
-
   return (
     <section
       className={`section-shell store-section store-y border-b border-store-divider ${
-        tone === 'ivory' ? 'imzone-paper-texture retail-merch-panel' : 'bg-white'
+        tone === 'ivory' ? 'homex-surface retail-merch-panel' : 'bg-white'
       } ${sectionClassName}`.trim()}
     >
       <div className="container-main">
         <div className="section-header mb-6 flex flex-col gap-4 border-b border-store-divider/90 pb-6 sm:flex-row sm:items-end sm:justify-between md:mb-7">
           <div className="min-w-0">
-            <p className="section-kicker text-store-wood">IM ZONE</p>
-            <h2 className="section-heading mt-0.5 text-store-navy">{displayTitle}</h2>
+            <h2 className="section-heading text-store-navy">{displayTitle}</h2>
             {displaySubtitle && <p className="section-subheading mt-1 max-w-xl">{displaySubtitle}</p>}
           </div>
           {!isEmpty && (
@@ -105,7 +70,7 @@ export default function ProductRail({
               className="inline-flex shrink-0 items-center gap-1.5 self-start text-sm font-semibold text-store-navy transition-colors duration-200 hover:text-store-wood sm:self-auto"
             >
               {ar ? 'عرض الكل' : 'View all'}
-              <ArrowRight size={15} className="rtl:rotate-180" />
+              <ArrowRight size={15} className="rtl:rotate-180" aria-hidden />
             </Link>
           )}
         </div>
@@ -123,11 +88,7 @@ export default function ProductRail({
             </div>
           ) : null
         ) : (
-          <div
-            className="relative -mx-2 md:-mx-0"
-            onMouseEnter={() => setPaused(true)}
-            onMouseLeave={() => setPaused(false)}
-          >
+          <div className="relative -mx-2 md:-mx-0">
             {products.length > 1 && (
               <>
                 <button

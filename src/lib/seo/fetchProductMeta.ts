@@ -1,6 +1,6 @@
 /** Server-only-ish Supabase REST fetch for PDP SEO (no specs/source fields). */
 
-const BASE_URL = 'https://imzoneonline.com';
+import { BRAND_NAME, BRAND_SOCIAL_IMAGE, SITE_URL as BASE_URL } from '@/lib/brand';
 
 export type ProductMetaRow = {
   id?: string;
@@ -35,9 +35,9 @@ export function buildProductDescription(row: ProductMetaRow): string {
   const fromDesc = stripNoise(String(row.description_en ?? row.description_ar ?? row.description ?? '').trim());
   let body = fromShort.length >= 80 ? fromShort : fromShort || fromDesc;
   if (!body.length) {
-    body = `Buy ${brand ? `${brand} ` : ''}${nameEn || category} in Egypt with fast delivery.`;
+    body = `Buy ${brand ? `${brand} ` : ''}${nameEn || category} in Egypt with clear EGP pricing.`;
   }
-  const cod = ` Cash on delivery (COD). ${brand ? `Brand: ${brand}.` : ''} Shop at IM ZONE.`;
+  const cod = ` Cash on delivery (COD). ${brand ? `Brand: ${brand}.` : ''} Shop at ${BRAND_NAME}.`;
   const candidate = `${body} ${cod}`.replace(/\s+/g, ' ').trim();
   if (candidate.length <= 160) return candidate;
   return `${candidate.slice(0, 156).replace(/\s+\S*$/, '').trim()}…`;
@@ -45,7 +45,7 @@ export function buildProductDescription(row: ProductMetaRow): string {
 
 export function absoluteImage(url: string | undefined | null): string {
   const u = (url ?? '').trim();
-  if (!u) return `${BASE_URL}/brand/imzone-logo-white.svg`;
+  if (!u) return `${BASE_URL}${BRAND_SOCIAL_IMAGE.url}`;
   if (u.startsWith('http://') || u.startsWith('https://')) return u;
   return `${BASE_URL}${u.startsWith('/') ? u : `/${u}`}`;
 }
@@ -87,7 +87,7 @@ export async function fetchProductMetaForSeo(id: string): Promise<ProductMetaRow
 
 export function buildProductTitle(row: ProductMetaRow): string {
   const name = stripNoise(String(row.name_en ?? row.name ?? 'Product'));
-  return `${name} | Buy Online in Egypt | IM ZONE`;
+  return `${name} | ${BRAND_NAME}`;
 }
 
 export { BASE_URL };

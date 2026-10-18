@@ -36,9 +36,30 @@ function contentSecurityPolicy() {
   ].join('; ');
 }
 
+/** Hosts allowed to go through the image optimizer: the Supabase project (public Storage bucket) plus
+ * anything listed in NEXT_PUBLIC_IMAGE_HOSTS. Mirrors `src/lib/imageHosts.ts`. */
+function imageRemotePatterns() {
+  const hosts = new Set();
+  try {
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL) hosts.add(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).host);
+  } catch {
+    /* malformed env: no remote images */
+  }
+  for (const h of (process.env.NEXT_PUBLIC_IMAGE_HOSTS || '').split(',')) {
+    if (h.trim()) hosts.add(h.trim());
+  }
+  return Array.from(hosts).map((host) => {
+    const [hostname, port] = host.split(':');
+    return port ? { hostname, port } : { hostname };
+  });
+}
+
 const nextConfig = {
   images: {
-    remotePatterns: [],
+    remotePatterns: imageRemotePatterns(),
+    formats: ['image/webp'],
+    // Product images are re-uploaded under new file names when replaced, so cache them for a long time.
+    minimumCacheTTL: 60 * 60 * 24 * 30,
   },
 
   async headers() {

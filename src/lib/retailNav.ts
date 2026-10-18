@@ -11,7 +11,7 @@ export const RETAIL_DEPARTMENTS = [
     guidanceEn:
       'Match capacity and power to daily use - compare watts, liters, and included accessories before deciding.',
     guidanceAr:
-      'قارن بين السعة والاستطاعة وحسب استخدامك اليومي: انظر الواط والسعات والمرفقات قبل الاختيار.',
+      'قارن السعة والقدرة بالواط والملحقات المرفقة حسب استخدامك اليومي قبل أن تختار.',
   },
   {
     slug: 'coffee',
@@ -22,7 +22,7 @@ export const RETAIL_DEPARTMENTS = [
     guidanceEn:
       'Pick grind and format (beans, capsules, instant) based on your machine and taste - not every pack fits every brewer.',
     guidanceAr:
-      'اختر الطحن والنوع المناسب لماكينتك وحسب ذوقك: ليست كل التراكيب تناسب كل جهاز.',
+      'اختر نوع القهوة ودرجة الطحن المناسبة لماكينتك وذوقك، فليست كل العبوات تناسب كل جهاز.',
   },
   {
     slug: 'coffee-machines',
@@ -33,7 +33,7 @@ export const RETAIL_DEPARTMENTS = [
     guidanceEn:
       'Confirm boiler type and basket size compatibility; pair with the right grinder or accessories listed for your countertop setup.',
     guidanceAr:
-      'تأكد من نوع الغلاية وحجم المنضدة والتوافق مع المطحنة والإكسسوارات المناسبة لمساحة المطبخ.',
+      'تأكد من نوع الماكينة وحجم السلة ومساحة المطبخ، واختر المطحنة والإكسسوارات المتوافقة معها.',
   },
   {
     slug: 'kitchen-appliances',
@@ -44,7 +44,7 @@ export const RETAIL_DEPARTMENTS = [
     guidanceEn:
       'Match capacity and power to your kitchen routine — compare watts, bowl size, and included accessories.',
     guidanceAr:
-      'قارن السعة والاستطاعة حسب استخدامك اليومي في المطبخ، وراجع الواط والسعات والمرفقات.',
+      'قارن السعة والقدرة بالواط والملحقات المرفقة حسب استخدامك اليومي في المطبخ.',
   },
   {
     slug: 'personal-care',
@@ -55,7 +55,7 @@ export const RETAIL_DEPARTMENTS = [
     guidanceEn:
       'Consider battery life, washable parts, and what you shave or style - read specs for cordless vs corded.',
     guidanceAr:
-      'انتبه لعمر البطارية وقابلية الغسل وسهولة الاستخدام للحلاقة أو تمشيط الشعر.',
+      'انتبه لعمر البطارية والأجزاء القابلة للغسل، واقرأ المواصفات لتعرف إن كان الجهاز يعمل بالشحن أو بالكهرباء مباشرة.',
   },
   {
     slug: 'health-care',
@@ -65,7 +65,7 @@ export const RETAIL_DEPARTMENTS = [
     subAr: ['عافية', 'أجهزة قياس'],
     guidanceEn: 'For wellness and monitoring devices, check accuracy class, cuff or sensor size, and how readings are stored.',
     guidanceAr:
-      'لأجهزة العافية والقياس: راجع دقة الجهاز والمقاسات وطريقة حفظ القراءات.',
+      'لأجهزة القياس: راجع الدقة ومقاس الكفة أو المستشعر وطريقة حفظ القراءات.',
   },
   {
     slug: 'spare-parts',
@@ -76,7 +76,7 @@ export const RETAIL_DEPARTMENTS = [
     guidanceEn:
       'Confirm model and serial compatibility before ordering - send a clear photo to support if you are unsure.',
     guidanceAr:
-      'تأكد من رقم الموديل والتوافق قبل الطلب، وأرسل صورة واضحة للدعم إن لزم.',
+      'تأكد من رقم الموديل والتوافق قبل الطلب، وأرسل لنا صورة واضحة إن لم تكن متأكدًا.',
   },
 ] as const;
 

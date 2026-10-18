@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Product } from '@/types';
 import { CANONICAL_PARENTS, classifyProductToTaxonomy } from '@/lib/catalog/canonicalTaxonomy';
+import { RETAIL_DEPARTMENTS } from '@/lib/retailNav';
+import { productMatchesCanonicalParent } from '@/lib/catalog/retailBrowsing';
 import { normalizeProduct } from '@/lib/storefront';
 import { sanitizeProductForPublic } from '@/lib/productSanitize';
 
@@ -235,18 +237,6 @@ export function normalizeUiProductShapeFromProduct(product: Product): UiProductS
   return { ...base, categoryParent: fallback.parent, category: base.category || fallback.child };
 }
 
-const KNOWN_BRANDS = new Set([
-  'delonghi', 'delonghi', 'philips', 'braun', 'kenwood', 'moulinex', 'tefal',
-  'black+decker', 'black and decker', 'arzum', 'beko', 'bosch', 'smeg', 'krups',
-  'tornad', 'fresh', 'groupe seb', 'panasonic', 'singer',
-]);
-
-function hasKnownBrand(brand: string): boolean {
-  const value = brand.trim().toLowerCase();
-  if (!value) return false;
-  return KNOWN_BRANDS.has(value);
-}
-
 export function smartSortProducts(a: Product, b: Product): number {
   const am = normalizeUiProductShapeFromProduct(a);
   const bm = normalizeUiProductShapeFromProduct(b);
@@ -259,9 +249,6 @@ export function smartSortProducts(a: Product, b: Product): number {
   const aDeal = am.marketPrice > am.price && am.price > 0 ? 1 : 0;
   const bDeal = bm.marketPrice > bm.price && bm.price > 0 ? 1 : 0;
   if (bDeal !== aDeal) return bDeal - aDeal;
-  const aKnown = hasKnownBrand(am.brand) ? 1 : 0;
-  const bKnown = hasKnownBrand(bm.brand) ? 1 : 0;
-  if (bKnown !== aKnown) return bKnown - aKnown;
   const aCoffee = am.categoryParent === 'Coffee';
   const bCoffee = bm.categoryParent === 'Coffee';
   if (aCoffee !== bCoffee) return aCoffee ? 1 : -1;
@@ -293,138 +280,58 @@ function eligibleForHomeMerch(p: Product): boolean {
   return true;
 }
 
-function parentLabel(p: Product): string {
-  return (p.categoryParent ?? '').trim();
-}
-
-function childLabels(p: Product): { cat: string; sub: string } {
-  const cat = (p.category ?? '').trim();
-  const sub = (p.subcategory ?? '').trim();
-  return { cat, sub };
-}
-
-function hasChild(p: Product, labels: Set<string>): boolean {
-  const { cat, sub } = childLabels(p);
-  return labels.has(cat) || labels.has(sub);
-}
-
-const AIR_COOK_CHILD = new Set(['Air Fryers', 'Fryers', 'Ovens', 'Grills', 'Electric Ovens']);
-
-function isCoffeeMachine(p: Product) {
-  return parentLabel(p) === 'Coffee Machines';
-}
-
-function isCoffeeBeansOrCapsules(p: Product) {
-  return parentLabel(p) === 'Coffee';
-}
-
-function isKitchenEssentials(p: Product) {
-  return parentLabel(p) === 'Kitchen Appliances';
-}
-
-function isAirFryCooking(p: Product) {
-  return parentLabel(p) === 'Kitchen Appliances' && hasChild(p, AIR_COOK_CHILD);
-}
-
-function isPersonalCareDept(p: Product) {
-  return parentLabel(p) === 'Personal Care';
-}
-
 function sortRecency(a: Product, b: Product) {
   return (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '');
 }
 
-/** Homepage rails from canonical `category_parent` / `category` — no normalizer dependency */
+function discountPercent(p: Product): number {
+  const market = p.marketPrice ?? 0;
+  return market > 0 && market > p.price ? ((market - p.price) / market) * 100 : 0;
+}
+
+/**
+ * Homepage rails built only from products that exist, so the page never advertises a department with no
+ * stock and needs no code change when a new department is added:
+ *  - "Featured": products the owner pinned to the homepage (`featuredHomepage`).
+ *  - "Best value": products priced below their recorded reference price.
+ *  - one rail per department that has eligible products, in `RETAIL_DEPARTMENTS` order.
+ * Later rails prefer products not already shown, falling back to repeats only when a department is small.
+ */
 export function buildConversionHomeSections(
   catalog: Product[],
-  opts?: { maxPer?: number },
+  opts?: { maxPer?: number; maxRails?: number },
 ): ConversionMerchSection[] {
   const maxPer = opts?.maxPer ?? 10;
+  const maxRails = opts?.maxRails ?? 6;
   const pool = catalog.filter(eligibleForHomeMerch);
+  const sections: ConversionMerchSection[] = [];
+  const shown = new Set<string>();
+  const take = (list: Product[]) => {
+    const picked = list.slice(0, maxPer);
+    picked.forEach((p) => shown.add(p.id));
+    return picked;
+  };
 
-  const bestValue = [...pool]
-    .filter((p) => (p.marketPrice ?? 0) > 0 && (p.marketPrice ?? 0) > p.price)
-    .sort((a, b) => {
-      const ma = a.marketPrice ?? 0;
-      const mb = b.marketPrice ?? 0;
-      const pa = ma > 0 ? ((ma - a.price) / ma) * 100 : 0;
-      const pb = mb > 0 ? ((mb - b.price) / mb) * 100 : 0;
-      return pb - pa || (b.updatedAt || '').localeCompare(a.updatedAt || '');
-    })
-    .slice(0, maxPer);
-  const coffeeMachines = pool.filter(isCoffeeMachine).sort(smartSortProducts).slice(0, maxPer);
-  const coffeeBeansCaps = pool.filter(isCoffeeBeansOrCapsules).sort(smartSortProducts).slice(0, maxPer);
-  const kitchenEss = pool.filter(isKitchenEssentials).sort(smartSortProducts).slice(0, maxPer);
-  const airCook = pool.filter(isAirFryCooking).sort(smartSortProducts).slice(0, maxPer);
-  const personal = pool.filter(isPersonalCareDept).sort(smartSortProducts).slice(0, maxPer);
-
-  const popularRaw = [...pool].sort(smartSortProducts).slice(0, maxPer);
-
-  const specs: Omit<ConversionMerchSection, 'products'>[] = [
-    {
-      key: 'best-value',
-      titleEn: 'Best Value Deals',
-      titleAr: 'أفضل العروض والقيمة',
-      href: '/offers',
-    },
-    {
-      key: 'coffee-machines',
-      titleEn: 'Coffee Machines',
-      titleAr: 'ماكينات القهوة',
-      href: '/products?category=coffee-machines',
-    },
-    {
-      key: 'coffee-beans-capsules',
-      titleEn: 'Coffee Beans & Capsules',
-      titleAr: 'حبوب وكبسولات القهوة',
-      href: '/products?category=coffee',
-    },
-    {
-      key: 'kitchen-essentials',
-      titleEn: 'Kitchen Essentials',
-      titleAr: 'أساسيات المطبخ',
-      href: '/products?category=kitchen-appliances',
-    },
-    {
-      key: 'air-fry-cook',
-      titleEn: 'Air Fryers & Cooking',
-      titleAr: 'القلايات والطبخ',
-      href: '/products?category=kitchen-appliances&child=air-fryers',
-    },
-    {
-      key: 'personal-care',
-      titleEn: 'Personal Care',
-      titleAr: 'العناية الشخصية',
-      href: '/products?category=personal-care',
-    },
-    {
-      key: 'popular-picks',
-      titleEn: 'Popular Products',
-      titleAr: 'المنتجات الأكثر مشاهدة',
-      href: '/products',
-    },
-  ];
-
-  const picks: Product[][] = [
-    bestValue,
-    coffeeMachines,
-    coffeeBeansCaps,
-    kitchenEss,
-    airCook,
-    personal,
-    popularRaw,
-  ];
-  let sections = specs
-    .map((meta, i) => ({ ...meta, products: picks[i] ?? [] }))
-    .filter((section) => section.products.length > 0);
-  if (!sections.length && pool.length > 0) {
-    sections = [{
-      key: 'popular-picks',
-      titleEn: 'Popular Products',
-      titleAr: 'المنتجات الأكثر مشاهدة',
-      href: '/products',
-      products: [...pool].sort(smartSortProducts).slice(0, 12),
-    }];
+  const pinned = pool.filter((p) => p.featuredHomepage).sort(smartSortProducts);
+  if (pinned.length >= 2) {
+    sections.push({ key: 'featured', titleEn: 'Featured', titleAr: 'منتجات مختارة', href: '/products', products: take(pinned) });
   }
-  return sections;
+
+  const deals = pool
+    .filter((p) => discountPercent(p) > 0)
+    .sort((a, b) => discountPercent(b) - discountPercent(a) || sortRecency(a, b));
+  if (deals.length >= 2) {
+    sections.push({ key: 'best-value', titleEn: 'Best value', titleAr: 'أفضل قيمة', href: '/offers', products: take(deals) });
+  }
+
+  for (const dept of RETAIL_DEPARTMENTS) {
+    if (sections.length >= maxRails) break;
+    const inDept = pool.filter((p) => productMatchesCanonicalParent(p, dept.slug)).sort(smartSortProducts);
+    if (inDept.length === 0) continue;
+    const fresh = inDept.filter((p) => !shown.has(p.id));
+    const list = fresh.length >= Math.min(4, inDept.length) ? fresh : inDept;
+    sections.push({ key: dept.slug, titleEn: dept.en, titleAr: dept.ar, href: `/products?category=${dept.slug}`, products: take(list) });
+  }
+
+  return sections.slice(0, maxRails);
 }

@@ -13,7 +13,7 @@ interface ProductVisualProps {
   className?: string;
 }
 
-export default function ProductVisual({ icon, imageUrl, label = 'IM ZONE', size = 'md', className = '' }: ProductVisualProps) {
+export default function ProductVisual({ icon, imageUrl, label = 'homeX', size = 'md', className = '' }: ProductVisualProps) {
   const [failed, setFailed] = useState(false);
   const dims = {
     sm: 'h-32',

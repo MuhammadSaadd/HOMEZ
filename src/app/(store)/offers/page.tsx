@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Tag } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import ProductCard from '@/components/ui/ProductCard';
+import ServiceState from '@/components/ui/ServiceState';
 import { useLanguage } from '@/context/LanguageContext';
 import { PRODUCTS_GRID_SELECT } from '@/lib/homepageMerchandising';
 import { supabase } from '@/lib/supabase';
@@ -16,12 +17,15 @@ export default function OffersPage() {
   const ar = language === 'ar';
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true);
-      const { data } = await supabase
+      setFailed(false);
+      const { data, error } = await supabase
         .from('products')
         .select(PRODUCTS_GRID_SELECT)
         .eq('is_active', true)
@@ -31,13 +35,23 @@ export default function OffersPage() {
         .order('id')
         .limit(50);
       if (!active) return;
+      if (error) {
+        setProducts([]);
+        setFailed(true);
+        setLoading(false);
+        return;
+      }
       setProducts((data ?? []).map((row) =>
         sanitizeProductForPublic(normalizeProduct(row as unknown as Record<string, unknown>))));
       setLoading(false);
     }
-    void load();
+    void load().catch(() => {
+      if (!active) return;
+      setFailed(true);
+      setLoading(false);
+    });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   const offers = useMemo(
     () => products.filter((product) => (product.marketPrice ?? 0) > product.price),
@@ -53,27 +67,26 @@ export default function OffersPage() {
   return (
     <div className="bg-store-ivory py-8 md:py-10">
       <div className="container-main">
-        <nav className="mb-5 flex items-center gap-1.5 text-[13px] text-gray-500">
+        <nav className="mb-5 flex items-center gap-1.5 text-[13px] text-gray-500" aria-label={ar ? 'مسار التنقل' : 'Breadcrumb'}>
           <Link href="/" className="hover:text-brand-700">{t('home')}</Link>
-          <ChevronRight size={13} className="rtl:rotate-180" />
-          <span className="font-semibold text-gray-800">{t('offers')}</span>
+          <ChevronRight size={13} className="rtl:rotate-180" aria-hidden />
+          <span className="font-semibold text-gray-800" aria-current="page">{t('offers')}</span>
         </nav>
 
-        <section className="mb-6 rounded-xl border border-store-divider bg-white p-5 shadow-sm md:p-6">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-store-wood">IM ZONE</p>
-          <h1 className="mt-2 font-display text-2xl font-semibold text-store-navy md:text-3xl">
-            {ar ? 'عروض المتجر الحالية' : 'Current Store Offers'}
+        <section className="mb-6 rounded-xl border border-store-divider bg-white p-5 md:p-6">
+          <h1 className="font-display text-2xl font-bold text-store-navy md:text-3xl">
+            {ar ? 'العروض الحالية' : 'Current offers'}
           </h1>
           <p className="mt-2 max-w-3xl text-sm text-store-muted md:text-[15px]">
             {ar
-              ? 'نعرض منتجات بسعر أفضل أو باقات أو قيمة يومية حقيقية عند التوفر. بدون عدّ تنازلي وهمي — فقط اختيارات فعلية من الكتالوج الحالي.'
-              : 'We highlight products with better pricing, bundles, or strong everyday value when available. No fake countdowns - just real selections from the current catalog.'}
+              ? 'منتجات سعرها الحالي أقل من السعر المرجعي المسجّل لها في الكتالوج.'
+              : 'Products whose current price is below the reference price recorded for them in the catalogue.'}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Link href="/products?category=offers" className="btn-outline text-xs md:text-sm">
-              {ar ? 'فتحها داخل صفحة المنتجات' : 'Open in products filters'}
+            <Link href="/products?category=offers" className="btn-outline">
+              {ar ? 'عرضها مع الفلاتر' : 'View with filters'}
             </Link>
-            <Link href="/products" className="btn-primary text-xs md:text-sm">
+            <Link href="/products" className="btn-primary">
               {ar ? 'كل المنتجات' : 'All products'}
             </Link>
           </div>
@@ -90,19 +103,15 @@ export default function OffersPage() {
               </div>
             ))}
           </div>
+        ) : failed ? (
+          <ServiceState kind="unavailable" onRetry={() => setAttempt((n) => n + 1)} />
         ) : offers.length === 0 ? (
-          <div className="rounded-xl border border-store-divider bg-white p-10 text-center shadow-sm">
-            <Tag size={28} className="mx-auto text-store-muted" />
-            <p className="mt-3 font-semibold text-store-navy">
-              {ar ? 'لا توجد عروض فعالة حالياً.' : 'No active offers right now.'}
-            </p>
-            <p className="mt-1 text-sm text-store-muted">
-              {ar ? 'يمكنك تصفح الكتالوج الكامل.' : 'You can continue browsing the full catalog.'}
-            </p>
-            <Link href="/products" className="btn-outline mt-4 inline-flex">
-              {ar ? 'تصفح المنتجات' : 'Browse products'}
-            </Link>
-          </div>
+          <ServiceState
+            kind="empty"
+            title={ar ? 'لا توجد عروض فعالة حاليًا' : 'No active offers right now'}
+            body={ar ? 'يمكنك تصفح الكتالوج الكامل.' : 'You can keep browsing the full catalogue.'}
+            action={{ href: '/products', label: ar ? 'تصفح المنتجات' : 'Browse products' }}
+          />
         ) : (
           <div className="space-y-7">
             {featuredOffers.length > 0 && (

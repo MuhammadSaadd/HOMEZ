@@ -9,23 +9,20 @@ import {
   MessageCircle,
   Minus,
   Plus,
-  ShieldCheck,
   ShoppingCart,
   Star,
-  Truck,
   Zap,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
 import ProductCard from '@/components/ui/ProductCard';
-import SafeImage from '@/components/ui/SafeImage';
+import ProductImage from '@/components/ui/ProductImage';
 import RetailIcon from '@/components/ui/RetailIcon';
 import SupportBeforeBuy from '@/components/ui/SupportBeforeBuy';
 import { supabase } from '@/lib/supabase';
 import { normalizeProduct } from '@/lib/storefront';
 import { Product, ProductVariant } from '@/types';
 import { formatPrice } from '@/lib/format';
-import { IM_ZONE_WARRANTY_6M } from '@/lib/brandCopy';
 import { trackAddToCart, trackViewContent } from '@/lib/analytics';
 import { HOMEPAGE_PRODUCT_SELECT } from '@/lib/homepageMerchandising';
 import { PDP_PUBLIC_PRODUCT_SELECT, VARIANT_PUBLIC_SELECT } from '@/lib/publicCatalogSelect';
@@ -34,6 +31,9 @@ import { derivePairWellFromPool } from '@/lib/bundleSuggestions';
 import { publicBrandLabel } from '@/lib/brandDisplay';
 import { isCoffeeBeansOrCapsulesProduct, isCoffeeMachineProduct } from '@/lib/catalog/bundlePairs';
 import { rowIsStorefrontPublicVisible } from '@/lib/server/storefrontPublicVisibility';
+import { BRAND_NAME, SITE_URL } from '@/lib/brand';
+import JsonLd from '@/components/seo/JsonLd';
+import ServiceState from '@/components/ui/ServiceState';
 
 interface Props {
   params: { id: string };
@@ -113,6 +113,8 @@ export default function ProductDetailPage({ params }: Props) {
   const [product, setProduct] = useState<Product | null>(null);
   const [relatedStrip, setRelatedStrip] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('description');
@@ -169,6 +171,8 @@ export default function ProductDetailPage({ params }: Props) {
         if (productError && process.env.NODE_ENV !== 'production') {
           console.warn(`Failed to load product ${segment}:`, productError.message);
         }
+        /* A failed request is "unavailable", not "not found" (PGRST116 = no row for .single()). */
+        setLoadFailed(Boolean(productError) && productError?.code !== 'PGRST116');
         setProduct(null);
         setRelatedStrip([]);
         setBundlePicks([]);
@@ -375,7 +379,7 @@ export default function ProductDetailPage({ params }: Props) {
     return () => {
       active = false;
     };
-  }, [params.id]);
+  }, [params.id, reloadKey]);
 
   useEffect(() => {
     setGalleryIdx(0);
@@ -432,9 +436,25 @@ export default function ProductDetailPage({ params }: Props) {
 
   if (!product) {
     return (
-      <div className="container-main py-20 text-center">
-        <h2 className="mb-2 text-xl font-bold text-gray-800">{language === 'ar' ? 'المنتج غير موجود' : 'Product not found'}</h2>
-        <Link href="/products" className="btn-primary mt-4">{t('products')}</Link>
+      <div className="container-main py-16">
+        {loadFailed ? (
+          <ServiceState
+            kind="unavailable"
+            title={language === 'ar' ? 'تعذّر تحميل هذا المنتج' : 'This product can’t be loaded right now'}
+            onRetry={() => {
+              setLoading(true);
+              setLoadFailed(false);
+              setReloadKey((k) => k + 1);
+            }}
+          />
+        ) : (
+          <ServiceState
+            kind="empty"
+            title={language === 'ar' ? 'المنتج غير موجود' : 'Product not found'}
+            body={language === 'ar' ? 'ربما لم يعد هذا المنتج متاحًا. تصفح المنتجات المتوفرة.' : 'This product may no longer be available. Browse what’s in stock instead.'}
+            action={{ href: '/products', label: t('products') }}
+          />
+        )}
       </div>
     );
   }
@@ -476,28 +496,7 @@ export default function ProductDetailPage({ params }: Props) {
   const hasDescription = Boolean(description?.trim());
   const shownTabs: Tab[] = hasDescription ? ['description', 'specs'] : ['specs'];
   const effectiveTab: Tab = activeTab === 'description' && !hasDescription ? 'specs' : activeTab;
-  const reasonToBuy = (() => {
-    const source = `${product.category} ${product.name}`.toLowerCase();
-    if (source.includes('coffee') || source.includes('espresso')) {
-      return language === 'ar'
-        ? ['مثالي لتحضير القهوة اليومية في المنزل', 'حجم عملي يناسب المطابخ الصغيرة', 'استخدام وصيانة بسهولة']
-        : ['Ideal for daily home coffee', 'Compact fit for smaller kitchens', 'Easy to use and maintain'];
-    }
-    if (source.includes('spare') || source.includes('part')) {
-      return language === 'ar'
-        ? ['يساعد في الحفاظ على أداء الجهاز', 'اختيار عملي للصيانة الدورية', 'يدعم الاستخدام اليومي بثقة']
-        : ['Helps keep appliance performance steady', 'Practical choice for routine maintenance', 'Supports reliable everyday use'];
-    }
-    if (source.includes('kitchen') || source.includes('appliance') || source.includes('air fryer')) {
-      return language === 'ar'
-        ? ['مناسب للاستخدام اليومي في المطبخ', 'تصميم عملي يوفر المساحة', 'يساعدك على إنجاز أسرع للمهام اليومية']
-        : ['Built for daily kitchen routines', 'Practical footprint that saves space', 'Supports faster everyday prep'];
-    }
-    return language === 'ar'
-      ? ['اختيار موثوق للاستخدام اليومي', 'تصميم عملي يناسب البيت المصري', 'تشغيل وصيانة بسهولة']
-      : ['Reliable for everyday use', 'Practical fit for Egyptian homes', 'Easy to operate and maintain'];
-  })();
-  const canonicalUrl = `https://imzoneonline.com/products/${product.id}`;
+  const canonicalUrl = `${SITE_URL}/products/${product.id}`;
   const jsonLdImages =
     galleryPoolOrdered.length > 0
       ? galleryPoolOrdered.slice(0, 8)
@@ -528,13 +527,13 @@ export default function ProductDetailPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://imzoneonline.com/' },
-      { '@type': 'ListItem', position: 2, name: 'Products', item: 'https://imzoneonline.com/products' },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'Products', item: `${SITE_URL}/products` },
       {
         '@type': 'ListItem',
         position: 3,
         name: product.category || 'Category',
-        item: `https://imzoneonline.com/products?category=${encodeURIComponent(product.categorySlug)}`,
+        item: `${SITE_URL}/products?category=${encodeURIComponent(product.categorySlug)}`,
       },
       { '@type': 'ListItem', position: 4, name: product.name, item: canonicalUrl },
     ],
@@ -595,12 +594,8 @@ export default function ProductDetailPage({ params }: Props) {
 
   return (
     <div className="animate-soft-fade bg-store-ivory py-4 pb-28 md:py-6 md:pb-10">
-      <script type="application/ld+json" suppressHydrationWarning>
-        {JSON.stringify(productJsonLd)}
-      </script>
-      <script type="application/ld+json" suppressHydrationWarning>
-        {JSON.stringify(breadcrumbJsonLd)}
-      </script>
+      <JsonLd data={productJsonLd} />
+      <JsonLd data={breadcrumbJsonLd} />
       <div className="container-main">
         <nav className="mb-3 flex flex-wrap items-center gap-1.5 text-sm text-gray-500 md:mb-5">
           <Link href="/" className="hover:text-brand-700">{t('home')}</Link>
@@ -631,12 +626,15 @@ export default function ProductDetailPage({ params }: Props) {
                 }}
               >
                 {lineImage ? (
-                  <SafeImage
-                    src={lineImage}
-                    alt={name}
-                    className="max-h-[min(56vw,380px)] w-full max-w-full object-contain transition-transform duration-300 ease-in-out group-hover:scale-[1.2] md:max-h-[460px]"
-                    loading="eager"
-                  />
+                  <div className="relative h-[min(56vw,380px)] w-full md:h-[460px]">
+                    <ProductImage
+                      src={lineImage}
+                      alt={name}
+                      sizes="(min-width: 768px) 50vw, 100vw"
+                      priority
+                      className="object-contain transition-transform duration-300 ease-in-out motion-safe:group-hover:scale-[1.2]"
+                    />
+                  </div>
                 ) : (
                   <RetailIcon name={product.icon} size={100} className="text-store-muted" />
                 )}
@@ -692,7 +690,9 @@ export default function ProductDetailPage({ params }: Props) {
                         }`}
                         aria-label={language === 'ar' ? `صورة ${i + 1}` : `Image ${i + 1}`}
                       >
-                        <SafeImage src={url} alt="" className="h-full w-full object-contain p-1" loading="lazy" />
+                        <div className="absolute inset-1">
+                          <ProductImage src={url} alt="" sizes="56px" className="object-contain" />
+                        </div>
                       </button>
                     ))}
                   </div>
@@ -702,9 +702,9 @@ export default function ProductDetailPage({ params }: Props) {
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-store-wood">{category}</p>
+            <p className="mb-2 text-sm font-semibold text-store-wood">{category}</p>
             {shelfBrand ? (
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-store-muted">{shelfBrand}</p>
+              <p className="mb-2 text-xs font-semibold tracking-wide text-store-muted">{shelfBrand}</p>
             ) : null}
             <h1 className="font-display text-2xl font-semibold leading-tight text-store-ink md:text-3xl">{name}</h1>
             {product.sku && (
@@ -752,37 +752,16 @@ export default function ProductDetailPage({ params }: Props) {
               </p>
               <div className="mt-4 space-y-2 border-t border-store-divider/80 pt-3 text-xs font-medium text-store-ink md:text-sm">
                 <p className="flex items-center gap-2">
-                  <Banknote size={14} className="shrink-0 text-store-wood" />
+                  <Banknote size={16} className="shrink-0 text-homex-terracotta" aria-hidden />
                   {language === 'ar' ? 'الدفع عند الاستلام متاح' : 'Cash on delivery available'}
                 </p>
-                <p className="flex items-center gap-2">
-                  <Truck size={14} className="shrink-0 text-store-wood" />
-                  {language === 'ar' ? 'التوصيل داخل مصر' : 'Delivery across Egypt'}
-                </p>
-                <p className="flex items-start gap-2">
-                  <ShieldCheck size={14} className="mt-0.5 shrink-0 text-store-wood" />
-                  {language === 'ar' ? 'ضمان على المنتجات المؤهّلة وفق سياسة العلامة' : 'Warranty on eligible products per brand policy'}
-                </p>
                 <Link href="/contact" className="flex items-center gap-2 text-store-navy underline-offset-4 hover:text-store-wood hover:underline">
-                  <MessageCircle size={14} className="shrink-0 text-store-wood" />
-                  {language === 'ar' ? 'دعم قبل الشراء' : 'Support before buying'}
+                  <MessageCircle size={16} className="shrink-0 text-homex-terracotta" aria-hidden />
+                  {language === 'ar' ? 'اسألنا قبل الشراء' : 'Ask us before you buy'}
                 </Link>
               </div>
             </div>
 
-            <div className="rounded-xl border border-store-divider bg-white p-4">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-store-wood">
-                {language === 'ar' ? 'لماذا تشتري هذا المنتج' : 'Why buy this'}
-              </p>
-              <ul className="mt-2 space-y-1.5 text-sm text-store-ink">
-                {reasonToBuy.map((line) => (
-                  <li key={line} className="flex items-start gap-2">
-                    <span className="mt-[0.38rem] h-1.5 w-1.5 shrink-0 rounded-full bg-store-navy" aria-hidden />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
 
             {reviews.length === 0 ? (
               <p className="text-sm text-store-muted">{language === 'ar' ? 'لا توجد تقييمات بعد' : 'No reviews yet'}</p>
@@ -897,9 +876,9 @@ export default function ProductDetailPage({ params }: Props) {
               )}
             </div>
             {isDisplayInStock && (
-              <p className="mt-2 hidden text-center text-xs font-semibold text-gray-400 md:block">
+              <p className="mt-2 hidden text-center text-xs font-semibold text-gray-500 md:block">
                 {language === 'ar'
-                  ? 'لا دفع مسبق؛ الدفع عند الاستلام فقط.'
+                  ? 'لا يوجد دفع مسبق، والدفع نقدًا عند الاستلام فقط.'
                   : 'No upfront payment required. Cash on delivery only.'}
               </p>
             )}
@@ -924,7 +903,7 @@ export default function ProductDetailPage({ params }: Props) {
                 <p className="leading-7 text-gray-600">{description}</p>
                 {(product.keyFeatures?.length ?? 0) > 0 && (
                   <div className="mt-6 border-t border-gray-100 pt-5">
-                    <p className="text-[11px] font-black uppercase tracking-wide text-store-wood">
+                    <p className="text-sm font-bold text-store-navy">
                       {language === 'ar' ? 'أبرز المزايا' : 'Key highlights'}
                     </p>
                     <ul className="mt-3 space-y-2 text-sm text-gray-800">
@@ -982,12 +961,11 @@ export default function ProductDetailPage({ params }: Props) {
           </div>
           <div className="p-4">
             <h3 className="font-display text-sm font-semibold text-store-navy">
-              {language === 'ar' ? 'التوصيل والاسترجاع' : 'Delivery & returns'}
+              {language === 'ar' ? 'الدفع والاسترجاع' : 'Payment & returns'}
             </h3>
             <ul className="mt-2 space-y-1.5 text-xs text-store-muted">
-              <li>{language === 'ar' ? 'الدفع عند الاستلام' : 'Cash on Delivery available.'}</li>
-              <li>{language === 'ar' ? 'توصيل داخل مصر' : 'Delivery across Egypt.'}</li>
-              <li>{language === 'ar' ? 'منتجات بضمان حسب السياسة' : 'Warranty-backed products per brand policy.'}</li>
+              <li>{language === 'ar' ? 'الدفع عند الاستلام.' : 'Cash on delivery.'}</li>
+              <li>{language === 'ar' ? 'راجع سياسة الاسترجاع والشروط قبل الطلب.' : 'Check the return policy and terms before ordering.'}</li>
             </ul>
             <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold">
               <Link href="/return-policy" className="text-store-navy hover:underline">
@@ -1002,8 +980,8 @@ export default function ProductDetailPage({ params }: Props) {
 
         {(product.warrantyText || product.deliveryText) && (
           <div className="mt-6 border border-store-divider bg-ivory-50 p-4 text-sm text-store-ink">
-            <p className="text-xs font-bold uppercase tracking-wide text-store-wood">
-              {language === 'ar' ? 'تفاصيل من الكتالوج' : 'Catalog notes'}
+            <p className="text-sm font-bold text-store-navy">
+              {language === 'ar' ? 'تفاصيل من الكتالوج' : 'Catalogue notes'}
             </p>
             {product.warrantyText && (
               <p className="mt-2 text-xs leading-relaxed"><strong>{language === 'ar' ? 'الضمان:' : 'Warranty:'}</strong> {product.warrantyText}</p>
@@ -1034,7 +1012,7 @@ export default function ProductDetailPage({ params }: Props) {
                 return (
                   <article key={review.id} className="border border-store-divider bg-white p-4">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-                      <p className="font-bold text-gray-950">{review.customer_name || (language === 'ar' ? 'عميل IM ZONE' : 'IM ZONE customer')}</p>
+                      <p className="font-bold text-gray-950">{review.customer_name || (language === 'ar' ? `عميل ${BRAND_NAME}` : `${BRAND_NAME} customer`)}</p>
                       {hasRating && clamped != null ? (
                         <div className="flex items-center gap-1.5">
                           <span className="flex items-center gap-0.5" aria-hidden>
@@ -1094,7 +1072,7 @@ export default function ProductDetailPage({ params }: Props) {
           ) : (
             <div className="flex items-center gap-2">
               <div className="min-w-0 rounded-xl border border-store-divider bg-ivory-50 px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-store-muted">{language === 'ar' ? 'السعر' : 'Price'}</p>
+                <p className="text-xs font-semibold text-store-muted">{language === 'ar' ? 'السعر' : 'Price'}</p>
                 <p className="font-display truncate text-base font-bold text-store-navy">{formatPrice(displayPrice, language)}</p>
               </div>
               <button
@@ -1107,10 +1085,10 @@ export default function ProductDetailPage({ params }: Props) {
               </button>
             </div>
           )}
-          <p className="mt-1.5 text-center text-[11px] font-semibold text-gray-400">
+          <p className="mt-1.5 text-center text-xs font-medium text-gray-500">
             {contactForPrice
               ? (language === 'ar' ? 'سنؤكد السعر معك قبل الطلب' : 'We confirm pricing with you before checkout')
-              : (language === 'ar' ? 'الدفع عند الاستلام + توصيل داخل مصر' : 'Cash on delivery + delivery across Egypt')}
+              : (language === 'ar' ? 'الدفع عند الاستلام' : 'Cash on delivery')}
           </p>
         </div>
       )}

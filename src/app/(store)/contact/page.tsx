@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Phone, Mail, MapPin, Clock, MessageSquare, Send, CheckCircle } from 'lucide-react';
+import { ChevronRight, Phone, Mail, MessageSquare, Send, CheckCircle } from 'lucide-react';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
 import { STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 import { useLanguage } from '@/context/LanguageContext';
@@ -37,25 +37,32 @@ export default function ContactPage() {
       setLoading(false);
       return;
     }
-    const response = await fetch('/api/store/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        name: nameTrim,
-        phone: phoneDigits,
-        email: emailTrim || '',
-        subject: subjectTrim,
-        message: msgTrim,
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch('/api/store/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: nameTrim,
+          phone: phoneDigits,
+          email: emailTrim || '',
+          subject: subjectTrim,
+          message: msgTrim,
+        }),
+      });
+    } catch {
+      setSubmitError(ar ? 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.' : 'Could not reach the server. Check your connection and try again.');
+      setLoading(false);
+      return;
+    }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !payload?.ok) {
       const tooMany = response.status === 429;
       setSubmitError(
         tooMany
-          ? (ar ? 'طلبات إرسال كثيرة من هذا الاتصال. حاول لاحقاً.' : 'Too many messages from this connection. Try again later.')
-          : (ar ? 'تعذر إرسال الرسالة حالياً. حاول مرة أخرى.' : 'Could not submit your message right now. Please try again.'),
+          ? (ar ? 'أرسلت رسائل كثيرة في وقت قصير. حاول مرة أخرى بعد قليل.' : 'Too many messages from this connection. Try again later.')
+          : (ar ? 'تعذّر إرسال رسالتك الآن. حاول مرة أخرى.' : 'Could not submit your message right now. Please try again.'),
       );
       setLoading(false);
       return;
@@ -65,27 +72,27 @@ export default function ContactPage() {
   }
 
   const navHome = ar ? 'الرئيسية' : 'Home';
+  const hasDirectContact = Boolean((STORE_PHONE_DISPLAY && storePhoneHref()) || WHATSAPP_CHAT_URL || STORE_EMAIL_DISPLAY);
 
-  const inputCls =
-    'w-full rounded-xl border border-store-divider bg-white px-3 py-2.5 text-sm shadow-sm focus:border-store-wood focus:outline-none focus:ring-2 focus:ring-store-wood/20 text-start';
+  const inputCls = 'input-base min-h-11 text-start';
 
   return (
-    <div className="py-10 bg-gray-50">
+    <div className="py-10 bg-store-ivory">
       <div className="container-main">
-        <nav className="mb-6 flex items-center gap-1.5 text-sm text-gray-500">
+        <nav className="mb-6 flex items-center gap-1.5 text-sm text-gray-500" aria-label={ar ? 'مسار التنقل' : 'Breadcrumb'}>
           <Link href="/" className="hover:text-brand-500">
             {navHome}
           </Link>
-          <ChevronRight size={14} className="rtl:rotate-180 shrink-0" />
-          <span className="font-medium text-gray-900">{t('contact')}</span>
+          <ChevronRight size={14} className="rtl:rotate-180 shrink-0" aria-hidden />
+          <span className="font-medium text-gray-900" aria-current="page">{t('contact')}</span>
         </nav>
 
         <div className="mb-10 text-center">
-          <h1 className="section-heading mb-2">{ar ? 'تواصل معنا' : 'Get in Touch'}</h1>
-          <p className="mx-auto max-w-lg text-gray-500">
+          <h1 className="section-heading mb-2">{ar ? 'تواصل معنا' : 'Contact us'}</h1>
+          <p className="mx-auto max-w-lg text-gray-600">
             {ar
-              ? 'لديك استفسار أو تحتاج دعماً؟ فريقنا جاهز للمساعدة.'
-              : 'Have a question or need support? Our team is here to help.'}
+              ? 'اسألنا عن منتج أو موديل أو طلب قبل الشراء أو بعده.'
+              : 'Ask us about a product, a model or an order, before or after you buy.'}
           </p>
         </div>
 
@@ -130,30 +137,16 @@ export default function ContactPage() {
                 </div>
               </div>
             )}
-            <div className="card flex gap-4 p-4 text-start">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-50">
-                <MapPin size={20} className="text-green-600" />
-              </div>
-              <div className="min-w-0">
-                <p className="mb-1 text-sm font-semibold text-gray-900">{ar ? 'الموقع' : 'Location'}</p>
-                <p className="text-sm text-gray-500">
-                  {ar ? 'الإسكندرية؛ توصيل لجميع المحافظات' : 'Based in Alexandria, Egypt. Delivery to governorates nationwide.'}
-                </p>
-              </div>
-            </div>
-            <div className="card flex gap-4 p-4 text-start">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50">
-                <Clock size={20} className="text-amber-800" />
-              </div>
-              <div className="min-w-0">
-                <p className="mb-1 text-sm font-semibold text-gray-900">{ar ? 'أوقات العمل' : 'Working hours'}</p>
-                <p className="text-sm text-gray-500">
+            {!hasDirectContact ? (
+              <div className="card p-5 text-start">
+                <p className="text-sm font-semibold text-gray-900">{ar ? 'راسلنا من خلال النموذج' : 'Message us using the form'}</p>
+                <p className="mt-1 text-sm leading-relaxed text-gray-600">
                   {ar
-                    ? 'من الأحد إلى الخميس: 9 صباحًا إلى 6 مساءً بتوقيت مصر'
-                    : 'Sunday to Thursday: 9:00 AM to 6:00 PM (Egypt time)'}
+                    ? 'اكتب رقم موبايلك وتفاصيل استفسارك، وسنتواصل معك.'
+                    : 'Add your mobile number and the details of your question, and we will get back to you.'}
                 </p>
               </div>
-            </div>
+            ) : null}
           </div>
 
           <div className="lg:col-span-2">
@@ -165,7 +158,7 @@ export default function ContactPage() {
                   </div>
                   <h2 className="mb-2 text-xl font-bold text-gray-900">{ar ? 'تم إرسال رسالتك' : 'Message sent'}</h2>
                   <p className="mb-6 text-gray-500">
-                    {ar ? 'شكراً لتواصلك. سنرد خلال يوم عمل واحد.' : 'Thanks for reaching out. We will reply within one business day.'}
+                    {ar ? 'شكرًا لتواصلك. سنرد عليك باستخدام بيانات التواصل التي أرسلتها.' : 'Thanks for reaching out. We will reply using the contact details you sent.'}
                   </p>
                   <button
                     type="button"
@@ -184,27 +177,32 @@ export default function ContactPage() {
                     <MessageSquare size={18} className="text-brand-500 shrink-0" />
                     <h2 className="font-bold text-gray-900">{ar ? 'أرسل لنا رسالة' : 'Send us a message'}</h2>
                   </div>
-                  <form onSubmit={handleSubmit} className="space-y-4">
+                  <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {submitError && (
-                      <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+                      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
                         {submitError}
                       </div>
                     )}
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'الاسم' : 'Your name'}{' *'}</label>
+                        <label htmlFor="contact-name" className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'الاسم' : 'Your name'}{' *'}</label>
                         <input
+                          id="contact-name"
+                          autoComplete="name"
                           required
                           name="name"
                           value={form.name}
                           onChange={handleChange}
-                          placeholder={ar ? 'محمد أحمد' : 'Ahmed Mohamed'}
                           className={inputCls}
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'رقم الموبايل' : 'Phone number'}{' *'}</label>
+                        <label htmlFor="contact-phone" className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'رقم الموبايل' : 'Mobile number'}{' *'}</label>
                         <input
+                          id="contact-phone"
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="tel-national"
                           required
                           name="phone"
                           value={form.phone}
@@ -216,25 +214,28 @@ export default function ContactPage() {
                       </div>
                     </div>
                     <div>
-                      <label className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'البريد الإلكتروني' : 'Email'}</label>
+                      <label htmlFor="contact-email" className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'البريد الإلكتروني' : 'Email'} <span className="text-gray-500">({ar ? 'اختياري' : 'optional'})</span></label>
                       <input
+                        id="contact-email"
+                        autoComplete="email"
                         type="email"
                         name="email"
                         value={form.email}
                         onChange={handleChange}
-                        placeholder="your@email.com"
+                        placeholder="name@example.com"
                         className={inputCls}
                         dir="ltr"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'الموضوع' : 'Subject'}{' *'}</label>
+                      <label htmlFor="contact-subject" className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'الموضوع' : 'Subject'}{' *'}</label>
                       <select
+                        id="contact-subject"
                         required
                         name="subject"
                         value={form.subject}
                         onChange={handleChange}
-                        className={`${inputCls} appearance-none bg-[linear-gradient(45deg,transparent_50%,#8B5A2B_50%),linear-gradient(135deg,#8B5A2B_50%,transparent_50%)] bg-[position:calc(100%-16px)_50%,calc(100%-11px)_50%] bg-[size:5px_5px,5px_5px] bg-no-repeat pe-8`}
+                        className={inputCls}
                       >
                         <option value="">{ar ? 'اختر الموضوع' : 'Select subject'}</option>
                         <option value="order">{ar ? 'استفسار عن الطلب' : 'Order inquiry'}</option>
@@ -245,8 +246,9 @@ export default function ContactPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'الرسالة' : 'Message'}{' *'}</label>
+                      <label htmlFor="contact-message" className="mb-1 block text-sm font-medium text-gray-700">{ar ? 'الرسالة' : 'Message'}{' *'}</label>
                       <textarea
+                        id="contact-message"
                         required
                         name="message"
                         value={form.message}
@@ -260,7 +262,7 @@ export default function ContactPage() {
                       {loading ? (
                         <span className="flex items-center justify-center gap-2">
                           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                          {ar ? 'جار الإرسال...' : 'Sending...'}
+                          {ar ? 'جاري الإرسال...' : 'Sending...'}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-2">
@@ -276,15 +278,6 @@ export default function ContactPage() {
           </div>
         </div>
 
-        <div className="card mt-6 overflow-hidden">
-          <div className="flex h-48 items-center justify-center bg-gray-100">
-            <div className="text-center">
-              <MapPin size={32} className="mx-auto mb-2 text-gray-500" />
-              <p className="text-sm font-medium text-gray-600">{ar ? 'خرائط (قيد الإعداد)' : 'Map placeholder - Alexandria, Egypt'}</p>
-              <p className="text-xs text-gray-400">{ar ? 'سيتم تضمين الخريطة هنا' : 'Google Maps will be embedded here'}</p>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

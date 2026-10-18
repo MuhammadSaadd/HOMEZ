@@ -1,19 +1,19 @@
 import type { Metadata } from 'next';
 
-const SITE = 'https://imzoneonline.com';
+import { BRAND_NAME, SITE_URL as SITE } from '@/lib/brand';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Shop All Products | Buy Online in Egypt | IM ZONE' },
+  title: { absolute: `Shop all products | ${BRAND_NAME}` },
   description:
-    'Browse kitchen appliances, air fryers, coffee machines, small appliances & more in Egypt. Fast delivery & cash on delivery (COD) — IM ZONE.',
+    'Browse kitchen appliances, coffee machines, small appliances and more in Egypt, with clear EGP prices.',
   alternates: { canonical: `${SITE}/products` },
   openGraph: {
     type: 'website',
     locale: 'en_EG',
     url: `${SITE}/products`,
-    title: 'Shop Products | Buy Online in Egypt | IM ZONE',
+    title: `Shop all products | ${BRAND_NAME}`,
     description:
-      'Browse appliances & coffee essentials with COD and nationwide delivery.',
+      'Browse home appliances and coffee essentials with clear EGP prices.',
   },
 };
 

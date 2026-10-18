@@ -5,14 +5,15 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronDown, LayoutGrid, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { User } from '@supabase/supabase-js';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { IM_ZONE_SLOGAN } from '@/lib/brandCopy';
-import { PUBLIC_CATEGORY_SELECT } from '@/lib/publicCatalogSelect';
-import { supabase } from '@/lib/supabase';
-import { normalizeCategory } from '@/lib/storefront';
+import { BRAND_TAGLINE } from '@/lib/brand';
+import HomexLogo from '@/components/brand/HomexLogo';
+import { normalizeCategory } from '@/lib/storefrontNormalize';
+import { formatPrice } from '@/lib/format';
+import { getActiveCategoryRows } from '@/lib/catalogIndexClient';
 import { STOREFRONT_RETAIL_DEPARTMENTS } from '@/lib/retailNav';
+import { departmentChildren, useDepartmentAvailability, visibleDepartments } from '@/lib/departmentAvailability';
 import { Category, Product } from '@/types';
 import {
   collapseSearchWhitespace,
@@ -27,8 +28,6 @@ export default function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const [scrolled, setScrolled] = useState(false);
   const [compactHeader, setCompactHeader] = useState(false);
-  const [authUser, setAuthUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [searchSuggest, setSearchSuggest] = useState<{
     products: Product[];
@@ -42,6 +41,8 @@ export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const ar = language === 'ar';
+  const { availability } = useDepartmentAvailability();
+  const navDepartments = visibleDepartments(STOREFRONT_RETAIL_DEPARTMENTS, availability);
 
   function isActive(href: string) {
     if (href === '/') return pathname === '/' || pathname === '';
@@ -64,9 +65,25 @@ export default function Header() {
     function onClickOutside(e: MouseEvent) {
       if (megaRef.current && !megaRef.current.contains(e.target as Node)) setMegaOpen(false);
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setMegaOpen(false);
+        setMobileOpen(false);
+      }
+    }
     document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
+
+  /* Close menus after client-side navigation. */
+  useEffect(() => {
+    setMobileOpen(false);
+    setMegaOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -78,51 +95,26 @@ export default function Header() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  /* Categories only map suggestion slugs to names, so load them on first search use, not on every page view. */
+  const [categoriesWanted, setCategoriesWanted] = useState(false);
   useEffect(() => {
+    if (!categoriesWanted) return;
     let active = true;
-    void supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!active) return;
-        setAuthUser(data.session?.user ?? null);
-        setAuthReady(true);
-      })
-      .catch(() => {
-        if (!active) return;
-        setAuthReady(true);
-      });
-    const { data: listener } = supabase.auth.onAuthStateChange((_e, session) => {
-      setAuthUser(session?.user ?? null);
-      setAuthReady(true);
+    void getActiveCategoryRows().then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data) {
+        if (error && process.env.NODE_ENV !== 'production') {
+          console.warn('[Header] categories fetch:', error.message);
+        }
+        setCategories([]);
+        return;
+      }
+      setCategories(data.map((r) => normalizeCategory(r)));
     });
     return () => {
       active = false;
-      listener.subscription.unsubscribe();
     };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void supabase
-      .from('categories')
-      .select(PUBLIC_CATEGORY_SELECT)
-      .eq('is_active', true)
-      .order('slug', { ascending: true })
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error || !data) {
-          if (error && process.env.NODE_ENV !== 'production') {
-            console.warn('[Header] categories fetch:', error.message);
-          }
-          setCategories([]);
-          return;
-        }
-        setCategories(data.map((r) => normalizeCategory(r as unknown as Record<string, unknown>)));
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [categoriesWanted]);
 
   useEffect(() => {
     let active = true;
@@ -173,11 +165,6 @@ export default function Header() {
     return () => window.clearTimeout(t);
   }, [searchQuery]);
 
-  async function handleLogout() {
-    await supabase.auth.signOut();
-    router.push('/account/login');
-  }
-
   const normalizedDebounced = normalizeSearchText(debouncedSearch);
 
   const suggestionProducts = (searchSuggest?.products ?? []).slice(0, 5);
@@ -214,36 +201,35 @@ export default function Header() {
 
   return (
     <header
-      className={`sticky top-0 z-50 w-full border-b border-black/25 bg-store-navy/95 text-white backdrop-blur-md transition-[box-shadow,backdrop-filter,background-color] duration-300 ${scrolled ? 'shadow-lg shadow-black/40' : 'shadow-sm shadow-black/20'}`}
+      className={`sticky top-0 z-50 w-full bg-store-navy text-white transition-shadow duration-300 ${scrolled ? 'shadow-[0_8px_24px_-12px_rgba(0,0,0,0.5)]' : ''}`}
     >
       {/* 2 - Main bar: wordmark + search + actions */}
       <div className="border-b border-white/10 bg-store-navy">
         <div className="container-main flex flex-wrap items-center gap-3 py-3 md:flex-nowrap md:gap-6 md:py-3.5">
-          <Link href="/" className="group flex shrink-0 flex-col gap-0.5 py-1 ps-1 transition-opacity duration-200 hover:opacity-95">
-            <Image
-              src="/brand/imzone-logo-white.svg"
-              alt="IM ZONE"
-              width={196}
-              height={52}
-              className="h-9 w-auto max-w-[min(46vw,196px)] object-contain object-left transition-transform duration-300 group-hover:scale-[1.02] md:h-11"
-              priority
-              unoptimized
-            />
-            <span className="max-w-[min(72vw,220px)] truncate text-[8px] font-medium leading-tight tracking-wide text-white/60 sm:text-[9px]">
-              {ar ? IM_ZONE_SLOGAN.ar : IM_ZONE_SLOGAN.en}
+          <Link href="/" aria-label={ar ? 'homeX — الصفحة الرئيسية' : 'homeX home'} className="flex shrink-0 flex-col gap-1 rounded-md py-1">
+            <HomexLogo tone="light" className="text-[1.75rem] md:text-[2rem]" />
+            <span className="hidden text-[11px] font-medium leading-none tracking-[0.08em] text-white/65 sm:block">
+              {ar ? BRAND_TAGLINE.ar : BRAND_TAGLINE.en}
             </span>
           </Link>
 
           <form onSubmit={handleSearchSubmit} className={`order-last w-full min-w-0 transition-all duration-300 ${compactHeader ? 'md:max-h-0 md:overflow-hidden md:opacity-0 md:py-0' : 'md:order-none md:flex-1 md:px-2'}`}>
             <div className="relative mx-auto w-full max-w-2xl">
-              <Search size={19} className="pointer-events-none absolute top-1/2 -translate-y-1/2 text-store-navy/45 ltr:left-3.5 rtl:right-3.5" />
+              <Search size={19} aria-hidden className="pointer-events-none absolute top-1/2 -translate-y-1/2 text-store-muted ltr:left-3.5 rtl:right-3.5" />
               <input
+                type="search"
+                enterKeyHint="search"
+                aria-label={ar ? 'ابحث في المتجر' : 'Search the store'}
+                autoComplete="off"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                onFocus={() => setSearchOpen(true)}
+                onFocus={() => {
+                  setSearchOpen(true);
+                  setCategoriesWanted(true);
+                }}
                 onBlur={() => setTimeout(() => setSearchOpen(false), 200)}
                 placeholder={t('searchPlaceholder')}
-                className="h-12 w-full rounded-xl border-2 border-white/35 bg-white py-2 text-[15px] text-store-ink shadow-[0_6px_16px_rgba(0,0,0,0.12)] transition-[border-color,box-shadow] duration-200 ltr:pl-11 ltr:pr-3.5 rtl:pr-11 rtl:pl-3.5 placeholder:text-gray-500 focus:border-store-wood focus:outline-none focus:ring-2 focus:ring-store-wood/35 md:h-[3.25rem] md:text-base"
+                className="h-11 w-full rounded-lg border border-transparent bg-white py-2 text-base text-store-ink transition-[border-color,box-shadow] duration-200 ltr:pl-11 ltr:pr-3.5 rtl:pr-11 rtl:pl-3.5 placeholder:text-gray-500 focus:border-homex-terracotta focus:outline-none focus:ring-2 focus:ring-homex-terracotta/40 md:h-12"
               />
               {showSuggestions && (
                 <div className="absolute inset-x-0 top-[calc(100%+0.35rem)] z-[60] rounded-xl border border-store-divider bg-white p-2 text-store-ink shadow-[0_18px_44px_rgba(0,0,0,0.18)] animate-soft-fade">
@@ -264,7 +250,7 @@ export default function Header() {
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-store-navy">{product.name}</p>
-                            <p className="text-[11px] font-semibold text-store-wood">{product.price > 0 ? `${product.price} EGP` : (ar ? 'سعر حسب الصفحة' : 'Price on page')}</p>
+                            <p className="text-[11px] font-semibold text-store-wood">{product.price > 0 ? formatPrice(product.price, language) : (ar ? 'السعر في صفحة المنتج' : 'See product page for price')}</p>
                           </div>
                         </Link>
                       ))}
@@ -299,42 +285,32 @@ export default function Header() {
           </form>
 
           <div className="ms-auto flex items-center gap-1.5 md:gap-2">
-            {authReady && (
-              <div className="hidden md:block">
-                {authUser ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleLogout()}
-                    className="inline-flex h-11 items-center rounded-xl border-2 border-white/25 px-4 text-xs font-semibold transition-colors hover:bg-white/[0.07]"
-                  >
-                    {ar ? 'خروج' : 'Logout'}
-                  </button>
-                ) : (
-                  <Link
-                    href="/account"
-                    className="inline-flex h-11 items-center rounded-xl border-2 border-white/25 px-4 text-xs font-semibold transition-colors hover:bg-white/[0.07]"
-                  >
-                    <UserRound size={16} className="me-1.5 opacity-95" />
-                    {ar ? 'حساب' : 'Account'}
-                  </Link>
-                )}
-              </div>
-            )}
+            {/* Always a link to /account: that page shows sign-in or sign-out. Keeping the header free of the
+                auth client removes a whole library from every page and a post-hydration layout shift. */}
+            <Link
+              href="/account"
+              className="hidden h-11 items-center rounded-xl border-2 border-white/25 px-4 text-xs font-semibold transition-colors hover:bg-white/[0.07] md:inline-flex"
+            >
+              <UserRound size={16} className="me-1.5 opacity-95" aria-hidden />
+              {ar ? 'حسابي' : 'Account'}
+            </Link>
             <button
               type="button"
               onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
-              className="inline-flex h-10 items-center rounded-lg border border-white/25 px-2.5 text-[11px] font-semibold text-store-wood transition-colors hover:bg-white/[0.07] md:h-11 md:px-3"
+              lang={language === 'en' ? 'ar' : 'en'}
+              aria-label={language === 'en' ? 'التبديل إلى العربية' : 'Switch to English'}
+              className="inline-flex h-11 min-w-[44px] items-center justify-center rounded-lg border border-white/25 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-white/[0.07]"
             >
-              {language === 'en' ? 'EN/AR' : 'AR/EN'}
+              {language === 'en' ? 'عربي' : 'EN'}
             </button>
             <Link
               href="/cart"
-              aria-label={t('cart')}
-              className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-white/25 transition-colors hover:bg-white/[0.07] md:h-11 md:w-11"
+              aria-label={itemCount > 0 ? `${t('cart')} (${itemCount})` : t('cart')}
+              className="relative flex h-11 w-11 items-center justify-center rounded-lg border border-white/25 transition-colors hover:bg-white/[0.07]"
             >
-              <ShoppingCart size={19} />
+              <ShoppingCart size={19} aria-hidden />
               {itemCount > 0 && (
-                <span className="absolute -end-1 -top-1 flex h-4 min-w-[16px] items-center justify-center bg-store-wood px-1 text-[9px] font-bold text-white">
+                <span aria-hidden className="absolute -end-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-homex-terracotta px-1 text-[11px] font-bold text-homex-charcoal">
                   {itemCount > 99 ? '99+' : itemCount}
                 </span>
               )}
@@ -342,17 +318,19 @@ export default function Header() {
             <button
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/25 md:hidden"
-              aria-label="Menu"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/25 md:hidden"
+              aria-label={ar ? 'القائمة' : 'Menu'}
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-menu"
             >
-              {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+              {mobileOpen ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
             </button>
           </div>
         </div>
       </div>
 
       {/* 3 - Navigation + mega menu */}
-      <nav className="hidden border-b border-black/20 bg-[#0f2840] md:block" aria-label="Primary">
+      <nav className="hidden bg-store-petrol md:block" aria-label={ar ? 'التنقل الرئيسي' : 'Primary'}>
         <div className="container-main flex flex-wrap items-stretch gap-0">
           {primaryNav.map((link) => {
             const active = isActive(link.href);
@@ -360,10 +338,11 @@ export default function Header() {
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={active ? 'page' : undefined}
                 className={`relative border-e border-white/10 px-4 py-3.5 text-[12px] font-semibold tracking-wide transition-colors duration-200 lg:px-5 lg:text-[13px] ${
                   active
-                    ? 'bg-white/[0.08] text-white after:absolute after:bottom-0 after:start-4 after:end-4 after:h-[3px] after:rounded-full after:bg-store-wood lg:after:start-5 lg:after:end-5'
-                    : 'text-white/85 decoration-store-wood/0 underline-offset-[10px] hover:bg-white/[0.06] hover:text-white hover:underline hover:decoration-store-wood hover:decoration-2'
+                    ? 'bg-white/[0.08] text-white after:absolute after:bottom-0 after:start-4 after:end-4 after:h-[3px] after:rounded-full after:bg-homex-terracotta lg:after:start-5 lg:after:end-5'
+                    : 'text-white/85 hover:bg-white/[0.06] hover:text-white'
                 }`}
               >
                 {link.label}
@@ -377,38 +356,59 @@ export default function Header() {
               onClick={() => setMegaOpen((o) => !o)}
               className={`relative flex items-center gap-2 border-e border-white/10 px-4 py-3.5 text-[12px] font-semibold transition-colors duration-200 lg:px-5 lg:text-[13px] ${
                 megaOpen
-                  ? 'bg-white/[0.08] text-white after:absolute after:bottom-0 after:start-4 after:end-4 after:h-[3px] after:rounded-full after:bg-store-wood lg:after:start-5 lg:after:end-5'
+                  ? 'bg-white/[0.08] text-white after:absolute after:bottom-0 after:start-4 after:end-4 after:h-[3px] after:rounded-full after:bg-homex-terracotta lg:after:start-5 lg:after:end-5'
                   : 'text-white/85 hover:bg-white/[0.06] hover:text-white'
               }`}
               aria-expanded={megaOpen}
+              aria-controls="mega-menu"
             >
-              <LayoutGrid size={16} strokeWidth={2} className="text-store-wood" aria-hidden />
-              <span>{ar ? 'تصفح الأقسام' : 'Browse Categories'}</span>
-              <ChevronDown size={14} className={megaOpen ? 'rotate-180 transition-transform duration-200' : 'transition-transform duration-200'} />
+              <LayoutGrid size={16} strokeWidth={2} className="text-homex-terracotta-soft" aria-hidden />
+              <span>{ar ? 'تصفح الأقسام' : 'Browse categories'}</span>
+              <ChevronDown size={14} aria-hidden className={megaOpen ? 'rotate-180 transition-transform duration-200' : 'transition-transform duration-200'} />
             </button>
             {megaOpen && (
-              <div className="absolute start-0 top-full z-50 min-w-[min(100vw-1.5rem,820px)] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-b-lg border border-store-divider bg-white text-store-ink shadow-[0_20px_38px_rgba(0,0,0,0.12)]">
+              <div id="mega-menu" className="absolute start-0 top-full z-50 min-w-[min(100vw-1.5rem,820px)] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-b-lg border border-store-divider bg-white text-store-ink shadow-[0_20px_38px_rgba(0,0,0,0.12)]">
                 <div className="max-h-[min(68vh,520px)] min-w-0 overflow-y-auto p-4">
-                  <p className="border-b border-store-divider pb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-store-wood">
+                  <p className="border-b border-store-divider pb-2 text-xs font-semibold text-store-muted">
                     {ar ? 'الأقسام الرئيسية' : 'Main departments'}
                   </p>
-                  <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3">
-                    {STOREFRONT_RETAIL_DEPARTMENTS.map((d) => (
-                      <Link
-                        key={d.slug}
-                        href={`/products?category=${d.slug}`}
-                        onClick={() => setMegaOpen(false)}
-                        className="group rounded-md border border-store-divider bg-gradient-to-b from-white to-ivory-50/90 p-2.5 transition-all hover:border-store-wood/45 hover:shadow-sm"
-                      >
-                        <span className="font-display text-[13px] font-semibold text-store-navy group-hover:text-store-wood">
-                          {ar ? d.ar : d.en}
-                        </span>
-                        <span className="mt-1 line-clamp-2 block text-[10px] leading-snug text-store-muted">
-                          {(ar ? d.subAr : d.subEn).slice(0, 3).join(ar ? '، ' : ', ')}
-                        </span>
+                  {availability.status === 'loading' ? (
+                    <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3" aria-busy="true">
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        <div key={i} className="h-16 rounded-lg skeleton-shimmer" />
+                      ))}
+                    </div>
+                  ) : navDepartments.length === 0 ? (
+                    <p className="mt-3 text-sm text-store-muted">
+                      {ar ? 'لا توجد أقسام بها منتجات حاليًا.' : 'No departments have products yet.'}{' '}
+                      <Link href="/products" onClick={() => setMegaOpen(false)} className="font-semibold text-store-navy underline">
+                        {ar ? 'كل المنتجات' : 'All products'}
                       </Link>
-                    ))}
-                  </div>
+                    </p>
+                  ) : (
+                    <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3">
+                      {navDepartments.map((d) => {
+                        const kids = departmentChildren(availability, d.slug);
+                        return (
+                          <Link
+                            key={d.slug}
+                            href={`/products?category=${d.slug}`}
+                            onClick={() => setMegaOpen(false)}
+                            className="group rounded-lg border border-store-divider bg-white p-3 transition-colors hover:border-homex-terracotta/60 hover:bg-ivory-50"
+                          >
+                            <span className="font-display text-[13px] font-semibold text-store-navy group-hover:text-store-wood">
+                              {ar ? d.ar : d.en}
+                            </span>
+                            {kids.length > 0 ? (
+                              <span className="mt-1 line-clamp-2 block text-xs leading-snug text-store-muted">
+                                {kids.map((k) => (ar ? k.ar : k.en)).join(ar ? '، ' : ', ')}
+                              </span>
+                            ) : null}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-store-divider pt-3">
                     <Link href="/contact" onClick={() => setMegaOpen(false)} className="text-xs font-semibold text-store-navy hover:text-store-wood hover:underline">
                       {ar ? 'دعم قبل الشراء' : 'Support before buying'}
@@ -426,46 +426,55 @@ export default function Header() {
 
       {/* Mobile menu */}
       {mobileOpen && (
-        <div className="relative z-[60] max-h-[min(85vh,640px)] overflow-y-auto border-t border-white/10 bg-store-navy md:hidden animate-soft-fade">
+        <div id="mobile-menu" className="relative z-[60] max-h-[calc(100dvh-8rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-store-navy md:hidden animate-soft-fade">
           <div className="container-main divide-y divide-white/10 py-1">
             {primaryNav.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileOpen(false)}
-                className={`block py-2.5 text-sm font-semibold ${isActive(link.href) ? 'text-store-wood' : ''}`}
+                aria-current={isActive(link.href) ? 'page' : undefined}
+                className={`block py-3 text-[15px] font-semibold ${isActive(link.href) ? 'text-homex-terracotta-soft' : ''}`}
               >
                 {link.label}
               </Link>
             ))}
             <div className="py-2">
-              <p className="px-0 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-store-wood/90">
+              <p className="px-0 pb-2 text-xs font-semibold text-white/65">
                 {ar ? 'تسوق حسب القسم' : 'Shop by department'}
               </p>
               <div className="grid grid-cols-1 gap-1.5">
-                {STOREFRONT_RETAIL_DEPARTMENTS.map((d) => (
+                {availability.status === 'loading' ? (
+                  <div className="h-11 rounded-lg bg-white/10" aria-busy="true" />
+                ) : navDepartments.length === 0 ? (
+                  <Link href="/products" onClick={() => setMobileOpen(false)} className="rounded-lg border border-white/15 px-3 py-3 text-sm font-semibold text-white">
+                    {ar ? 'كل المنتجات' : 'All products'}
+                  </Link>
+                ) : null}
+                {navDepartments.map((d) => (
                   <Link
                     key={d.slug}
                     href={`/products?category=${d.slug}`}
                     onClick={() => setMobileOpen(false)}
-                    className="rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2.5 text-sm font-semibold text-white hover:border-store-wood/50 hover:bg-white/[0.1]"
+                    className="rounded-lg border border-white/15 bg-white/[0.06] px-3 py-3 text-sm font-semibold text-white hover:border-homex-terracotta/60 hover:bg-white/[0.1]"
                   >
                     {ar ? d.ar : d.en}
                   </Link>
                 ))}
               </div>
             </div>
-            <Link href="/categories" onClick={() => setMobileOpen(false)} className="block py-2.5 text-sm font-semibold text-white/90">
+            <Link href="/categories" onClick={() => setMobileOpen(false)} className="block py-3 text-[15px] font-semibold text-white/90">
               {ar ? 'فهرس الأقسام الكامل' : 'Full category index'}
             </Link>
             <button
               type="button"
               onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
-              className="block w-full py-2.5 text-start text-sm font-semibold"
+              lang={language === 'en' ? 'ar' : 'en'}
+              className="block w-full py-3 text-start text-[15px] font-semibold"
             >
               {language === 'en' ? 'العربية' : 'English'}
             </button>
-            <Link href="/account" onClick={() => setMobileOpen(false)} className="block py-2.5 text-sm font-semibold">
+            <Link href="/account" onClick={() => setMobileOpen(false)} className="block py-3 text-[15px] font-semibold">
               {ar ? 'الحساب' : 'Account'}
             </Link>
           </div>

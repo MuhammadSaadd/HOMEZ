@@ -5,8 +5,9 @@ export type CatalogRow = Record<string, unknown>;
 
 const DEFAULT_ICON = 'small-appliance';
 const DEFAULT_GRADIENT = 'from-gray-100 to-gray-200';
-const DEFAULT_DELIVERY = 'Alexandria 1-3 business days, other governorates 3-7 business days';
-const DEFAULT_WARRANTY = 'Official local warranty according to brand policy';
+/** No default delivery/warranty promise: only product-specific catalogue text is shown. */
+const DEFAULT_DELIVERY = '';
+const DEFAULT_WARRANTY = '';
 
 function asString(record: CatalogRow, ...keys: string[]) {
   for (const key of keys) {

@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
 import HomePageClient from '@/app/(store)/HomePageClient';
+import { getCatalogIndexRows, getHomepageSectionRowsServer } from '@/lib/server/catalogIndex';
+import { BRAND_NAME, BRAND_SOCIAL_IMAGE, BRAND_TAGLINE, SITE_URL as SITE } from '@/lib/brand';
 
-const SITE = 'https://imzoneonline.com';
+const TITLE = `${BRAND_NAME} | ${BRAND_TAGLINE.en}`;
+const DESCRIPTION =
+  'Shop home appliances, espresso and capsule machines, and kitchen essentials in Egypt with clear EGP prices and cash on delivery.';
 
 export const metadata: Metadata = {
-  title: { absolute: 'IM ZONE | Buy Appliances & Coffee Online in Egypt' },
-  description:
-    'Shop home appliances, espresso and capsule machines, and kitchen essentials in Egypt. Fast delivery, cash on delivery (COD), and clear EGP prices at IM ZONE.',
-  keywords: ['IM ZONE', 'home appliances Egypt', 'coffee machines Egypt', 'kitchen appliances', 'cash on delivery', 'EGP'],
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
+  keywords: [BRAND_NAME, 'home appliances Egypt', 'coffee machines Egypt', 'kitchen appliances', 'cash on delivery', 'EGP'],
   alternates: {
     canonical: SITE,
     languages: {
@@ -20,21 +23,23 @@ export const metadata: Metadata = {
     locale: 'en_EG',
     alternateLocale: ['ar_EG'],
     url: SITE,
-    siteName: 'IM ZONE',
-    title: 'IM ZONE | Shop Appliances Online in Egypt',
-    description:
-      'Kitchen appliances, coffee gear, personal care & more — delivery across Egypt with COD where available.',
-    images: [{ url: '/brand/imzone-logo-white.svg', width: 200, height: 52, alt: 'IM ZONE' }],
+    siteName: BRAND_NAME,
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [BRAND_SOCIAL_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'IM ZONE | Shop Appliances Online in Egypt',
-    description:
-      'Kitchen appliances, coffee gear & more — COD and delivery across Egypt.',
-    images: ['/brand/imzone-logo-white.svg'],
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [BRAND_SOCIAL_IMAGE.url],
   },
 };
 
-export default function HomePage() {
-  return <HomePageClient />;
+/** Static page, refreshed at most once a minute; the data behind it comes from the cached server catalogue read. */
+export const revalidate = 60;
+
+export default async function HomePage() {
+  const [initialItems, initialSectionRows] = await Promise.all([getCatalogIndexRows(), getHomepageSectionRowsServer()]);
+  return <HomePageClient initialItems={initialItems} initialSectionRows={initialSectionRows} />;
 }

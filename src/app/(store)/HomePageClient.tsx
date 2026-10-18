@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import HeroBanner from '@/components/home/HeroBanner';
 import ThinTrustStrip from '@/components/home/ThinTrustStrip';
-import StartHereSection from '@/components/home/StartHereSection';
 import CategoryVisualStrip from '@/components/home/CategoryVisualStrip';
 import PremiumPromiseSection from '@/components/home/PremiumPromiseSection';
 import StoreSupportBand from '@/components/home/StoreSupportBand';
@@ -12,7 +11,10 @@ import HomeMerchandisingRails from '@/components/home/HomeMerchandisingRails';
 import TrustedBrandsStrip from '@/components/home/TrustedBrandsStrip';
 import HomeCoffeeBundlesRail from '@/components/home/HomeCoffeeBundlesRail';
 import SafeImage from '@/components/ui/SafeImage';
+import ServiceState from '@/components/ui/ServiceState';
 import { useLanguage } from '@/context/LanguageContext';
+import { seedDepartmentAvailability } from '@/lib/departmentAvailability';
+import { CatalogIndexError, getCatalogIndexRaw } from '@/lib/catalogIndexClient';
 import { supabase } from '@/lib/supabase';
 import { Product } from '@/types';
 import { safeHref } from '@/lib/urlSafety';
@@ -23,117 +25,112 @@ import {
   sortHomepageSections,
   whitelistPublicHomepageMetadata,
 } from '@/lib/homepageSections';
-import { buildProfessionalHeroSlides } from '@/lib/homepageHeroProfessional';
-import type { HeroSlide } from '@/components/home/HeroBanner';
 import {
   HOMEPAGE_PRODUCT_FALLBACK_SELECT,
   normalizeProductRows,
 } from '@/lib/homepageMerchandising';
 import { PUBLIC_HOMEPAGE_SECTION_SELECT } from '@/lib/publicCatalogSelect';
 
-export default function HomePageClient() {
+type CatalogState = 'loading' | 'ready' | 'unavailable';
+
+async function loadCatalog(): Promise<{ products: Product[]; ok: boolean }> {
+  try {
+    const items = await getCatalogIndexRaw();
+    if (items.length > 0) return { products: normalizeProductRows(items), ok: true };
+  } catch (e) {
+    /* The API already tried the database; a second (retried) client query would only add wait time. */
+    if (e instanceof CatalogIndexError && e.status === 503) return { products: [], ok: false };
+    /* otherwise fall through to the direct query */
+  }
+  try {
+    const pq = await supabase
+      .from('products')
+      .select(HOMEPAGE_PRODUCT_FALLBACK_SELECT)
+      .eq('is_active', true)
+      .eq('client_approved', true)
+      .or('price.gt.0,price_egp.gt.0')
+      .limit(240);
+    if (pq.error || !Array.isArray(pq.data)) return { products: [], ok: false };
+    return { products: normalizeProductRows(pq.data as unknown as Record<string, unknown>[]), ok: true };
+  } catch {
+    return { products: [], ok: false };
+  }
+}
+
+function toHomepageSections(rows: Record<string, unknown>[]): HomepageSection[] {
+  const rawHp = rows.map((row) => ({
+    ...row,
+    metadata: whitelistPublicHomepageMetadata(row.metadata),
+  }));
+  return sortHomepageSections(normalizeHomepageSections(rawHp));
+}
+
+async function loadHomepageSections(): Promise<HomepageSection[]> {
+  try {
+    const { data, error } = await supabase
+      .from('homepage_sections')
+      .select(PUBLIC_HOMEPAGE_SECTION_SELECT)
+      .order('sort_order', { ascending: true })
+      .limit(50);
+    if (error) return [];
+    const rawHp = ((data ?? []) as unknown as Record<string, unknown>[]).map((row) => ({
+      ...row,
+      metadata: whitelistPublicHomepageMetadata(row.metadata),
+    }));
+    return sortHomepageSections(normalizeHomepageSections(rawHp));
+  } catch {
+    return [];
+  }
+}
+
+export interface HomeInitialData {
+  /** Slim catalogue rows read on the server (cached); null when the server could not read them. */
+  initialItems: Record<string, unknown>[] | null;
+  /** Public homepage CMS rows; null when the server could not read them. */
+  initialSectionRows: Record<string, unknown>[] | null;
+}
+
+export default function HomePageClient({ initialItems, initialSectionRows }: HomeInitialData) {
   const { language } = useLanguage();
   const ar = language === 'ar';
-  const [products, setProducts] = useState<Product[]>([]);
-  const [homepageSections, setHomepageSections] = useState<HomepageSection[]>([]);
-  const [homeLoading, setHomeLoading] = useState(true);
+  // Seeded from the server so the first HTML already contains the rails and banners.
+  const [products, setProducts] = useState<Product[]>(() => (initialItems ? normalizeProductRows(initialItems) : []));
+  const [homepageSections, setHomepageSections] = useState<HomepageSection[]>(() =>
+    initialSectionRows ? toHomepageSections(initialSectionRows) : [],
+  );
+  const [catalogState, setCatalogState] = useState<CatalogState>(initialItems ? 'ready' : 'loading');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Server data present: the first attempt needs no request. "Try again" (attempt > 0) refetches.
+    if (initialItems && attempt === 0) return;
     let active = true;
-
-    async function load() {
-      setHomeLoading(true);
-      const homepageResPromise = supabase
-        .from('homepage_sections')
-        .select(PUBLIC_HOMEPAGE_SECTION_SELECT)
-        .order('sort_order', { ascending: true })
-        .limit(50);
-
-      const [catalogIdxRes, homepageTuple] = await Promise.all([
-        fetch('/api/storefront/catalog-index'),
-        homepageResPromise,
-      ]);
-      const { data: homepageData, error: homepageError } = homepageTuple;
-
+    setCatalogState('loading');
+    void Promise.all([loadCatalog(), loadHomepageSections()]).then(([catalog, sections]) => {
       if (!active) return;
-
-      let nextProducts: Product[] = [];
-      if (catalogIdxRes.ok) {
-        const parsed = await catalogIdxRes.json().catch(() => ({ ok: false })) as {
-          ok?: boolean;
-          items?: Record<string, unknown>[];
-        };
-        if (parsed.ok && Array.isArray(parsed.items) && parsed.items.length > 0) {
-          nextProducts = normalizeProductRows(parsed.items);
-        }
-      }
-      if (!nextProducts.length) {
-        const pq = await supabase
-          .from('products')
-          .select(HOMEPAGE_PRODUCT_FALLBACK_SELECT)
-          .eq('is_active', true)
-          .eq('client_approved', true)
-          .or('price.gt.0,price_egp.gt.0')
-          .limit(240);
-        if (!pq.error && Array.isArray(pq.data)) {
-          nextProducts = normalizeProductRows(pq.data as unknown as Record<string, unknown>[]);
-        }
-      }
-      setProducts(nextProducts);
-
-      if (homepageError) {
-        setHomepageSections([]);
-      } else {
-        const rawHp = ((homepageData ?? []) as unknown as Record<string, unknown>[]).map((row) => ({
-          ...row,
-          metadata: whitelistPublicHomepageMetadata(row.metadata),
-        }));
-        setHomepageSections(sortHomepageSections(normalizeHomepageSections(rawHp)));
-      }
-      setHomeLoading(false);
-    }
-
-    void load();
+      setProducts(catalog.products);
+      if (catalog.ok) seedDepartmentAvailability(catalog.products);
+      setHomepageSections(sections);
+      setCatalogState(catalog.ok ? 'ready' : 'unavailable');
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt, initialItems]);
 
-  const heroCatalogCandidates = useMemo(() => products.filter((p) => !!(p.marketPrice ?? 0) && (p.marketPrice ?? 0) > p.price && p.price > 0 && p.imageUrl && p.stockCount > 0),
-    [products],
-  );
-
-  const heroCatalogImages = useMemo(
-    () =>
-      heroCatalogCandidates
-        .map((p) => p.imageUrl?.trim())
-        .filter((u): u is string => Boolean(u)),
-    [heroCatalogCandidates],
-  );
-
-  const heroImagePool = useMemo(() => {
-    const urls: string[] = [];
-    const add = (u?: string) => {
-      const t = u?.trim();
-      if (t && !urls.includes(t)) urls.push(t);
-    };
-    products.forEach((p) => {
-      add(p.imageUrl);
-      (p.images ?? []).forEach((img) => add(img));
-    });
-    return urls;
-  }, [products]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  /* Bundles are machine + add-on sets: skip their request entirely when no coffee machines are stocked. */
+  const hasCoffeeMachines = useMemo(() => products.some((p) => p.categoryParent === 'Coffee Machines'), [products]);
 
   function getSectionText(en: string, arText: string) {
     return ar ? (arText || en) : en;
   }
 
-  const heroSlides: HeroSlide[] = buildProfessionalHeroSlides(ar) as HeroSlide[];
   const promoSection = homepageSections.find((s) => s.sectionKey === 'promo_banner' && isSectionActive(s));
   const installmentSection = homepageSections.find((s) => s.sectionKey === 'installment_bar' && isSectionActive(s));
-  const customBannerSections = homepageSections.filter(
-    (section) => section.sectionType === 'custom_banner' && isSectionActive(section),
-  ).sort((a, b) => a.sortOrder - b.sortOrder);
+  const customBannerSections = homepageSections
+    .filter((section) => section.sectionType === 'custom_banner' && isSectionActive(section))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 
   const promoMerchandising = promoSection
     ? {
@@ -155,67 +152,66 @@ export default function HomePageClient() {
       }
     : undefined;
 
-  if (homeLoading) {
-    return (
-      <div>
-        <div className="min-h-[min(72vh,640px)] animate-pulse bg-store-navy md:min-h-[min(78vh,720px)]" />
-        <div className="h-10 animate-pulse bg-white" />
-        <div className="container-main py-8">
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="rounded-xl border border-store-divider bg-white p-2.5">
-                <div className="h-36 rounded-xl skeleton-shimmer md:h-44" />
+  return (
+    <div>
+      <HeroBanner promo={promoMerchandising} />
+      <ThinTrustStrip />
+      <CategoryVisualStrip />
+
+      {catalogState === 'loading' ? (
+        <section className="container-main py-10" aria-busy="true" aria-label={ar ? 'جاري تحميل المنتجات' : 'Loading products'}>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-xl border border-store-divider bg-white p-3">
+                <div className="aspect-square rounded-lg skeleton-shimmer" />
                 <div className="mt-3 h-3 w-2/3 rounded skeleton-shimmer" />
                 <div className="mt-2 h-3 w-1/2 rounded skeleton-shimmer" />
-                <div className="mt-4 h-9 rounded-xl skeleton-shimmer" />
               </div>
             ))}
           </div>
-        </div>
-      </div>
-    );
-  }
+        </section>
+      ) : null}
 
-  return (
-    <div className="animate-soft-fade">
-      <HeroBanner
-        promo={promoMerchandising}
-        heroSlides={heroSlides}
-        heroCatalogImages={heroCatalogImages}
-        heroImagePool={heroImagePool}
-      />
-      <ThinTrustStrip />
-      <StartHereSection />
-      <CategoryVisualStrip />
-      <HomeMerchandisingRails products={products} ar={ar} />
-      <HomeCoffeeBundlesRail products={products} />
-      <TrustedBrandsStrip products={products} maxBrands={10} />
+      {catalogState === 'unavailable' ? (
+        <section className="container-main py-12">
+          <ServiceState kind="unavailable" onRetry={retry} />
+        </section>
+      ) : null}
+
+      {catalogState === 'ready' ? (
+        <>
+          <HomeMerchandisingRails products={products} ar={ar} />
+          {hasCoffeeMachines ? <HomeCoffeeBundlesRail products={products} /> : null}
+        </>
+      ) : null}
+
+      {catalogState === 'ready' ? <TrustedBrandsStrip products={products} maxBrands={10} /> : null}
 
       {customBannerSections.map((section) => {
         const title = getSectionText(section.title, section.titleAr);
+        if (!title) return null;
         const subtitle = getSectionText(section.subtitle, section.subtitleAr);
+        const badge = section.badge ? getSectionText(section.badge, section.badgeAr) : '';
         const buttonLabel = getSectionText(section.buttonLabel, section.buttonLabelAr) || (ar ? 'تصفح' : 'Explore');
         const href = safeHref(section.buttonUrl, '/products');
         return (
           <section key={section.id} className="bg-store-ivory py-8 md:py-10">
             <div className="container-main">
-              <div className="rounded-2xl border border-store-divider bg-white p-5 shadow-sm md:p-7">
+              <div className="rounded-xl border border-store-divider bg-white p-5 md:p-7">
                 <div className="grid gap-4 md:grid-cols-[1fr_280px] md:items-center">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-store-wood">
-                      {section.badge ? getSectionText(section.badge, section.badgeAr) : 'IM ZONE'}
-                    </p>
-                    <h2 className="mt-2 font-display text-2xl font-semibold text-store-navy">{title || 'IM ZONE'}</h2>
-                    {subtitle && <p className="mt-2 text-sm text-store-muted">{subtitle}</p>}
-                    <Link href={href} className="btn-primary mt-4 inline-flex">
+                    {badge ? <p className="section-kicker">{badge}</p> : null}
+                    <h2 className="mt-1 font-display text-2xl font-bold text-store-navy">{title}</h2>
+                    {subtitle && <p className="mt-2 text-[15px] text-store-muted">{subtitle}</p>}
+                    <Link href={href} className="btn-primary mt-4">
                       {buttonLabel}
                     </Link>
                   </div>
                   {section.imageUrl && (
                     <SafeImage
                       src={section.imageUrl}
-                      alt={title || 'Banner'}
-                      className="h-40 w-full max-w-full rounded-xl border border-store-divider object-cover"
+                      alt=""
+                      className="h-40 w-full max-w-full rounded-lg object-cover"
                       loading="lazy"
                     />
                   )}
@@ -227,31 +223,6 @@ export default function HomePageClient() {
       })}
 
       <PremiumPromiseSection />
-      <section className="store-section border-t border-store-divider bg-store-navy py-9 text-white md:py-11">
-        <div className="container-main">
-          <div className="mx-auto max-w-3xl text-center">
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-store-wood">
-              Store support
-            </p>
-            <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight md:text-[2rem]">
-              {ar ? 'جاهز تختار المنتج المناسب؟' : 'Ready to choose the right product?'}
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-white/85 md:text-[15px]">
-              {ar
-                ? 'تصفح الأقسام أو تواصل معنا قبل الشراء للحصول على توصية مناسبة لاحتياجك.'
-                : 'Browse departments or talk to us before buying for guidance that matches your need.'}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              <Link href="/products" className="inline-flex items-center rounded-lg border border-white bg-white px-5 py-2.5 text-sm font-semibold text-store-navy transition hover:bg-ivory-50">
-                {ar ? 'تسوق المنتجات' : 'Shop products'}
-              </Link>
-              <Link href="/contact" className="inline-flex items-center rounded-lg border border-white/35 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-store-wood/60 hover:bg-white/15">
-                {ar ? 'دعم قبل الشراء' : 'Support before buying'}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
       <StoreSupportBand installment={installmentData} />
     </div>
   );

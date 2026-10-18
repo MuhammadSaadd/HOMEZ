@@ -104,30 +104,32 @@ export default function HomeCoffeeBundlesRail({ products }: { products: Product[
   const showManaged = managed.length > 0;
 
   return (
-    <section className="store-section mx-auto max-w-[1280px] border-b border-store-divider bg-gradient-to-b from-[#0d1f33] to-[#0b1728] px-4 py-10 md:px-6 md:py-11">
-      <div className="container-main transition-colors">
+    <section className="store-section store-y border-b border-store-divider bg-white" aria-labelledby="bundles-title">
+      <div className="container-main">
         <div className="mb-6 flex items-end justify-between gap-3">
           <div>
-            <p className="section-kicker flex items-center gap-1.5 text-[#A67C52]">
-              <Coffee size={11} aria-hidden />
-              {ar ? 'حزم حصرية' : 'Exclusive bundles'}
+            <p className="section-kicker flex items-center gap-1.5">
+              <Coffee size={14} aria-hidden />
+              {ar ? 'ركن القهوة' : 'Coffee corner'}
             </p>
-            <h2 className="font-display text-xl font-semibold tracking-tight text-white md:text-2xl">
-              {ar ? 'ماكينة + إضافات مختارة' : 'Machine + hand-picked essentials'}
+            <h2 id="bundles-title" className="section-heading">
+              {showManaged
+                ? ar ? 'ماكينة مع إضافاتها' : 'Machine and essentials bundles'
+                : ar ? 'منتجات تُستخدم معًا' : 'Pairs well together'}
             </h2>
-            <p className="mt-1 text-[13px] text-white/65">
+            <p className="section-subheading">
               {showManaged
                 ? ar
-                  ? 'حِزم مخزونة من لوحة التحكم'
-                  : 'Curated bundles from admin'
+                  ? 'حزم جاهزة تجمع الماكينة مع ما تحتاجه لاستخدامها.'
+                  : 'Ready-made sets that pair a machine with what you need to use it.'
                 : ar
-                  ? 'اقتراحات تلقائية عند عدم وجود حزم مفعّلة'
-                  : 'Auto suggestions when no active bundles'}
+                  ? 'اقتراحات لماكينات قهوة مع منتجات متوافقة. يُحسب السعر من سعر كل منتج.'
+                  : 'Suggested coffee machines with compatible add-ons. The price is the sum of both items.'}
             </p>
           </div>
           <Link
             href="/products?category=coffee-machines"
-            className="shrink-0 rounded-lg border border-white/15 bg-white/10 px-3.5 py-2 text-[11px] font-semibold text-white/90 backdrop-blur-sm transition hover:border-[#A67C52]/50 hover:bg-white/15"
+            className="btn-outline shrink-0 px-4"
           >
             {ar ? 'كل الماكينات' : 'All machines'}
           </Link>
@@ -147,14 +149,14 @@ export default function HomeCoffeeBundlesRail({ products }: { products: Product[
             return (
               <div
                 key={showManaged ? `${machine.id}-${addon.id}-${idx}` : `${machine.id}-${addon.id}`}
-                className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-card-hover"
+                className="group relative overflow-hidden rounded-xl border border-store-divider bg-white transition-colors hover:border-store-navy/30"
               >
-                <div className="flex items-center gap-1.5 bg-[#c0392b] px-3 py-1.5">
-                  <Tag size={10} className="text-white/90" aria-hidden />
-                  <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-white">
-                    {ar ? 'عرض حصري على الحزمة' : 'Exclusive bundle offer'}
-                  </span>
-                </div>
+                {showManaged ? (
+                  <div className="flex items-center gap-1.5 bg-store-navy px-3 py-1.5">
+                    <Tag size={12} className="text-homex-terracotta-soft" aria-hidden />
+                    <span className="text-xs font-semibold text-white">{ar ? 'حزمة' : 'Bundle'}</span>
+                  </div>
+                ) : null}
 
                 <div className="flex items-center justify-center gap-2 bg-store-ivory/95 px-4 py-5">
                   <div className="relative h-20 w-20 overflow-hidden rounded-xl border border-store-divider/60 bg-white shadow-sm">
@@ -165,7 +167,7 @@ export default function HomeCoffeeBundlesRail({ products }: { products: Product[
                       loading="lazy"
                     />
                   </div>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#8B5E3C]/45 bg-[#8B5E3C]/10 text-[13px] font-bold text-[#8B5E3C]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#9C4936]/45 bg-[#9C4936]/10 text-[13px] font-bold text-[#9C4936]">
                     +
                   </span>
                   <div className="relative h-20 w-20 overflow-hidden rounded-xl border border-store-divider/60 bg-white shadow-sm">
@@ -175,16 +177,16 @@ export default function HomeCoffeeBundlesRail({ products }: { products: Product[
 
                 <div className="border-t border-store-divider bg-white p-4">
                   {entry.bundleTitle?.trim() && (
-                    <p className="mb-2 line-clamp-2 text-[11px] font-bold uppercase tracking-wide text-store-muted">
+                    <p className="mb-2 line-clamp-2 text-xs font-semibold text-store-muted">
                       {entry.bundleTitle.trim()}
                     </p>
                   )}
-                  <p className="line-clamp-1 text-[12px] font-bold text-store-navy">{machine.name}</p>
-                  <p className="line-clamp-1 text-[11px] text-store-muted">{addon.name}</p>
+                  <p className="line-clamp-2 text-sm font-semibold text-store-navy">{machine.name}</p>
+                  <p className="mt-0.5 line-clamp-1 text-[13px] text-store-muted">+ {addon.name}</p>
                   <div className="mt-3 flex items-center justify-between">
                     <div>
-                      <p className="text-[11px] font-medium text-store-muted">
-                        {ar ? 'السعر' : combined !== machinePrice + addonPrice ? 'Bundle price' : 'Combined price'}
+                      <p className="text-xs font-medium text-store-muted">
+                        {combined !== machinePrice + addonPrice ? (ar ? 'سعر الحزمة' : 'Bundle price') : (ar ? 'السعر الإجمالي' : 'Combined price')}
                       </p>
                       <p className="text-[18px] font-bold leading-tight text-store-navy">
                         {ar ? formatPrice(combined, 'ar') : formatPrice(combined)}
@@ -193,9 +195,9 @@ export default function HomeCoffeeBundlesRail({ products }: { products: Product[
                   </div>
                   <Link
                     href={`/products/${machine.id}`}
-                    className="btn-primary mt-3 w-full justify-center py-2 text-[12px]"
+                    className="btn-primary mt-3 w-full justify-center"
                   >
-                    {ar ? 'تسوق الحزمة' : 'Shop this bundle'}
+                    {ar ? 'عرض الماكينة' : 'View machine'}
                   </Link>
                 </div>
               </div>

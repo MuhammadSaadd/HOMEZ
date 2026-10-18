@@ -275,7 +275,7 @@ export default function CatalogQualitySection({
         <p className="text-[11px] font-semibold text-gray-600">
           {language === 'ar'
             ? 'يُقيّم الاسم والصورة والوصف ومطابقة التكرار؛ راجع قبل الحذف.'
-            : 'Flags generic IM ZONE rows, duplicated names, risky image URLs, and placeholder copy.'}
+            : 'Flags generic legacy-brand (IM ZONE) rows, duplicated names, risky image URLs, and placeholder copy.'}
         </p>
         <div className="flex flex-wrap gap-2">
           <button

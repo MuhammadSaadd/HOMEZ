@@ -1,63 +1,54 @@
-import type { Metadata } from 'next';
-import { Cairo, IBM_Plex_Sans, Inter } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Manrope, Readex_Pro } from 'next/font/google';
+import { BRAND_NAME, BRAND_SOCIAL_IMAGE, BRAND_TAGLINE, SITE_URL } from '@/lib/brand';
+import JsonLd from '@/components/seo/JsonLd';
 import './globals.css';
 
-const inter = Inter({
+/** One variable Latin family for display + body; Arabic glyphs load only when Arabic text renders. */
+const sans = Manrope({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
   display: 'swap',
-  variable: '--font-inter',
+  variable: '--font-sans',
 });
 
-const cairo = Cairo({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700'],
+const arabic = Readex_Pro({
+  subsets: ['arabic'],
   display: 'swap',
-  variable: '--font-cairo',
+  preload: false,
+  variable: '--font-arabic',
 });
 
-const display = IBM_Plex_Sans({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['500', '600', '700'],
-  display: 'swap',
-  variable: '--font-display',
-});
+const DEFAULT_TITLE = `${BRAND_NAME} | ${BRAND_TAGLINE.en}`;
+const DEFAULT_DESCRIPTION =
+  'Shop home appliances, coffee machines, personal care and spare parts in Egypt with clear EGP prices.';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://imzoneonline.com'),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: 'IM ZONE | Buy Appliances & Coffee Online in Egypt',
-    template: '%s | Buy Online in Egypt | IM ZONE',
+    default: DEFAULT_TITLE,
+    template: `%s | ${BRAND_NAME}`,
   },
-  description:
-    'Kitchen appliances, coffee machines, personal care & more — nationwide delivery & cash on delivery (COD). Clear EGP prices at IM ZONE.',
-  keywords: 'IM ZONE Egypt, home appliances Egypt, electronics Egypt, air fryer Egypt, coffee machines Egypt, cash on delivery, premium appliances',
+  description: DEFAULT_DESCRIPTION,
+  applicationName: BRAND_NAME,
+  keywords: [BRAND_NAME, 'home appliances Egypt', 'coffee machines Egypt', 'kitchen appliances', 'EGP'],
   alternates: {
-    canonical: 'https://imzoneonline.com',
+    canonical: SITE_URL,
   },
   openGraph: {
     type: 'website',
-    locale: 'en_US',
-    url: 'https://imzoneonline.com',
-    siteName: 'IM ZONE',
-    title: 'IM ZONE | Buy Appliances & Coffee Online in Egypt',
-    description:
-      'Shop appliances, coffee machines, personal care, health care, and spare parts in Egypt with cash on delivery.',
-    images: [
-      {
-        url: '/brand/imzone-logo-white.svg',
-        width: 200,
-        height: 52,
-        alt: 'IM ZONE',
-      },
-    ],
+    locale: 'en_EG',
+    alternateLocale: ['ar_EG'],
+    url: SITE_URL,
+    siteName: BRAND_NAME,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [BRAND_SOCIAL_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'IM ZONE | Buy Appliances & Coffee Online in Egypt',
-    description:
-      'Shop appliances, coffee machines, personal care, health care, and spare parts in Egypt with cash on delivery.',
-    images: ['/brand/imzone-logo-white.svg'],
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [BRAND_SOCIAL_IMAGE.url],
   },
   robots: {
     index: true,
@@ -70,32 +61,28 @@ export const metadata: Metadata = {
       'max-video-preview': -1,
     },
   },
-  icons: {
-    icon: [
-      { url: '/favicon.png', type: 'image/png' },
-      { url: '/brand/imzone-logo-white.svg', type: 'image/svg+xml' },
-    ],
-    shortcut: '/favicon.png',
-    apple: '/favicon.png',
-  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#182B2D',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const organizationJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'IM ZONE',
-    url: 'https://imzoneonline.com',
-    logo: 'https://imzoneonline.com/brand/imzone-logo-white.svg',
+    name: BRAND_NAME,
+    url: SITE_URL,
+    logo: `${SITE_URL}/brand/homex-icon-512.png`,
   };
   const websiteJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'IM ZONE',
-    url: 'https://imzoneonline.com',
+    name: BRAND_NAME,
+    url: SITE_URL,
     potentialAction: {
       '@type': 'SearchAction',
-      target: 'https://imzoneonline.com/products?q={search_term_string}',
+      target: `${SITE_URL}/products?q={search_term_string}`,
       'query-input': 'required name=search_term_string',
     },
   };
@@ -105,15 +92,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       dir="ltr"
       suppressHydrationWarning
-      className={`${inter.variable} ${cairo.variable} ${display.variable}`}
+      className={`${sans.variable} ${arabic.variable}`}
     >
       <body className="flex min-h-screen flex-col overflow-x-hidden">
-        <script type="application/ld+json" suppressHydrationWarning>
-          {JSON.stringify(organizationJsonLd)}
-        </script>
-        <script type="application/ld+json" suppressHydrationWarning>
-          {JSON.stringify(websiteJsonLd)}
-        </script>
+        <JsonLd data={organizationJsonLd} />
+        <JsonLd data={websiteJsonLd} />
         {children}
       </body>
     </html>

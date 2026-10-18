@@ -1,223 +1,133 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
-import { Banknote, HeadphonesIcon, Mail, MapPin, MessageCircle, Phone, Shield } from 'lucide-react';
+import { Mail, MessageCircle, Phone } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { RETAIL_DEPARTMENTS } from '@/lib/retailNav';
-import { IM_ZONE_SLOGAN, IM_ZONE_WARRANTY_6M } from '@/lib/brandCopy';
+import { useDepartmentAvailability, visibleDepartments } from '@/lib/departmentAvailability';
+import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
+import HomexLogo, { HomexSymbol } from '@/components/brand/HomexLogo';
 import { STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 
 export default function Footer() {
   const { language, t } = useLanguage();
   const ar = language === 'ar';
+  const { availability } = useDepartmentAvailability();
+  const departments = visibleDepartments(RETAIL_DEPARTMENTS, availability);
 
   const shopLinks = [
-    { label: t('home'), href: '/' },
-    { label: t('categories'), href: '/categories' },
     { label: t('products'), href: '/products' },
-    { label: t('offers'), href: '/products?category=offers' },
-    { label: t('contact'), href: '/contact' },
+    { label: t('categories'), href: '/categories' },
+    { label: t('offers'), href: '/offers' },
+    { label: t('cart'), href: '/cart' },
+    { label: ar ? 'حسابي' : 'My account', href: '/account' },
   ];
-  const policyLinks = [
-    { label: ar ? 'سياسة الخصوصية' : 'Privacy Policy', href: '/privacy-policy' },
-    { label: ar ? 'سياسة الاسترجاع' : 'Return Policy', href: '/return-policy' },
-    { label: ar ? 'الشروط والأحكام' : 'Terms & Conditions', href: '/terms' },
+  const helpLinks = [
+    { label: ar ? 'تواصل معنا' : 'Contact us', href: '/contact' },
+    { label: ar ? 'من نحن' : 'About', href: '/about' },
+    { label: ar ? 'سياسة الاسترجاع' : 'Return policy', href: '/return-policy' },
+    { label: ar ? 'سياسة الخصوصية' : 'Privacy policy', href: '/privacy-policy' },
+    { label: ar ? 'الشروط والأحكام' : 'Terms & conditions', href: '/terms' },
   ];
-  const warrantyLine = ar ? IM_ZONE_WARRANTY_6M.ar : IM_ZONE_WARRANTY_6M.en;
   const phoneHref = storePhoneHref();
+  const hasDirectContact = Boolean((STORE_PHONE_DISPLAY && phoneHref) || WHATSAPP_CHAT_URL || STORE_EMAIL_DISPLAY);
+
+  const headingClass = 'mb-3 text-sm font-semibold text-white';
+  const linkClass = 'inline-block py-1 text-white/75 transition-colors hover:text-white hover:underline underline-offset-4';
+  const showDepartments = availability.status !== 'ready' || departments.length > 0;
 
   return (
-    <footer className="border-t-4 border-store-wood bg-store-navy text-white/85">
-      <div className="container-main py-10 md:py-12">
-        <div className="grid gap-8 border-b border-white/10 pb-10 md:grid-cols-2 lg:grid-cols-12">
-          <div className="lg:col-span-3">
-            <Image
-              src="/brand/imzone-logo-white.svg"
-              alt="IM ZONE"
-              width={196}
-              height={52}
-              className="h-9 w-auto max-w-[200px] object-contain object-left"
-              unoptimized
-            />
-            <p className="mt-3 max-w-sm text-[12px] font-medium leading-snug text-white/80">
-              {ar ? IM_ZONE_SLOGAN.ar : IM_ZONE_SLOGAN.en}
+    <footer className="relative overflow-hidden bg-store-navy text-white/80">
+      <HomexSymbol className="pointer-events-none absolute -bottom-16 h-72 w-auto text-white/[0.035] ltr:-right-10 rtl:-left-10" />
+      <div className="container-main relative py-10 md:py-14">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-12 lg:gap-x-8">
+          <div className="col-span-2 lg:col-span-4">
+            <HomexLogo tone="light" className="text-[2rem]" />
+            <p className="mt-2 text-[13px] font-medium tracking-[0.08em] text-homex-terracotta-soft">
+              {ar ? BRAND_TAGLINE.ar : BRAND_TAGLINE.en}
             </p>
-            <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-white/75">
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/75">
               {ar
-                ? 'IM ZONE: تجارة أجهزة في مصر بتشكيلة واضحة، أسعار بالجنيه، ودعم قبل الشراء للمنزل والعمل.'
-                : 'IM ZONE: Egyptian appliance retailer with clear range, EGP pricing, and pre-sales help for home and work.'}
-            </p>
-            <p className="mt-3 max-w-sm border-s-2 border-store-wood ps-3 text-[12px] font-medium leading-snug text-white/90">
-              {warrantyLine}
-            </p>
-            <p className="mt-4 text-[11px] text-white/55">
-              <Link href="/contact" className="font-semibold text-store-wood hover:underline">
-                {ar ? 'تواصل معنا' : 'Contact us'}
-              </Link>
-              {WHATSAPP_CHAT_URL ? (
-                <>
-                  {' | '}
-                  <a href={WHATSAPP_CHAT_URL} className="font-semibold text-store-wood hover:underline">
-                    WhatsApp
-                  </a>
-                </>
-              ) : null}
+                ? 'أجهزة منزلية وعناية شخصية بأسعار واضحة بالجنيه المصري، والدفع عند الاستلام.'
+                : 'Home appliances and personal care with clear EGP prices and cash on delivery.'}
             </p>
           </div>
 
-          <div className="lg:col-span-3">
-            <h3 className="mb-3 border-b border-store-wood/50 pb-1 text-[11px] font-bold uppercase tracking-widest text-store-wood">
-              {ar ? 'التسوق' : 'Shop'}
-            </h3>
-            <ul className="space-y-2 text-[13px]">
+          <nav className="order-2 lg:col-span-2" aria-label={ar ? 'التسوق' : 'Shop'}>
+            <h2 className={headingClass}>{ar ? 'تسوّق' : 'Shop'}</h2>
+            <ul className="space-y-0.5 text-sm">
               {shopLinks.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="text-white/80 hover:text-white hover:underline">
-                    {l.label}
-                  </Link>
+                  <Link href={l.href} className={linkClass}>{l.label}</Link>
                 </li>
               ))}
             </ul>
-          </div>
+          </nav>
 
-          <div className="lg:col-span-3">
-            <h3 className="mb-3 border-b border-store-wood/50 pb-1 text-[11px] font-bold uppercase tracking-widest text-store-wood">
-              {ar ? 'خدمة العملاء' : 'Customer service'}
-            </h3>
-            <ul className="space-y-2 text-[13px]">
-              <li>
-                <Link href="/contact" className="text-white/80 hover:text-white hover:underline">
-                  {ar ? 'اتصل بنا' : 'Contact us'}
-                </Link>
-              </li>
-              {policyLinks.map((l) => (
-                <li key={l.href}>
-                  <Link href={l.href} className="text-white/80 hover:text-white hover:underline">
-                    {l.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="lg:col-span-3">
-            <h3 className="mb-3 border-b border-store-wood/50 pb-1 text-[11px] font-bold uppercase tracking-widest text-store-wood">
-              {ar ? 'التواصل' : 'Contact'}
-            </h3>
-            <ul className="space-y-2.5 text-[12px] text-white/75">
-              {STORE_PHONE_DISPLAY && phoneHref && (
-                <li className="flex gap-2">
-                  <Phone size={13} className="mt-0.5 shrink-0 text-store-wood" />
-                  <a href={phoneHref} className="hover:text-white" dir="ltr">
-                    {STORE_PHONE_DISPLAY}
-                  </a>
-                </li>
-              )}
-              {WHATSAPP_CHAT_URL ? (
-                <li className="flex gap-2">
-                  <MessageCircle size={13} className="mt-0.5 shrink-0 text-store-wood" />
-                  <a href={WHATSAPP_CHAT_URL} className="hover:text-white">
-                    WhatsApp
-                  </a>
-                </li>
-              ) : null}
-              {STORE_EMAIL_DISPLAY ? (
-                <li className="flex gap-2">
-                  <Mail size={13} className="mt-0.5 shrink-0 text-store-wood" />
-                  <a href={`mailto:${STORE_EMAIL_DISPLAY}`} className="hover:text-white">
-                    {STORE_EMAIL_DISPLAY}
-                  </a>
-                </li>
-              ) : null}
-              <li className="flex gap-2">
-                <MapPin size={13} className="mt-0.5 shrink-0 text-store-wood" />
-                <span>{ar ? 'الإسكندرية، نخدم عملاءنا في أنحاء مصر' : 'Based in Alexandria, serving customers across Egypt'}</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="mb-10 grid gap-8 border-y border-white/10 py-8 md:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-store-wood">
-              {ar ? 'التسوق حسب القسم' : 'Departments'}
-            </p>
-            <ul className="space-y-1.5 text-[13px] text-white/82">
-              {RETAIL_DEPARTMENTS.map((d) => (
-                <li key={d.slug}>
-                  <Link href={`/products?category=${d.slug}`} className="hover:text-white hover:underline">
-                    {ar ? d.ar : d.en}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-store-wood">
-              <HeadphonesIcon size={13} aria-hidden /> {ar ? 'دعم العملاء' : 'Customer support'}
-            </p>
-            <ul className="space-y-1.5 text-[13px] text-white/82">
-              <li>
-                {ar
-                  ? 'مكالمة لتأكيد الطلب قبل الشحن، ومتابعة عبر الهاتف عند الحاجة.'
-                  : 'We call to confirm before shipping and can follow up by phone when needed.'}
-              </li>
-              <li>
-                <Link href="/contact" className="font-semibold text-store-wood hover:underline">
-                  {ar ? 'صفحة التواصل' : 'Contact form'}
-                </Link>
-              </li>
-              <li>{ar ? 'سياسة الإرجاع والشروط من الروابط في الأسفل.' : 'Return policy and terms are linked below.'}</li>
-            </ul>
-          </div>
-          <div>
-            <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-store-wood">
-              <Shield size={13} aria-hidden /> {ar ? 'الضمان' : 'Warranty'}
-            </p>
-            <p className="text-[13px] leading-relaxed text-white/80">{warrantyLine}</p>
-            <Link href="/return-policy" className="mt-2 inline-block text-[12px] font-semibold text-store-wood hover:underline">
-              {policyLinks[1].label}
-            </Link>
-          </div>
-          <div>
-            <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-store-wood">
-              <Banknote size={13} aria-hidden /> {ar ? 'الدفع عند الاستلام' : 'Cash on delivery'}
-            </p>
-            <p className="text-[13px] leading-relaxed text-white/80">
-              {ar
-                ? 'ادفع عند استلام الطلب نقدًا. لا يوجد دفع بالبطاقة على الموقع حاليًا. نتصل لتأكيد الطلب قبل التوصيل.'
-                : 'Pay cash when your order arrives. Card payment is not enabled on this site yet. We call to confirm before delivery.'}
-            </p>
-            {(STORE_PHONE_DISPLAY && phoneHref) || WHATSAPP_CHAT_URL ? (
-              <div className="mt-4 space-y-1.5 border-t border-white/10 pt-4 text-[12px] text-white/88">
+          <div className="order-3 lg:order-4 lg:col-span-3">
+            <nav aria-label={ar ? 'المساعدة' : 'Help'}>
+              <h2 className={headingClass}>{ar ? 'المساعدة' : 'Help'}</h2>
+              <ul className="space-y-0.5 text-sm">
+                {helpLinks.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} className={linkClass}>{l.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            {hasDirectContact ? (
+              <ul className="mt-4 space-y-2 border-t border-white/10 pt-4 text-sm">
                 {STORE_PHONE_DISPLAY && phoneHref ? (
-                  <p className="flex items-center gap-2">
-                    <Phone size={13} className="shrink-0 text-store-wood" />
+                  <li className="flex items-center gap-2">
+                    <Phone size={15} className="shrink-0 text-homex-terracotta-soft" aria-hidden />
                     <a href={phoneHref} className="hover:text-white" dir="ltr">{STORE_PHONE_DISPLAY}</a>
-                  </p>
+                  </li>
                 ) : null}
                 {WHATSAPP_CHAT_URL ? (
-                  <p className="flex items-center gap-2">
-                    <MessageCircle size={13} className="shrink-0 text-store-wood" />
-                    <a href={WHATSAPP_CHAT_URL} className="hover:text-white">
-                      WhatsApp
-                    </a>
-                  </p>
+                  <li className="flex items-center gap-2">
+                    <MessageCircle size={15} className="shrink-0 text-homex-terracotta-soft" aria-hidden />
+                    <a href={WHATSAPP_CHAT_URL} className="hover:text-white" rel="noopener noreferrer" target="_blank">WhatsApp</a>
+                  </li>
                 ) : null}
-              </div>
+                {STORE_EMAIL_DISPLAY ? (
+                  <li className="flex items-center gap-2">
+                    <Mail size={15} className="shrink-0 text-homex-terracotta-soft" aria-hidden />
+                    <a href={`mailto:${STORE_EMAIL_DISPLAY}`} className="break-all hover:text-white">{STORE_EMAIL_DISPLAY}</a>
+                  </li>
+                ) : null}
+              </ul>
             ) : null}
           </div>
+
+          {showDepartments ? (
+            <nav className="order-4 col-span-2 lg:order-3 lg:col-span-3" aria-label={ar ? 'الأقسام' : 'Departments'}>
+              <h2 className={headingClass}>{ar ? 'الأقسام' : 'Departments'}</h2>
+              {availability.status === 'loading' ? (
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 lg:grid-cols-1" aria-busy="true">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="h-5 w-3/4 rounded bg-white/10" />
+                  ))}
+                </div>
+              ) : (
+                <ul className="grid grid-cols-2 gap-x-4 text-sm lg:grid-cols-1">
+                  {departments.map((d) => (
+                    <li key={d.slug}>
+                      <Link href={`/products?category=${d.slug}`} className={linkClass}>
+                        {ar ? d.ar : d.en}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </nav>
+          ) : null}
         </div>
 
-        <div className="mt-8 flex flex-col gap-3 border-t border-white/5 pt-6 text-[11px] text-white/55 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <p className="font-display text-[12px] text-white/75">© 2026 IM ZONE Egypt.</p>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-white/50">
-            {(ar ? ['الدفع عند الاستلام', 'أسعار بالجنيه', 'دعم قبل الشراء'] : ['Cash on delivery', 'EGP pricing', 'Pre-sales help']).map((x) => (
-              <span key={x}>{x}</span>
-            ))}
-          </div>
-          <p className="text-white/45">Powered by Ivori Digitals</p>
+        <div className="mt-8 flex flex-col gap-1.5 border-t border-white/10 pt-5 text-[13px] text-white/60 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            © {new Date().getFullYear()} {BRAND_NAME}
+          </p>
+          <p>Powered by Ivori Digitals</p>
         </div>
       </div>
     </footer>

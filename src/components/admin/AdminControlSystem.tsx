@@ -2,13 +2,13 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, Bell, Boxes, CheckCircle, Clock, ExternalLink, Eye, EyeOff, LayoutDashboard, LogOut, Menu, Package, Pencil, Plus, Search, Settings, ShoppingCart, Star, Tag, Trash2, TrendingUp, Upload, Users, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Category, Product } from '@/types';
 import ProductVisual from '@/components/ui/ProductVisual';
+import HomexLogo from '@/components/brand/HomexLogo';
 import SafeImage from '@/components/ui/SafeImage';
 import { adminApiJson, adminFetch } from '@/lib/adminApiClient';
 import { adminLoginPublicPath, getPublicAdminBasePath } from '@/lib/adminBasePath';
@@ -28,6 +28,10 @@ const SHOW_DEV_ACTION_CENTER = process.env.NEXT_PUBLIC_SHOW_DEV_ACTION_CENTER ==
 const SHOW_DEV_UPLOAD_TOOLS = process.env.NEXT_PUBLIC_SHOW_DEV_UPLOAD_TOOLS === 'true';
 const SHOW_DEV_APPROVAL_TOOLS = process.env.NEXT_PUBLIC_SHOW_DEV_APPROVAL_TOOLS === 'true';
 const SHOW_DEV_CATEGORY_CREATE = process.env.NEXT_PUBLIC_SHOW_DEV_CATEGORY_CREATE === 'true';
+/** Settings is a preview-only screen (nothing saves). Hidden in production until real settings exist. */
+const SHOW_ADMIN_SETTINGS_PREVIEW = process.env.NEXT_PUBLIC_SHOW_ADMIN_SETTINGS_PREVIEW === 'true';
+/** Hero slides and non-banner section types are no longer read by the storefront; kept behind a flag, not deleted. */
+const SHOW_LEGACY_HOMEPAGE_CONTROLS = process.env.NEXT_PUBLIC_SHOW_LEGACY_HOMEPAGE_CONTROLS === 'true';
 const ADMIN_PRODUCTS_PREVIEW_LIMIT = 30;
 
 type AdminCatalogStatusFilter =
@@ -38,7 +42,14 @@ type AdminCatalogStatusFilter =
   | 'missing_price'
   | 'archived_hidden';
 
-type Section = 'Dashboard' | 'Orders' | 'Products' | 'Import' | 'Categories' | 'Bundles' | 'Inventory' | 'Customers' | 'Contacts' | 'Offers' | 'Reviews' | 'Homepage' | 'Ads' | 'Settings';
+type Section = 'Dashboard' | 'Orders' | 'Products' | 'Import' | 'Categories' | 'Bundles' | 'Inventory' | 'Customers' | 'Contacts' | 'Offers' | 'Reviews' | 'Homepage' | 'Settings';
+
+/** Dev-only and preview-only sections fall back to the dashboard when their flag is off. */
+function allowedSection(section: Section): Section {
+  if (section === 'Import' && !SHOW_DEV_IMPORT_META) return 'Dashboard';
+  if (section === 'Settings' && !SHOW_ADMIN_SETTINGS_PREVIEW) return 'Dashboard';
+  return section;
+}
 type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
 
 const ORDER_STATUS_I18N: Record<OrderStatus, { en: string; ar: string }> = {
@@ -412,23 +423,6 @@ function buildActionCenterItems(
     });
   }
 
-  const activeHero = heroSlidesDraft.some(
-    (s) => s.isActive && ((s.title ?? '').trim() || (s.desktopImage ?? '').trim() || (s.mobileImage ?? '').trim()),
-  );
-  if (!activeHero) {
-    items.push({
-      id: 'no-hero',
-      severity: 'warning',
-      titleEn: 'No active hero slide',
-      titleAr: 'لا يوجد سلايد رئيسي مفعل',
-      bodyEn: 'Add an active hero slide in Homepage.',
-      bodyAr: 'فعّل شريحة رئيسية من إعدادات الصفحة الرئيسية.',
-      cta: 'Homepage',
-      ctaLabelEn: 'Edit homepage',
-      ctaLabelAr: 'الصفحة الرئيسية',
-    });
-  }
-
   return items;
 }
 
@@ -505,7 +499,6 @@ const navItems: { label: Section; labelAr: string; icon: typeof LayoutDashboard 
   { label: 'Offers', labelAr: 'العروض', icon: Tag },
   { label: 'Reviews', labelAr: 'التقييمات', icon: Star },
   { label: 'Homepage', labelAr: 'الصفحة الرئيسية', icon: LayoutDashboard },
-  { label: 'Ads', labelAr: 'الإعلانات', icon: TrendingUp },
   { label: 'Settings', labelAr: 'الإعدادات', icon: Settings },
 ];
 
@@ -638,16 +631,6 @@ function runAdminAudit(products: Product[], heroSlidesDraft: HeroSlideDraft[]): 
       id: 'missing-price',
       label: `${missingPrice} product(s) missing valid price`,
       recommendation: 'Set price above 0 before promoting these products.',
-    });
-  }
-  const activeHeroSlides = heroSlidesDraft.filter(
-    (slide) => slide.isActive && ((slide.title ?? '').trim() || (slide.desktopImage ?? '').trim() || (slide.mobileImage ?? '').trim()),
-  );
-  if (activeHeroSlides.length === 0) {
-    issues.push({
-      id: 'missing-hero',
-      label: 'Homepage has no active hero slides',
-      recommendation: 'Add at least one active hero slide in Homepage settings.',
     });
   }
   const featuredCount = products.filter((product) => product.featuredHomepage).length;
@@ -884,7 +867,7 @@ const emptyHeroSlideDraft: HeroSlideDraft = {
 };
 
 const emptyCmsSectionDraft: CmsSectionDraft = {
-  sectionType: 'featured_products',
+  sectionType: SHOW_LEGACY_HOMEPAGE_CONTROLS ? 'featured_products' : 'custom_banner',
   title: '',
   titleAr: '',
   subtitle: '',
@@ -903,7 +886,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const adminProductsHrefPrefix = useMemo(() => `${getPublicAdminBasePath()}/products`, []);
   const [adminUiLanguage, setAdminUiLanguage] = useState<'en' | 'ar'>('en');
   const language = adminUiLanguage;
-  const [active, setActive] = useState<Section>(initialSection);
+  const [active, setActive] = useState<Section>(() => allowedSection(initialSection));
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -977,7 +960,6 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     },
     [language],
   );
-  const [metaPixelId, setMetaPixelId] = useState('');
   const [orderItemRows, setOrderItemRows] = useState<Row[]>([]);
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerSort, setCustomerSort] = useState<'spend' | 'orders' | 'latest'>('spend');
@@ -1064,15 +1046,6 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     }
   }
 
-  async function handleCopySnippet(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      showMessage('Snippet copied.');
-    } catch {
-      setError('Unable to copy snippet.');
-    }
-  }
-
   useEffect(() => {
     try {
       const stored = localStorage.getItem('admin_ui_language');
@@ -1091,31 +1064,11 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   }, [adminUiLanguage]);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('admin_meta_pixel_id');
-      if (stored) setMetaPixelId(stored);
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('admin_meta_pixel_id', metaPixelId);
-    } catch {
-      // ignore storage errors
-    }
-  }, [metaPixelId]);
-
-  useEffect(() => {
-    const nextSection = initialSection === 'Import' && !SHOW_DEV_IMPORT_META ? 'Dashboard' : initialSection;
-    setActive(nextSection);
+    setActive(allowedSection(initialSection));
   }, [initialSection]);
 
   const sectionLabel = navItems.find((item) => item.label === active);
-  const title = active === 'Ads'
-    ? (adminUiLanguage === 'ar' ? 'أدوات التسويق' : 'Marketing Tools')
-    : (adminUiLanguage === 'ar' ? (sectionLabel?.labelAr ?? active) : active);
+  const title = adminUiLanguage === 'ar' ? (sectionLabel?.labelAr ?? active) : active;
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -1130,6 +1083,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       product_reviews?: Row[];
       homepage_sections?: Row[];
       contact_messages?: Row[];
+      /** Per-table failures reported by the API (value is truthy when that table could not be read). */
+      partial_errors?: Record<string, string | null>;
     };
 
     let snapshot: SnapshotPayload;
@@ -1147,6 +1102,15 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       setError('Could not load admin data.');
       setLoading(false);
       return;
+    }
+
+    /* The API answers 200 with empty lists when a table cannot be read; never present that as "no data". */
+    const failedParts = Object.entries(snapshot.partial_errors ?? {}).filter(([, v]) => Boolean(v)).map(([k]) => k);
+    if (failedParts.length > 0) {
+      setError(
+        `Some data could not be loaded (${failedParts.join(', ')}), so the figures below may be incomplete. / `
+        + `تعذّر تحميل بعض البيانات (${failedParts.join('، ')}) وقد تكون الأرقام ناقصة.`,
+      );
     }
 
     let facetBag: { ok?: boolean; categories?: string[]; brands?: string[] } = {};
@@ -2657,11 +2621,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const Sidebar = (
     <div className="flex h-full flex-col bg-gray-950 text-gray-300">
       <div className="flex items-center gap-3 border-b border-white/10 p-5">
-        <Image src="/brand/imzone-logo-dark.svg" alt="IM ZONE" width={180} height={48} className="h-9 w-auto object-contain" unoptimized />
-        <div>
-          <p className="text-sm font-black text-white">Admin</p>
-          <p className="text-[11px] text-gray-500">IM ZONE Admin</p>
-        </div>
+        <HomexLogo tone="light" className="text-[1.75rem]" />
+        <p className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-gray-300">Admin</p>
       </div>
       <nav className="flex-1 overflow-y-auto p-3">
         {([
@@ -2669,9 +2630,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
           { group: adminUiLanguage === 'ar' ? 'العمليات' : 'Operations', items: navItems.filter((item) => ['Orders', 'Products', 'Categories', 'Bundles', 'Inventory', 'Customers', 'Contacts'].includes(item.label)) },
           { group: adminUiLanguage === 'ar' ? 'الكتالوج' : 'Catalog Ops', items: navItems.filter((item) => (SHOW_DEV_IMPORT_META && item.label === 'Import') || ['Offers', 'Reviews'].includes(item.label)) },
           { group: adminUiLanguage === 'ar' ? 'المحتوى' : 'Content', items: navItems.filter((item) => ['Homepage'].includes(item.label)) },
-          { group: adminUiLanguage === 'ar' ? 'التسويق' : 'Marketing', items: navItems.filter((item) => ['Ads'].includes(item.label)) },
-          { group: adminUiLanguage === 'ar' ? 'النظام' : 'System', items: navItems.filter((item) => ['Settings'].includes(item.label)) },
-        ] as { group: string; items: typeof navItems }[]).map(({ group, items }) => (
+          { group: adminUiLanguage === 'ar' ? 'النظام' : 'System', items: SHOW_ADMIN_SETTINGS_PREVIEW ? navItems.filter((item) => ['Settings'].includes(item.label)) : [] },
+        ] as { group: string; items: typeof navItems }[]).filter(({ items }) => items.length > 0).map(({ group, items }) => (
           <div key={group} className="mb-3">
             <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-gray-600">{group}</p>
             {items.map(({ icon: Icon, label, labelAr }) => (
@@ -2684,9 +2644,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold transition ${active === label ? 'bg-brand-600 text-white' : 'hover:bg-white/10 hover:text-white'}`}
               >
                 <Icon size={16} />
-                {label === 'Ads'
-                  ? (adminUiLanguage === 'ar' ? 'أدوات التسويق' : 'Marketing Tools')
-                  : (adminUiLanguage === 'ar' ? labelAr : label)}
+                {adminUiLanguage === 'ar' ? labelAr : label}
               </button>
             ))}
           </div>
@@ -2728,10 +2686,10 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
           <div className="flex items-center justify-between gap-4 px-4 py-2.5 md:px-6">
             <div className="flex items-center gap-3">
-              <button onClick={() => setSidebarOpen(true)} className="rounded-lg border border-gray-200 p-2 md:hidden"><Menu size={18} /></button>
+              <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" className="flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 md:hidden"><Menu size={18} aria-hidden /></button>
               <div>
                 <h1 className="text-base font-bold text-gray-950">{title}</h1>
-                <p className="text-[11px] font-medium text-gray-500">IM ZONE Admin Panel</p>
+                <p className="text-[11px] font-medium text-gray-500">homeX admin</p>
               </div>
             </div>
             <div className="relative hidden min-w-[260px] items-center rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 md:flex">
@@ -2860,7 +2818,6 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                       <button onClick={openAddOfferForm} className="btn-outline text-xs"><Tag size={14} /> {dashLang === 'ar' ? 'إضافة عرض' : 'Add Offer'}</button>
                       <button onClick={() => setActive('Orders')} className="btn-outline text-xs"><ShoppingCart size={14} /> {dashLang === 'ar' ? 'إدارة الطلبات' : 'Manage Orders'}</button>
                       <button onClick={() => setActive('Homepage')} className="btn-outline text-xs"><LayoutDashboard size={14} /> {dashLang === 'ar' ? 'تعديل الصفحة الرئيسية' : 'Edit Homepage'}</button>
-                      <button onClick={() => setActive('Ads')} className="btn-outline text-xs"><TrendingUp size={14} /> {dashLang === 'ar' ? 'قائمة الإعلانات' : 'Ads Checklist'}</button>
                     </div>
                   </section>
 
@@ -4056,8 +4013,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 <ControlPanel title="Homepage Settings">
                   <div className="space-y-6 p-4">
                     <p className="text-sm font-semibold text-gray-600">
-                      Edit homepage hero slides, promo banners, and installment bar from here.
+                      {SHOW_LEGACY_HOMEPAGE_CONTROLS ? 'Edit homepage hero slides, promo banners, and installment bar from here.' : 'Edit the promo banner, installment bar and custom banners shown on the storefront homepage.'}
                     </p>
+                    {SHOW_LEGACY_HOMEPAGE_CONTROLS && (
                     <div className="rounded-xl border border-gray-200 bg-white p-4">
                       <div className="mb-3 flex items-center justify-between">
                         <h3 className="text-base font-black text-gray-950">Hero slides</h3>
@@ -4154,6 +4112,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                         ))}
                       </div>
                     </div>
+                    )}
 
                     <div className="grid gap-6 lg:grid-cols-2">
                       <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4">
@@ -4233,16 +4192,16 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
                     <div className="rounded-xl border border-gray-200 bg-white p-4">
                       <div className="mb-3 flex items-center justify-between">
-                        <h3 className="text-base font-black text-gray-950">Section engine</h3>
+                        <h3 className="text-base font-black text-gray-950">{SHOW_LEGACY_HOMEPAGE_CONTROLS ? 'Section engine' : 'Custom banners'}</h3>
                         <button onClick={addCmsSection} className="btn-outline px-3 py-1.5 text-xs">
                           <Plus size={13} /> Add section
                         </button>
                       </div>
                       <p className="mb-3 text-xs font-semibold text-gray-500">
-                        Controls dynamic homepage order and sources. Unsupported types are ignored safely in storefront.
+                        {SHOW_LEGACY_HOMEPAGE_CONTROLS ? 'Controls dynamic homepage order and sources. Unsupported types are ignored safely in storefront.' : 'Banners added here appear on the homepage. Section types the storefront no longer reads are kept in the database but hidden here.'}
                       </p>
                       <div className="space-y-3">
-                        {cmsSectionsDraft.map((section, index) => (
+                        {cmsSectionsDraft.map((section, index) => (!SHOW_LEGACY_HOMEPAGE_CONTROLS && section.sectionType !== 'custom_banner') ? null : (
                           <div key={`${section.id ?? 'new'}-${index}`} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
                             <div className="mb-2 flex items-center justify-between">
                               <p className="text-xs font-black text-gray-500">Section {index + 1}</p>
@@ -4259,6 +4218,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                                   onChange={(event) => setCmsSectionsDraft((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, sectionType: event.target.value as CmsSectionType } : item))}
                                   className="input-base"
                                 >
+                                  {!SHOW_LEGACY_HOMEPAGE_CONTROLS ? (<option value="custom_banner">custom_banner</option>) : (<>
                                   <option value="hero_carousel">hero_carousel</option>
                                   <option value="featured_products">featured_products</option>
                                   <option value="category_products">category_products</option>
@@ -4270,7 +4230,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                                   <option value="brand_strip">brand_strip</option>
                                   <option value="why_imzone">why_imzone</option>
                                   <option value="support_before_buy">support_before_buy</option>
-                                  <option value="store_directory">store_directory</option>
+                                  <option value="store_directory">store_directory</option></>)}
                                 </select>
                               </FormField>
                               <FormField label="Source type">
@@ -4322,137 +4282,13 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                         {homepageSaving ? 'Saving...' : 'Save Homepage Settings'}
                       </button>
                       <button onClick={() => void handleSaveCmsSections()} disabled={homepageSaving} className="btn-outline">
-                        {homepageSaving ? 'Saving...' : 'Save Section Engine'}
+                        {homepageSaving ? 'Saving...' : SHOW_LEGACY_HOMEPAGE_CONTROLS ? 'Save Section Engine' : 'Save custom banners'}
                       </button>
                     </div>
                   </div>
                 </ControlPanel>
               )}
 
-              {active === 'Ads' && (
-                <ControlPanel title="Marketing Tools / Ads Toolkit">
-                  <div className="grid gap-6 p-4 lg:grid-cols-2">
-                    <div className="rounded-xl border border-gray-200 bg-white p-4">
-                      <h3 className="text-base font-black text-gray-950">Meta Pixel</h3>
-                      <p className="mt-1 text-xs font-semibold text-gray-500">Stored in browser localStorage only for planning. No pixel firing in code yet.</p>
-                      <FormField label="Meta Pixel ID (placeholder)">
-                        <input
-                          value={metaPixelId}
-                          onChange={(event) => setMetaPixelId(event.target.value)}
-                          className="input-base"
-                          placeholder="e.g. 123456789012345"
-                        />
-                      </FormField>
-                      <p className="mt-2 text-xs font-semibold text-gray-500">Keep this value ready for future environment-based integration.</p>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-200 bg-white p-4">
-                      <h3 className="text-base font-black text-gray-950">Conversion events checklist</h3>
-                      <ul className="mt-3 space-y-2 text-sm font-semibold text-gray-700">
-                        {['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'Purchase'].map((item) => (
-                          <li key={item} className="flex items-start gap-2">
-                            <span className="mt-1 h-1.5 w-1.5 rounded-full bg-brand-600" />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-200 bg-white p-4 lg:col-span-2">
-                      <h3 className="text-base font-black text-gray-950">Copyable event snippets</h3>
-                      <div className="mt-3 space-y-3">
-                        {[
-                          { key: 'PageView', snippet: "fbq('track', 'PageView');" },
-                          { key: 'ViewContent', snippet: "fbq('track', 'ViewContent', { content_name: 'PRODUCT_NAME', content_ids: ['PRODUCT_ID'], value: 0, currency: 'EGP' });" },
-                          { key: 'AddToCart', snippet: "fbq('track', 'AddToCart', { content_name: 'PRODUCT_NAME', content_ids: ['PRODUCT_ID'], value: 0, currency: 'EGP' });" },
-                          { key: 'Purchase', snippet: "fbq('track', 'Purchase', { content_ids: ['ORDER_ITEMS'], value: ORDER_TOTAL, currency: 'EGP' });" },
-                        ].map((item) => (
-                          <div key={item.key} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                            <div className="mb-2 flex items-center justify-between gap-2">
-                              <p className="text-xs font-black uppercase tracking-wide text-gray-600">{item.key}</p>
-                              <button
-                                type="button"
-                                onClick={() => void handleCopySnippet(item.snippet)}
-                                className="rounded border border-gray-300 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 hover:bg-gray-100"
-                              >
-                                Copy
-                              </button>
-                            </div>
-                            <pre className="overflow-x-auto rounded bg-white p-2 text-[11px] text-gray-700">{item.snippet}</pre>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-200 bg-white p-4">
-                      <h3 className="text-base font-black text-gray-950">Campaign launch checklist</h3>
-                      <ul className="mt-3 space-y-2 text-sm font-semibold text-gray-700">
-                        {[
-                          'Select 3-5 products with healthy stock.',
-                          'Prepare static creatives in 1:1 and 4:5.',
-                          'Align ad copy with COD and delivery promises.',
-                          'Set destination URLs and UTM naming convention.',
-                        ].map((item) => (
-                          <li key={item} className="flex items-start gap-2">
-                            <span className="mt-1 h-1.5 w-1.5 rounded-full bg-brand-600" />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-200 bg-white p-4">
-                      <h3 className="text-base font-black text-gray-950">Recommended landing pages</h3>
-                      <ul className="mt-3 space-y-2 text-sm font-semibold text-gray-700">
-                        {['/products', '/products?category=offers', '/products/[id]'].map((item) => (
-                          <li key={item} className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 font-mono text-xs text-gray-700">
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-200 bg-white p-4 lg:col-span-2">
-                      <h3 className="text-base font-black text-gray-950">Product feed preparation notes</h3>
-                      <ul className="mt-3 space-y-2 text-sm font-semibold text-gray-700">
-                        {[
-                          'Ensure product names, categories, and prices are complete.',
-                          'Use clean product images and keep stock data updated.',
-                          'Mark best-price and offer products consistently.',
-                          'Avoid promoting out-of-stock or low-stock products.',
-                        ].map((item) => (
-                          <li key={item} className="flex items-start gap-2">
-                            <span className="mt-1 h-1.5 w-1.5 rounded-full bg-brand-600" />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-200 bg-white p-4 lg:col-span-2">
-                      <h3 className="text-base font-black text-gray-950">Ad copy templates</h3>
-                      <div className="mt-3 grid gap-3 md:grid-cols-2">
-                        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                          <p className="text-xs font-black uppercase text-gray-500">COD</p>
-                          <p className="mt-1 text-sm font-semibold text-gray-800">Cash on Delivery across Egypt. Confirm by phone and pay when your order arrives.</p>
-                        </div>
-                        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                          <p className="text-xs font-black uppercase text-gray-500">Best Price Offers</p>
-                          <p className="mt-1 text-sm font-semibold text-gray-800">Best Price Offers on selected appliances with clear savings and warranty-backed products.</p>
-                        </div>
-                        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                          <p className="text-xs font-black uppercase text-gray-500">Installments</p>
-                          <p className="mt-1 text-sm font-semibold text-gray-800">Flexible installment options on selected appliances through trusted payment partners.</p>
-                        </div>
-                        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                          <p className="text-xs font-black uppercase text-gray-500">Home Appliances</p>
-                          <p className="mt-1 text-sm font-semibold text-gray-800">Upgrade your home with practical appliances and electronics from IM ZONE.</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </ControlPanel>
-              )}
             </>
           )}
         </main>
@@ -5237,7 +5073,7 @@ function OrderDetailDrawer({
   const cleanPhone = order.phone.replace(/\D/g, '');
   const waPhone = cleanPhone.startsWith('20') ? cleanPhone : cleanPhone.replace(/^0/, '20');
   const callPhone = cleanPhone.startsWith('20') ? `+${cleanPhone}` : `+20${cleanPhone.replace(/^0/, '')}`;
-  const waMessage = `Hi ${order.name}, your IM ZONE order is being confirmed.`;
+  const waMessage = `Hi ${order.name}, your homeX order is being confirmed.`;
   const waLink = `https://wa.me/${waPhone}?text=${encodeURIComponent(waMessage)}`;
   const courierText = [
     `Name: ${order.name || '—'}`,
@@ -6214,7 +6050,7 @@ export function AdminControlSystem(props: { initialSection?: Section }) {
   return (
     <Suspense
       fallback={(
-        <div className="flex min-h-[50vh] w-full flex-col items-center justify-center gap-2 bg-[#faf9f6] p-10 text-center text-sm font-semibold text-gray-600">
+        <div className="flex min-h-[50vh] w-full flex-col items-center justify-center gap-2 bg-[#F7F4EF] p-10 text-center text-sm font-semibold text-gray-600">
           Loading administration…
         </div>
       )}

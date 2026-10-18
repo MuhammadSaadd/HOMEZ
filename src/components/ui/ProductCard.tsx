@@ -7,6 +7,7 @@ import { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
 import SafeImage from '@/components/ui/SafeImage';
+import ProductImage from '@/components/ui/ProductImage';
 import { formatPrice } from '@/lib/format';
 import { publicBrandLabel } from '@/lib/brandDisplay';
 
@@ -15,94 +16,73 @@ interface ProductCardProps {
   compact?: boolean;
   railContext?: boolean;
   imageLoading?: 'eager' | 'lazy';
+  /** Preload this card's image (first row above the fold only). */
+  imagePriority?: boolean;
 }
 
-function priceMicrocopy(product: Product, ar: boolean): string {
-  const parent = product.categoryParent?.trim();
-  switch (parent) {
-    case 'Coffee Machines':
-      return ar ? 'ممتاز لركن قهوة في البيت.' : 'Great for home coffee setups.';
-    case 'Coffee':
-      return ar ? 'يُكمل ماكينات القهوة في البيت.' : 'Pairs well with coffee machines.';
-    case 'Kitchen Appliances':
-      return ar ? 'أداة عملية للاستخدام اليومي.' : 'Practical daily-use appliance.';
-    case 'Personal Care':
-      return ar ? 'أداة عناية شخصية للاستخدام اليومي.' : 'Everyday grooming essential.';
-    case 'Health Care':
-      return ar ? 'جهاز صحي مفيد في المنزل.' : 'Useful home health device.';
-    case 'Small Appliances':
-      return ar ? 'جهاز منزلي مدمج عملي اليومية.' : 'Compact practical home essential.';
-    case 'Spare Parts':
-      return ar ? 'جاهز للاستبدال أو الصيانة.' : 'Replacement or maintenance-ready.';
-    default:
-      return ar ? 'اختيار موثوق من المتجر.' : 'Trusted storefront pick.';
-  }
-}
-
+/** Data-backed only: shown when the catalogue has a higher reference (market) price. */
 function cardContextBadges(product: Product, ar: boolean): string[] {
-  const out: string[] = [];
   const mp = product.marketPrice ?? 0;
   const price = product.price ?? product.priceEGP ?? 0;
-  if (mp > 0 && price > 0 && mp > price) {
-    out.push(ar ? 'أفضل قيمة' : 'Best value');
-  }
-  switch (product.categoryParent?.trim()) {
-    case 'Coffee Machines':
-      out.push(ar ? 'ركن القهوة' : 'Coffee setup');
-      break;
-    case 'Kitchen Appliances':
-      out.push(ar ? 'استخدام يومي' : 'Daily use');
-      break;
-    case 'Personal Care':
-      out.push(ar ? 'عناية شخصية' : 'Personal care');
-      break;
-    case 'Health Care':
-      out.push(ar ? 'صحة في المنزل' : 'Health essential');
-      break;
-    default:
-      break;
-  }
-  /** Max 2 pills to reduce clutter */
-  return out.slice(0, 2);
+  return mp > 0 && price > 0 && mp > price ? [ar ? 'سعر مخفض' : 'Reduced price'] : [];
 }
 
-function CardImage({ product, alt, compact, imageLoading }: { product: Product; alt: string; compact: boolean; imageLoading?: 'eager' | 'lazy' }) {
+const CARD_IMAGE_SIZES = '(min-width: 1280px) 18vw, (min-width: 768px) 30vw, 50vw';
+
+function CardImage({
+  product,
+  alt,
+  compact,
+  imageLoading,
+  imagePriority,
+  placeholderLabel,
+}: {
+  product: Product;
+  alt: string;
+  compact: boolean;
+  imageLoading?: 'eager' | 'lazy';
+  imagePriority?: boolean;
+  placeholderLabel: string;
+}) {
   const h = compact ? 'h-48 md:h-52' : 'h-64 md:h-72';
   const second = product.images?.[1];
+  // The hover image is only requested for mouse users, and only once they hover.
+  const [wantSecond, setWantSecond] = useState(false);
+  const [secondLoaded, setSecondLoaded] = useState(false);
   return (
     <div
-      className={`relative flex w-full items-center justify-center overflow-hidden border-b border-store-divider bg-white p-4 ${h}`}
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse' && second) setWantSecond(true);
+      }}
+      className={`relative w-full overflow-hidden border-b border-store-divider bg-white ${h}`}
     >
       {product.imageUrl ? (
-        <div className="relative z-[1] h-full w-full overflow-hidden">
-          <div className="relative flex h-full w-full items-center justify-center transition-transform duration-300 ease-in-out group-hover:scale-105">
-            <SafeImage
+        <div className="absolute inset-4 overflow-hidden">
+          <div className="relative h-full w-full transition-transform duration-300 ease-in-out motion-safe:group-hover:scale-[1.03]">
+            <ProductImage
               src={product.imageUrl}
               alt={alt}
-              className={`h-full w-full object-contain transition-opacity duration-300 ease-in-out ${second ? 'group-hover:opacity-0' : ''}`}
+              sizes={CARD_IMAGE_SIZES}
+              priority={imagePriority}
               loading={imageLoading ?? 'lazy'}
+              className={`object-contain transition-opacity duration-300 ease-in-out ${secondLoaded ? 'group-hover:opacity-0' : ''}`}
             />
-            {second ? (
-              <SafeImage
+            {second && wantSecond ? (
+              <ProductImage
                 src={second}
                 alt=""
-                className="absolute inset-0 h-full w-full object-contain opacity-0 transition-opacity duration-300 ease-in-out group-hover:opacity-100"
-                loading={imageLoading ?? 'lazy'}
+                sizes={CARD_IMAGE_SIZES}
+                loading="lazy"
+                onLoad={() => setSecondLoaded(true)}
+                className={`object-contain opacity-0 transition-opacity duration-300 ease-in-out ${secondLoaded ? 'group-hover:opacity-100' : ''}`}
               />
             ) : null}
           </div>
         </div>
       ) : (
-        <div className="relative z-[1] flex h-full min-h-[7.5rem] w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-store-divider/80 bg-white">
-          <SafeImage
-            src=""
-            alt={alt}
-            className="h-full w-full max-h-[150px] object-contain"
-            placeholderVariant="default"
-          />
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-store-muted">
-            Image pending
-          </span>
+        <div className="absolute inset-4 flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-store-divider/80 bg-white">
+          <SafeImage src="" alt={alt} className="h-full w-full max-h-[150px] object-contain" placeholderVariant="default" />
+          <span className="text-xs font-semibold text-store-muted">{placeholderLabel}</span>
         </div>
       )}
     </div>
@@ -114,6 +94,7 @@ export default function ProductCard({
   compact = false,
   railContext = false,
   imageLoading,
+  imagePriority = false,
 }: ProductCardProps) {
   const { addItem } = useCart();
   const { language, t } = useLanguage();
@@ -147,7 +128,6 @@ export default function ProductCard({
     : (ar ? 'كمية محدودة' : 'Few pieces left');
 
   const stockColor = !isAvail ? 'text-store-muted' : 'text-store-wood';
-  const priceHint = priceMicrocopy(product, ar);
   const badges = cardContextBadges(product, ar);
 
 
@@ -156,22 +136,22 @@ export default function ProductCard({
       ? createPortal(
           <div
             role="status"
-            className="fixed bottom-24 z-[200] w-[min(calc(100vw-2rem),19rem)] rounded-xl border border-store-divider bg-white py-3 pe-4 ps-4 shadow-[0_12px_40px_rgba(0,0,0,0.15)] end-4 animate-soft-fade max-md:start-4 max-md:end-auto md:bottom-8"
+            className="fixed bottom-24 z-[200] w-[min(calc(100vw-2rem),19rem)] rounded-xl border border-store-divider bg-white py-3 pe-4 ps-4 shadow-card-lg end-4 animate-soft-fade max-md:start-4 max-md:end-auto md:bottom-8"
             dir={ar ? 'rtl' : 'ltr'}
           >
-            <p className="font-display text-[13px] font-semibold text-store-navy">{t('toastAddedTitle')}</p>
+            <p className="font-display text-sm font-bold text-store-navy">{t('toastAddedTitle')}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Link href="/cart" className="inline-flex rounded-lg border border-store-navy bg-store-navy px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#0a1624]">
+              <Link href="/cart" className="inline-flex min-h-[40px] items-center rounded-lg border border-store-petrol bg-store-petrol px-3 text-[13px] font-semibold text-white hover:bg-store-navy">
                 {t('toastViewCart')}
               </Link>
-              <Link href="/checkout" className="inline-flex rounded-lg border border-store-divider px-3 py-1.5 text-[11px] font-semibold text-store-navy hover:border-store-wood hover:bg-ivory-50">
+              <Link href="/checkout" className="inline-flex min-h-[40px] items-center rounded-lg border border-store-divider px-3 text-[13px] font-semibold text-store-navy hover:border-store-navy/40 hover:bg-ivory-50">
                 {t('toastCheckout')}
               </Link>
             </div>
             <Link
               href="/products"
               onClick={() => setShowToast(false)}
-              className="mt-2 block w-full rounded-lg border border-transparent py-1.5 text-center text-[11px] font-semibold text-store-muted hover:bg-ivory-50"
+              className="mt-2 block w-full rounded-lg border border-transparent py-2 text-center text-[13px] font-semibold text-store-muted hover:bg-ivory-50"
             >
               {t('continueShopping')}
             </Link>
@@ -183,23 +163,23 @@ export default function ProductCard({
   return (
     <>
       <article
-        className={`group relative flex h-full flex-col overflow-hidden rounded-lg border border-store-divider bg-white shadow-sm transition-[transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-store-wood/70 hover:shadow-[0_12px_28px_rgba(0,0,0,0.11)] ${justAdded ? 'animate-card-added-ring' : ''}`}
+        className={`group relative flex h-full flex-col overflow-hidden rounded-xl border border-store-divider bg-white transition-[box-shadow,border-color] duration-200 hover:border-store-navy/25 hover:shadow-card-hover ${justAdded ? 'animate-card-added-ring' : ''}`}
       >
-        <Link href={`/products/${product.id}`} className="relative block overflow-hidden">
-          <CardImage product={product} alt={name} compact={compact} imageLoading={imageLoading} />
+        <Link href={`/products/${product.id}`} className="relative block overflow-hidden bg-ivory-50" tabIndex={-1} aria-hidden>
+          <CardImage product={product} alt={name} compact={compact} imageLoading={imageLoading} imagePriority={imagePriority} placeholderLabel={ar ? 'الصورة غير متوفرة بعد' : 'Image not available yet'} />
 
           {!isAvail && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/85">
-              <span className="rounded-md border border-store-navy bg-store-navy px-2 py-1 text-[11px] font-bold text-white">
+              <span className="rounded-md bg-store-navy px-2 py-1 text-xs font-bold text-white">
                 {t('outOfStock')}
               </span>
             </div>
           )}
         </Link>
 
-        <div className="flex flex-1 flex-col p-1.5 md:p-2">
+        <div className="flex flex-1 flex-col p-2.5 md:p-3">
           {brandLine && (
-            <p className="truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-store-wood/90 md:text-[9px]">
+            <p className="truncate text-xs font-semibold text-store-wood">
               {brandLine}
             </p>
           )}
@@ -208,7 +188,7 @@ export default function ProductCard({
               {badges.map((b) => (
                 <span
                   key={b}
-                  className="rounded border border-store-wood/35 bg-ivory-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-store-navy md:text-[9px]"
+                  className="rounded-md bg-homex-stone px-1.5 py-0.5 text-[11px] font-semibold text-store-navy"
                 >
                   {b}
                 </span>
@@ -216,21 +196,21 @@ export default function ProductCard({
             </div>
           )}
           <p
-            className={`truncate text-[9px] font-medium uppercase tracking-wide text-store-muted/80 md:text-[10px] ${brandLine ? 'mt-0.5' : badges.length ? 'mt-1' : 'mt-0.5'}`}
+            className={`truncate text-xs text-store-muted ${brandLine ? 'mt-0.5' : badges.length ? 'mt-1' : 'mt-0.5'}`}
           >
             {category}
           </p>
 
           <Link
             href={`/products/${product.id}`}
-            className="mt-1 line-clamp-2 min-h-[2.15rem] text-[11px] font-semibold leading-[1.18] tracking-tight text-store-navy hover:text-store-wood hover:underline md:min-h-[2.35rem] md:text-[13px]"
+            className="mt-1 line-clamp-2 min-h-[2.5rem] break-words text-[13px] font-semibold leading-tight text-store-navy underline-offset-2 hover:underline md:min-h-[2.75rem] md:text-sm"
           >
             {name}
           </Link>
 
           <div className="mt-1.5 md:mt-2">
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className="font-display text-[1.28rem] font-extrabold tracking-tight text-store-navy md:text-[1.55rem]">
+              <span className="font-display text-[1.15rem] font-extrabold tracking-tight text-store-navy md:text-[1.35rem]">
                 {contactForPrice
                   ? (ar ? 'استعلام عن السعر' : 'Contact for price')
                   : formatPrice(product.price, language)}
@@ -238,18 +218,15 @@ export default function ProductCard({
             </div>
 
             {!isAvail || (n >= 1 && n <= 3) ? (
-              <p className={`mt-1.5 text-[10px] font-semibold md:mt-2 md:text-[11px] ${stockColor}`}>{stockLabel}</p>
+              <p className={`mt-1.5 text-xs font-semibold ${stockColor}`}>{stockLabel}</p>
             ) : null}
-            <p className={`mt-1 text-[10px] text-store-muted md:text-[11px] ${!isAvail || (n >= 1 && n <= 3) ? '' : 'mt-1.5'}`}>
-              {priceHint}
-            </p>
           </div>
 
-          <div className="mt-auto flex flex-col gap-1 border-t border-store-divider/90 pt-2 md:gap-1.5 md:pt-2.5">
+          <div className="mt-auto flex flex-col gap-1.5 pt-3">
             {contactForPrice ? (
               <Link
                 href="/contact"
-                className="w-full rounded-md border border-store-wood/50 bg-ivory-50 px-2 py-1.5 text-center text-[10px] font-semibold tracking-wide text-store-navy transition hover:border-store-wood md:text-[11px]"
+                className="flex min-h-[40px] w-full items-center justify-center rounded-lg border border-store-divider bg-ivory-50 px-2 text-center text-[13px] font-semibold text-store-navy transition-colors hover:border-store-navy/40"
               >
                 {ar ? 'تواصل للطلب' : 'Contact to order'}
               </Link>
@@ -263,7 +240,8 @@ export default function ProductCard({
                   setShowToast(true);
                 }}
                 disabled={!isAvail}
-                className={`w-full rounded-md border border-store-divider bg-white px-2 py-1.5 text-[10px] font-semibold tracking-wide text-store-navy transition-[background-color,transform,border-color] duration-200 hover:border-store-wood hover:bg-ivory-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 md:text-[11px] ${justAdded ? 'animate-atc-pop' : ''}`}
+                aria-label={isAvail && !justAdded ? `${t('addToCart')}: ${name}` : undefined}
+                className={`min-h-[40px] w-full rounded-lg border border-store-petrol bg-store-petrol px-2 text-[13px] font-semibold text-white transition-colors duration-200 hover:bg-store-navy active:scale-[0.98] disabled:cursor-not-allowed disabled:border-store-divider disabled:bg-gray-100 disabled:text-store-muted disabled:active:scale-100 ${justAdded ? 'animate-atc-pop' : ''}`}
               >
                 {!isAvail
                   ? t('outOfStock')

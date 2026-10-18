@@ -9,8 +9,8 @@ export default function TermsPage() {
         {
           headingEn: 'Order confirmation',
           headingAr: 'تأكيد الطلب',
-          bodyEn: 'Submitting an order means you are requesting to buy the selected products. For Cash on Delivery orders, IM ZONE may contact you by phone before dispatch to confirm customer details, address, product availability, and order value.',
-          bodyAr: 'إرسال الطلب يعني أنك تطلب شراء المنتجات المحددة. في طلبات الدفع عند الاستلام، قد تتواصل IM ZONE معك هاتفيا قبل الشحن لتأكيد بيانات العميل، العنوان، توفر المنتج، وقيمة الطلب.',
+          bodyEn: 'Submitting an order means you are requesting to buy the selected products. For Cash on Delivery orders, homeX may contact you by phone before dispatch to confirm customer details, address, product availability, and order value.',
+          bodyAr: 'إرسال الطلب يعني أنك تطلب شراء المنتجات المحددة. في طلبات الدفع عند الاستلام، قد تتواصل homeX معك هاتفيا قبل الشحن لتأكيد بيانات العميل، العنوان، توفر المنتج، وقيمة الطلب.',
         },
         {
           headingEn: 'Pricing and availability',
@@ -39,8 +39,8 @@ export default function TermsPage() {
         {
           headingEn: 'Warranty and support',
           headingAr: 'الضمان والدعم',
-          bodyEn: 'Warranty coverage follows the terms of the brand, supplier, or authorized service provider. IM ZONE can help guide customers to the correct support process, but warranty approval may require product inspection.',
-          bodyAr: 'تغطية الضمان تخضع لشروط العلامة التجارية أو المورد أو مركز الخدمة المعتمد. يمكن لـ IM ZONE مساعدة العملاء في معرفة خطوات الدعم المناسبة، لكن الموافقة على الضمان قد تتطلب فحص المنتج.',
+          bodyEn: 'Warranty coverage follows the terms of the brand, supplier, or authorized service provider. homeX can help guide customers to the correct support process, but warranty approval may require product inspection.',
+          bodyAr: 'تغطية الضمان تخضع لشروط العلامة التجارية أو المورد أو مركز الخدمة المعتمد. يمكن لـ homeX مساعدة العملاء في معرفة خطوات الدعم المناسبة، لكن الموافقة على الضمان قد تتطلب فحص المنتج.',
         },
         {
           headingEn: 'Customer responsibility',

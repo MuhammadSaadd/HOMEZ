@@ -37,6 +37,9 @@ export const STOREFRONT_CATALOG_SLIM_SELECT = [
   'stock',
   'in_stock',
   'created_at',
+  'updated_at',
+  'is_featured',
+  'featured_homepage',
   'needs_price',
   'price_strategy',
 ].join(',');

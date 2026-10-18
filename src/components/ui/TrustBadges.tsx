@@ -1,40 +1,33 @@
 'use client';
 
-import { Award, Banknote, Truck } from 'lucide-react';
+import { Banknote, CircleDollarSign, HeadphonesIcon } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
-/** Storefront strip: COD + delivery + warranty only (no online/card payment messaging). */
+/** Storefront strip limited to facts the store enforces: COD checkout, EGP prices, contact form. */
 export default function TrustBadges() {
-  const { language, t } = useLanguage();
+  const { language } = useLanguage();
+  const ar = language === 'ar';
   const badges = [
-    { icon: Banknote, title: language === 'ar' ? 'الدفع عند الاستلام متاح' : 'Cash on delivery available', sub: language === 'ar' ? 'بدون دفع مقدم' : 'No upfront payment' },
-    {
-      icon: Truck,
-      title: language === 'ar' ? 'توصيل داخل مصر' : 'Delivery across Egypt',
-      sub: language === 'ar' ? 'عادة خلال 2-4 أيام عمل' : 'Usually within 2-4 business days',
-    },
-    {
-      icon: Award,
-      title: language === 'ar' ? 'دعم قبل وبعد الشراء' : 'Support before and after purchase',
-      sub: language === 'ar' ? 'ومنتجات بضمان حسب السياسة' : 'Plus warranty-backed eligible products',
-    },
+    { icon: Banknote, title: ar ? 'الدفع عند الاستلام' : 'Cash on delivery', sub: ar ? 'بدون دفع مقدم' : 'No upfront payment' },
+    { icon: CircleDollarSign, title: ar ? 'أسعار واضحة' : 'Clear prices', sub: ar ? 'كل الأسعار بالجنيه المصري' : 'Every price is in EGP' },
+    { icon: HeadphonesIcon, title: ar ? 'دعم قبل الشراء وبعده' : 'Help before and after you buy', sub: ar ? 'تواصل معنا من صفحة التواصل' : 'Reach us from the contact page' },
   ];
 
   return (
-    <section className="border-y border-gray-200 bg-white py-5">
-      <div className="container-main grid grid-cols-2 gap-3 lg:grid-cols-3">
+    <section className="border-y border-store-divider bg-white py-5">
+      <ul className="container-main grid gap-3 sm:grid-cols-3">
         {badges.map(({ icon: Icon, title, sub }) => (
-          <div key={title} className="flex items-center gap-3 rounded-lg p-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-              <Icon size={18} />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-gray-900">{title}</p>
-              <p className="hidden text-xs text-gray-500 sm:block">{sub}</p>
-            </div>
-          </div>
+          <li key={title} className="flex items-center gap-3 rounded-lg p-2.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-homex-stone text-store-navy">
+              <Icon size={18} aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-gray-900">{title}</span>
+              <span className="block text-xs text-gray-600">{sub}</span>
+            </span>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

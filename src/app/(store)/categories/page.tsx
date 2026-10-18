@@ -1,114 +1,110 @@
 'use client';
 
 import Link from 'next/link';
-import { Bean, Coffee, HeartPulse, Sparkles, UtensilsCrossed, Wrench } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { RETAIL_DEPARTMENTS } from '@/lib/retailNav';
-
-const DEPT_ICONS: Record<string, typeof Coffee> = {
-  'small-appliances': Sparkles,
-  'coffee': Bean,
-  'coffee-machines': Coffee,
-  'kitchen-appliances': UtensilsCrossed,
-  'personal-care': HeartPulse,
-  'health-care': HeartPulse,
-  'spare-parts': Wrench,
-};
+import { departmentChildren, useDepartmentAvailability, visibleDepartments } from '@/lib/departmentAvailability';
+import { departmentIcon } from '@/lib/departmentIcons';
+import { productCountPhrase } from '@/lib/format';
+import ServiceState from '@/components/ui/ServiceState';
 
 export default function CategoriesPage() {
   const { language } = useLanguage();
   const ar = language === 'ar';
-
-  // Show all retail departments
-  const depts = RETAIL_DEPARTMENTS;
+  const { availability, retry } = useDepartmentAvailability();
+  const depts = visibleDepartments(RETAIL_DEPARTMENTS, availability);
 
   return (
-    <div className="min-h-screen bg-[#f5f3ed]">
-      {/* Page header */}
-      <div className="border-b border-store-divider bg-store-navy text-white">
-        <div className="container-main py-8 md:py-10">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-store-wood">
-            {ar ? 'الأقسام' : 'Departments'}
-          </p>
-          <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight md:text-3xl">
-            {ar ? 'تصفح الأقسام' : 'Shop by department'}
+    <div className="min-h-screen bg-store-ivory">
+      <div className="bg-store-navy text-white">
+        <div className="container-main py-10 md:py-14">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-4xl">
+            {ar ? 'تسوّق حسب القسم' : 'Shop by department'}
           </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/75">
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/75">
             {ar
-              ? 'كل قسم يفتح إلى منتجات واضحة بأسعار بالجنيه، دفع عند الاستلام، وتوصيل داخل مصر.'
-              : 'Clear EGP pricing, cash on delivery, and delivery across Egypt.'}
+              ? 'اختر القسم لتشوف المنتجات المتاحة فيه وأسعارها بالجنيه المصري.'
+              : 'Pick a department to see the products available in it, with prices in EGP.'}
           </p>
         </div>
       </div>
 
-      <div className="container-main py-8 md:py-10">
-        {/* Department grid */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {depts.map((dept) => {
-            const Icon = DEPT_ICONS[dept.slug] ?? Sparkles;
-            const title = ar ? dept.ar : dept.en;
-            const subs = (ar ? dept.subAr : dept.subEn).slice(0, 3);
-            const guidance = ar ? dept.guidanceAr : dept.guidanceEn;
+      <div className="container-main py-8 md:py-12">
+        {availability.status === 'loading' ? (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <li key={i} className="h-44 rounded-xl skeleton-shimmer" />
+            ))}
+          </ul>
+        ) : availability.status === 'unavailable' ? (
+          <ServiceState kind="unavailable" onRetry={retry} />
+        ) : depts.length === 0 ? (
+          <ServiceState
+            kind="empty"
+            title={ar ? 'لا توجد منتجات متاحة حاليًا' : 'No products are available yet'}
+            body={ar ? 'ستظهر الأقسام هنا بمجرد إضافة منتجات إليها.' : 'Departments will appear here as soon as products are added to them.'}
+            action={{ href: '/contact', label: ar ? 'تواصل معنا' : 'Contact us' }}
+          />
+        ) : (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {depts.map((dept) => {
+              const Icon = departmentIcon(dept.slug);
+              const title = ar ? dept.ar : dept.en;
+              const guidance = ar ? dept.guidanceAr : dept.guidanceEn;
+              const kids = departmentChildren(availability, dept.slug);
+              const count = availability.status === 'ready' ? availability.bySlug[dept.slug]?.count ?? 0 : 0;
 
-            return (
-              <Link
-                key={dept.slug}
-                href={`/products?category=${dept.slug}`}
-                className="group flex flex-col rounded-xl border border-store-divider bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-store-wood/40 hover:shadow-card-hover"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-store-divider bg-store-ivory text-store-wood transition group-hover:border-store-wood/50 group-hover:bg-white group-hover:text-store-navy">
-                    <Icon size={20} strokeWidth={1.5} aria-hidden />
-                  </span>
-                  <span className="mt-1 text-[10px] font-bold uppercase tracking-widest text-store-wood/70 group-hover:text-store-wood">
-                    {ar ? 'تصفح' : 'Browse'}
-                  </span>
-                </div>
+              return (
+                <li key={dept.slug}>
+                  <Link
+                    href={`/products?category=${dept.slug}`}
+                    className="group flex h-full flex-col rounded-xl border border-store-divider bg-white p-5 transition-colors hover:border-store-navy/30"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-homex-stone text-store-navy group-hover:text-homex-terracotta-ink">
+                        <Icon size={20} strokeWidth={1.6} aria-hidden />
+                      </span>
+                      <span className="rounded-full bg-ivory-100 px-2.5 py-0.5 text-xs font-semibold text-store-ink">
+                        {productCountPhrase(count, ar ? 'ar' : 'en')}
+                      </span>
+                    </div>
 
-                <p className="mt-3 font-display text-[17px] font-semibold tracking-tight text-store-navy">
-                  {title}
-                </p>
+                    <h2 className="mt-4 font-display text-lg font-bold tracking-tight text-store-navy">{title}</h2>
 
-                <p className="mt-1.5 text-[12px] leading-relaxed text-store-muted">
-                  {guidance}
-                </p>
+                    {guidance ? <p className="mt-1.5 text-sm leading-relaxed text-store-muted">{guidance}</p> : null}
 
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {subs.map((sub) => (
-                    <span
-                      key={sub}
-                      className="rounded-full bg-store-ivory px-2.5 py-0.5 text-[10px] font-medium text-store-ink/80"
-                    >
-                      {sub}
+                    {kids.length > 0 ? (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {kids.map((k) => (
+                          <span key={k.en} className="rounded-full bg-ivory-100 px-2.5 py-0.5 text-xs font-medium text-store-ink">
+                            {ar ? k.ar : k.en}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+
+                    <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-semibold text-store-wood group-hover:underline">
+                      {ar ? 'عرض المنتجات' : 'View products'}
+                      <ArrowRight size={15} className="rtl:rotate-180" aria-hidden />
                     </span>
-                  ))}
-                </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-                <p className="mt-4 text-[11px] font-semibold text-store-wood transition group-hover:underline">
-                  {ar ? 'عرض المنتجات ←' : 'View products →'}
-                </p>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Support strip */}
-        <div className="mt-8 rounded-xl border border-store-divider bg-store-navy p-5 text-white md:p-6">
-          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-store-wood">
-            {ar ? 'دعم قبل الشراء' : 'Support before buying'}
-          </p>
-          <p className="mt-1.5 text-[15px] font-semibold">
-            {ar ? 'مش متأكد تختار إيه؟' : "Not sure which product to pick?"}
-          </p>
-          <p className="mt-1 text-[13px] leading-relaxed text-white/75">
-            {ar
-              ? 'تواصل معنا قبل الطلب — بنساعدك تختار المنتج المناسب لاحتياجك وميزانيتك.'
-              : 'Contact us before ordering — we help match products to your needs and budget.'}
-          </p>
-          <Link
-            href="/contact"
-            className="mt-4 inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/15"
-          >
+        <div className="mt-8 flex flex-col gap-4 rounded-xl bg-store-navy p-6 text-white md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 className="text-lg font-bold">{ar ? 'مش متأكد تختار إيه؟' : 'Not sure which product to pick?'}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-white/75">
+              {ar
+                ? 'تواصل معنا قبل الطلب ونساعدك تختار المنتج المناسب لاحتياجك وميزانيتك.'
+                : 'Contact us before ordering and we will help match products to your needs and budget.'}
+            </p>
+          </div>
+          <Link href="/contact" className="btn-accent shrink-0">
             {ar ? 'تواصل معنا' : 'Contact us'}
           </Link>
         </div>

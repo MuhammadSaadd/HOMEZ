@@ -33,8 +33,8 @@ export default function PrivacyPolicyPage() {
         {
           headingEn: 'Payment information',
           headingAr: 'بيانات الدفع',
-          bodyEn: 'Cash on Delivery does not require online card details. If online payment is enabled in the future, card or wallet details should be processed by the payment provider and not stored by IM ZONE.',
-          bodyAr: 'الدفع عند الاستلام لا يتطلب إدخال بيانات بطاقة إلكترونية. إذا تم تفعيل الدفع الإلكتروني لاحقا، فستتم معالجة بيانات البطاقة أو المحفظة من خلال مزود الدفع ولا تحتفظ IM ZONE بها.',
+          bodyEn: 'Cash on Delivery does not require online card details. If online payment is enabled in the future, card or wallet details should be processed by the payment provider and not stored by homeX.',
+          bodyAr: 'الدفع عند الاستلام لا يتطلب إدخال بيانات بطاقة إلكترونية. إذا تم تفعيل الدفع الإلكتروني لاحقا، فستتم معالجة بيانات البطاقة أو المحفظة من خلال مزود الدفع ولا تحتفظ homeX بها.',
         },
         {
           headingEn: 'Data protection and updates',

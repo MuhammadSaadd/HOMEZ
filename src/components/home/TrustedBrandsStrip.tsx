@@ -99,12 +99,11 @@ export default function TrustedBrandsStrip({
   if (visible.length === 0) return null;
 
   return (
-    <section className="store-section mx-auto max-w-[1280px] border-x-0 border-b border-store-divider bg-[#faf8f5]/95 py-5 md:border-transparent md:bg-transparent md:py-6">
+    <section className="store-section border-b border-store-divider bg-ivory-50 py-10 md:py-12">
       <div className="container-main">
         <div className="mb-4">
-          <p className="section-kicker">{ar ? 'العلامات' : 'Brands'}</p>
-          <h2 className="font-display text-lg font-semibold tracking-tight text-store-navy md:text-xl">
-            {ar ? 'تسوق من علامات موثوقة' : 'Shop trusted brands'}
+          <h2 className="section-heading">
+            {ar ? 'تسوق حسب الماركة' : 'Shop by brand'}
           </h2>
         </div>
         <div className="-mx-1 flex flex-wrap gap-2 px-1 md:mx-0 md:gap-3 md:px-0">
@@ -112,7 +111,7 @@ export default function TrustedBrandsStrip({
             <Link
               key={display}
               href={href}
-              className="rounded-full border border-store-divider bg-ivory-50 px-3.5 py-2 text-xs font-semibold text-store-navy transition hover:border-store-wood/55 hover:bg-white"
+              className="inline-flex min-h-[40px] items-center rounded-full border border-store-divider bg-white px-4 text-sm font-semibold text-store-navy transition-colors hover:border-store-navy/40"
             >
               {display}
             </Link>
