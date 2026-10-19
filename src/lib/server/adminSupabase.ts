@@ -13,7 +13,7 @@ const adminFetch: typeof fetch = async (input, init = {}) => {
   const timeout = setTimeout(() => controller.abort('ADMIN_SUPABASE_FETCH_TIMEOUT'), ADMIN_FETCH_TIMEOUT_MS);
 
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    return await fetch(input, { ...init, cache: 'no-store', signal: controller.signal }); // never serve admin/service data from Next's fetch cache
   } finally {
     clearTimeout(timeout);
     upstreamSignal?.removeEventListener('abort', abortFromUpstream);

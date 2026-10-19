@@ -8,6 +8,7 @@ import CategoryVisualStrip from '@/components/home/CategoryVisualStrip';
 import PremiumPromiseSection from '@/components/home/PremiumPromiseSection';
 import StoreSupportBand from '@/components/home/StoreSupportBand';
 import HomeMerchandisingRails from '@/components/home/HomeMerchandisingRails';
+import HomeCatalogSections from '@/components/home/HomeCatalogSections';
 import TrustedBrandsStrip from '@/components/home/TrustedBrandsStrip';
 import HomeCoffeeBundlesRail from '@/components/home/HomeCoffeeBundlesRail';
 import SafeImage from '@/components/ui/SafeImage';
@@ -180,6 +181,7 @@ export default function HomePageClient({ initialItems, initialSectionRows }: Hom
 
       {catalogState === 'ready' ? (
         <>
+          <HomeCatalogSections products={products} />
           <HomeMerchandisingRails products={products} ar={ar} />
           {hasCoffeeMachines ? <HomeCoffeeBundlesRail products={products} /> : null}
         </>

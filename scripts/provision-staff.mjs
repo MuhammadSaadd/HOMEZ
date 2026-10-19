@@ -9,7 +9,8 @@ import readline from 'node:readline';
 
 const [kind, usernameRaw] = process.argv.slice(2);
 const MOD_CAPS = ['catalog.read', 'orders.read', 'customer_pii.read', 'inventory.adjust'];
-const username = (usernameRaw || '').toLowerCase();
+// Usernames are stored without spaces ("admin 123" -> "admin123"); the login form applies the same normalisation.
+const username = (usernameRaw || '').toLowerCase().replace(/\s+/g, '');
 if (!['owner', 'moderator'].includes(kind) || !/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) {
   console.error('usage: provision-staff.mjs <owner|moderator> <username (3-32 chars: a-z 0-9 . _ -)>');
   process.exit(2);
@@ -47,4 +48,11 @@ if (uid) {
 }
 await sb.from('staff_permissions').delete().eq('user_id', uid);
 if (kind === 'moderator') await sb.from('staff_permissions').insert(MOD_CAPS.map((capability) => ({ user_id: uid, capability })));
+// Self-test: prove the typed password really authenticates this account (password is discarded afterwards).
+const { data: au } = await sb.auth.admin.getUserById(uid);
+const anon = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const login = await anon.auth.signInWithPassword({ email: au.user.email, password: pw });
+if (login.error || login.data.user?.id !== uid) { console.error('WARNING: account created but the password self-test FAILED.'); process.exit(1); }
+await anon.auth.signOut();
+console.log(`Authentication self-test passed for ${username}.`);
 console.log(`OK: ${kind} account "${username}" is ready. Sign in at the admin login with that username and the password you just typed.`);

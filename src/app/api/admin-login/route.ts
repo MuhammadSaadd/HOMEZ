@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   if (!body || typeof body !== 'object') {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   }
-  const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().slice(0, 40) : '';
+  const username = typeof body.username === 'string' ? body.username.toLowerCase().replace(/\s+/g, '').slice(0, 40) : '';
   const password = typeof body.password === 'string' ? body.password.slice(0, 256) : '';
 
   if (isAdminLoginLocked(ip)) {

@@ -103,17 +103,17 @@ export default function TrustedBrandsStrip({
       <div className="container-main">
         <div className="mb-4">
           <h2 className="section-heading">
-            {ar ? 'تسوق حسب الماركة' : 'Shop by brand'}
+            {ar ? 'اكتشف الماركات' : 'Explore our brands'}
           </h2>
         </div>
         <div className="-mx-1 flex flex-wrap gap-2 px-1 md:mx-0 md:gap-3 md:px-0">
-          {visible.map(({ display, href }) => (
+          {visible.map(({ display, href, count }) => (
             <Link
               key={display}
               href={href}
               className="inline-flex min-h-[40px] items-center rounded-full border border-store-divider bg-white px-4 text-sm font-semibold text-store-navy transition-colors hover:border-store-navy/40"
             >
-              {display}
+              {display} <span className="ms-1.5 text-xs font-medium text-store-muted" dir="ltr">{count}</span>
             </Link>
           ))}
         </div>
