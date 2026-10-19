@@ -1,7 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { rejectAdminMutationIfInvalid } from '@/lib/server/adminMutationGuard';
 import { assertMultipartBodySize } from '@/lib/server/httpJson';
 
@@ -68,20 +67,23 @@ export async function POST(request: NextRequest) {
   const filenameStem = filenameRaw.replace(/\.(webp|jpe?g|png)$/i, '');
   const ext = sniffed === 'jpeg' ? 'jpg' : sniffed === 'png' ? 'png' : 'webp';
   const filename = `${safeSegment(filenameStem) || 'product-image'}.${ext}`;
-  const catalogRoot = path.resolve(process.cwd(), 'public', 'catalog');
-  const targetDir = path.resolve(catalogRoot, category);
-  const targetPath = path.resolve(targetDir, filename);
-  const relativeToRoot = path.relative(catalogRoot, targetPath);
-  if (!relativeToRoot || relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
-    return NextResponse.json({ ok: false, error: 'Invalid path.' }, { status: 400 });
+  const objectPath = `${category}/${filename}`;
+  let admin;
+  try {
+    admin = getAdminServiceSupabase();
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Server configuration error.' }, { status: 500 });
   }
-
-  await mkdir(targetDir, { recursive: true });
-  await writeFile(targetPath, bytes);
+  const contentType = sniffed === 'jpeg' ? 'image/jpeg' : sniffed === 'png' ? 'image/png' : 'image/webp';
+  const { error: upErr } = await admin.storage.from('product-media').upload(objectPath, bytes, {
+    contentType, upsert: true, cacheControl: '31536000',
+  });
+  if (upErr) return NextResponse.json({ ok: false, error: 'Upload failed.' }, { status: 502 });
+  const { data: pub } = admin.storage.from('product-media').getPublicUrl(objectPath);
 
   return NextResponse.json({
     ok: true,
-    imageUrl: `/catalog/${category}/${filename}`,
+    imageUrl: pub.publicUrl,
     category,
     filename,
   });

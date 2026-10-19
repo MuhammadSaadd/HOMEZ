@@ -13,6 +13,7 @@ import PaymentBadges from '@/components/ui/PaymentBadges';
 import { Product } from '@/types';
 import { formatPrice } from '@/lib/format';
 import { shippingFor } from '@/lib/shipping';
+import { STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 import CartSkeleton from '@/components/ui/CartSkeleton';
 import ProductImage from '@/components/ui/ProductImage';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
@@ -364,6 +365,20 @@ export default function CheckoutPage() {
                 <TrustLine Icon={Banknote} text={ar ? 'الدفع عند الاستلام متاح' : 'COD available'} />
                 <TrustLine Icon={PhoneCall} text={ar ? 'مكالمة لتأكيد الطلب قبل التوصيل' : 'Confirmation call before delivery'} />
                 <TrustLine Icon={Headphones} text={ar ? 'لأي استفسار عن طلبك تواصل معنا' : 'Questions about your order? Contact us'} />
+                <p className="mt-2 text-xs text-green-900">
+                  {STORE_PHONE_DISPLAY && <a href={storePhoneHref() ?? undefined} dir="ltr" className="font-bold underline">{STORE_PHONE_DISPLAY}</a>}
+                  {STORE_PHONE_DISPLAY && WHATSAPP_CHAT_URL ? ' · ' : ''}
+                  {WHATSAPP_CHAT_URL && <a href={WHATSAPP_CHAT_URL} rel="noopener noreferrer" className="font-bold underline">WhatsApp</a>}
+                  {!STORE_PHONE_DISPLAY && !WHATSAPP_CHAT_URL && <Link href="/contact" className="font-bold underline">{ar ? 'صفحة التواصل' : 'Contact page'}</Link>}
+                </p>
+                <p className="mt-2 text-xs text-green-900">
+                  {ar
+                    ? 'الدفع نقدًا عند الاستلام فقط. الشحن 90 جنيهًا للطلب داخل مناطق الخدمة المعتمدة. الأسعار بالجنيه المصري. بإتمام الطلب فأنت توافق على '
+                    : 'Cash on delivery only. Flat shipping of 90 EGP per order within approved service areas. Prices in EGP. By placing your order you agree to our '}
+                  <Link href="/terms" className="font-bold underline">{ar ? 'الشروط' : 'terms'}</Link>
+                  {ar ? ' و' : ' and '}
+                  <Link href="/return-policy" className="font-bold underline">{ar ? 'سياسة الاسترجاع' : 'return policy'}</Link>.
+                </p>
               </div>
 
               <div className="sticky bottom-3 z-10 mt-5 rounded-2xl bg-white/95 pt-2 backdrop-blur lg:static lg:rounded-none lg:bg-transparent lg:p-0">

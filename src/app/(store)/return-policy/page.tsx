@@ -21,8 +21,8 @@ export default function ReturnPolicyPage() {
         {
           headingEn: 'Return and exchange timeframe',
           headingAr: 'مدة الاسترجاع والاستبدال',
-          bodyEn: 'Return or exchange requests should be submitted within 14 days from delivery unless a different warranty or supplier term applies. Faster reporting helps us resolve the case more accurately.',
-          bodyAr: 'يجب تقديم طلب الاسترجاع أو الاستبدال خلال 14 يوما من تاريخ الاستلام ما لم تنطبق شروط ضمان أو مورد مختلفة. الإبلاغ السريع يساعدنا على حل الحالة بدقة أكبر.',
+          bodyEn: 'Please report any problem as soon as you receive your order. Eligibility for return or exchange is confirmed by our support team for each case, together with any warranty or supplier terms that apply to the product.',
+          bodyAr: 'يرجى الإبلاغ عن أي مشكلة فور استلام طلبك. يتم تأكيد أحقية الاسترجاع أو الاستبدال من فريق الدعم لكل حالة على حدة، مع مراعاة شروط الضمان أو المورد الخاصة بالمنتج.',
         },
         {
           headingEn: 'Condition of returned products',

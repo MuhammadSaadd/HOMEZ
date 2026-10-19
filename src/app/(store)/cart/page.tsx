@@ -13,7 +13,7 @@ import ProductImage from '@/components/ui/ProductImage';
 import RetailIcon from '@/components/ui/RetailIcon';
 import { Product } from '@/types';
 import { formatPrice } from '@/lib/format';
-import { FREE_SHIPPING_THRESHOLD, shippingFor } from '@/lib/shipping';
+import { shippingFor } from '@/lib/shipping';
 import { trackInitiateCheckout } from '@/lib/analytics';
 
 
@@ -99,21 +99,6 @@ export default function CartPage() {
                 <div className="flex justify-between text-gray-600"><span>{language === 'ar' ? 'المجموع الفرعي' : 'Subtotal'} ({itemCount})</span><span className="font-bold text-gray-950">{formatPrice(total, language)}</span></div>
                 <div className="flex justify-between text-gray-600"><span>{language === 'ar' ? 'الشحن' : 'Shipping'}</span><span className={shippingFee === 0 ? 'font-bold text-green-700' : 'font-bold text-gray-950'}>{shippingFee === 0 ? (language === 'ar' ? 'شحن مجاني' : 'Free') : formatPrice(shippingFee, language)}</span></div>
               </div>
-              {shippingFee > 0 && (
-                <div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs">
-                  <p className="font-bold text-amber-800">
-                    {language === 'ar'
-                      ? `أضف ${formatPrice(FREE_SHIPPING_THRESHOLD - total, language)} للحصول على شحن مجاني`
-                      : `Add ${formatPrice(FREE_SHIPPING_THRESHOLD - total, language)} more for free shipping`}
-                  </p>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-amber-200">
-                    <div
-                      className="h-full rounded-full bg-amber-500 transition-all duration-500"
-                      style={{ width: `${Math.min(100, (total / FREE_SHIPPING_THRESHOLD) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              )}
               <div className="mt-4 flex justify-between border-t border-gray-200 pt-4 text-lg font-extrabold text-gray-950">
                 <span>{language === 'ar' ? 'الإجمالي' : 'Total'}</span>
                 <span>{formatPrice(grandTotal, language)}</span>

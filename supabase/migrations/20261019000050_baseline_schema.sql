@@ -327,7 +327,7 @@ grant select (id, name, name_en, name_ar, title, title_en, title_ar, brand, mode
   key_features, warranty_text, delivery_text, compatibility, rating, reviews_count, is_active, visible, hidden,
   archived, client_approved, is_featured, is_on_sale, is_best_seller, is_cheapest, is_offer, show_urgency_badge,
   offer_end_date, featured_homepage, has_variants, gradient, icon, image_placeholder_type, needs_price,
-  price_strategy, deleted_at, created_at)
+  price_strategy, deleted_at, created_at, updated_at)
   on public.products to anon, authenticated;
 grant select on public.categories, public.product_images, public.homepage_sections, public.bundles,
   public.bundle_items to anon, authenticated;
