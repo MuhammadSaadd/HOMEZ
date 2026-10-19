@@ -31,6 +31,10 @@ Supabase project (homeX Gmail, created 2026-10-19): ref `bvpwbvjgleelcodgaeeb`, 
 - **Ordering OFF at UI + API + DB:** `NEXT_PUBLIC_ORDERING_ENABLED` (unset = off) hides cart/add-to-cart/checkout and `/api/store/checkout` returns 503; at launch EXECUTE on `create_order_atomic` is revoked from `service_role` (re-enable: `grant execute on function public.create_order_atomic(jsonb) to service_role;`). Contact form also off (`NEXT_PUBLIC_CONTACT_FORM_ENABLED`) because no staff account exists to monitor messages. Prices still display on the 21 priced products.
 - Staff accounts and support details deferred by owner; legacy shared admin stays retired.
 
+## LIVE (2026-10-20): public storefront on https://imzoneonline.com
+Production deployment `imzone-store-q026f2qe2` (commit 5c0736b, new Supabase only; Production env replaced; ADMIN_USERNAME/PASSWORD removed from Vercel; old service key removed). Smoke: home/products/cart/checkout/contact pages 200, HTTPS+HSTS, admin API 401, search (model + Arabic) OK, 55 products (21 priced), unpriced show no price/buttons, no cart link, checkout API 503, contact API 503, no console errors. **Ordering OFF** (UI+API+DB revoke). Rollback: `vercel rollback` / promote `dpl_GyppQcP8KhwaapiygPbrPrqSnGz9` (old IM ZONE, legacy Supabase untouched).
+Re-enable ordering later: create owner/moderator accounts, set support details, `grant execute on function public.create_order_atomic(jsonb) to service_role;`, set `NEXT_PUBLIC_ORDERING_ENABLED=true` (+ contact form flag) in Vercel Production, redeploy, run `tests/live/live-site.mjs`.
+
 ## Blockers (owner action)
 1. **Zero products are publishable yet.** Storefront requires an image; no image has cleared rights, and stock is unconfirmed (rule: 15 units only per confirmed-available SKU). Need: client-supplied photos (upload in admin) or written confirmation that manufacturer/distributor images may be used; list of SKUs confirmed available.
 2. 61 PRICE.xlsx rows have no prices; V-102/V-335/V-413 (and other duplicate) conflicts need the correct price.
