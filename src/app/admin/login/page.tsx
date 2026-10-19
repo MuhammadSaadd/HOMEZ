@@ -10,7 +10,7 @@ export default function AdminLoginPage() {
   const router = useRouter();
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ username: '', password: '' });
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
@@ -21,14 +21,14 @@ export default function AdminLoginPage() {
       const response = await fetch('/api/admin-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: form.username, password: form.password }),
+        body: JSON.stringify({ email: form.email, password: form.password }),
       });
       const result = await response.json().catch(() => ({}));
       if (response.ok) {
         router.replace(adminDashboardPublicPath());
         router.refresh();
       } else {
-        setError(typeof result?.error === 'string' ? result.error : 'Invalid admin username or password.');
+        setError(typeof result?.error === 'string' ? result.error : 'Sign-in failed.');
       }
     } catch {
       setError('Login failed. Please try again.');
@@ -59,16 +59,16 @@ export default function AdminLoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="admin-username" className="block text-sm font-medium text-gray-700 mb-1">Username</label>
+              <label htmlFor="admin-email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
               <input
-                id="admin-username"
-                type="text"
+                id="admin-email"
+                type="email"
                 required
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
-                value={form.username}
-                onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))}
+                value={form.email}
+                onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30"
               />
             </div>

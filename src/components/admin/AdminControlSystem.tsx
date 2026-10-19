@@ -1834,9 +1834,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
     try {
       await assertAdminWriteAccess('products', 'update');
-      const j = await adminApiJson<{ product: Row }>(`/api/admin/products/${encodeURIComponent(product.id)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ stock: nextStock }),
+      const j = await adminApiJson<{ product: Row }>('/api/admin/inventory/adjust', {
+        method: 'POST',
+        body: JSON.stringify({ product_id: product.id, new_stock: nextStock, reason: 'admin inventory +/- adjust' }),
       });
       if (!j.product) throw new Error('Inventory update returned no data.');
 

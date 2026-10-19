@@ -7,12 +7,7 @@ export const ADMIN_CSRF_HEADER = IMZONE_ADMIN_CSRF_HEADER;
 
 function csrfSigningSecret(): string {
   const s = process.env.ADMIN_SESSION_SECRET?.trim();
-  if (s && s.length >= 24) return s;
-  if (process.env.NODE_ENV !== 'production') {
-    const u = process.env.ADMIN_USERNAME ?? '';
-    const p = process.env.ADMIN_PASSWORD ?? '';
-    return `dev-csrf:${u}:${p}`;
-  }
+  if (s && s.length >= (process.env.NODE_ENV === 'production' ? 24 : 16)) return s;
   console.error('[imzone-admin] adminCsrf: ADMIN_SESSION_SECRET missing or too short (min 24 chars required in production)');
   return '';
 }

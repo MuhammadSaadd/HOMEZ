@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { ADMIN_SESSION_COOKIE } from '@/lib/adminSessionCookie';
-import { areAdminCredentialsValid, getAdminSessionToken, getExpectedAdminCredentials } from '@/lib/adminAuth';
+import { getAdminSessionToken } from '@/lib/adminAuth';
+import { lookupActiveStaff } from '@/lib/staffAccess';
 import {
   clearAdminLoginFailures,
   delayForFailedAdminLogin,
@@ -31,41 +32,59 @@ export async function POST(request: NextRequest) {
 
   const parsed = await parseJsonBody(request, 16 * 1024);
   if (!parsed.ok) return parsed.response;
-  const body = parsed.data as { username?: unknown; password?: unknown } | null;
+  const body = parsed.data as { email?: unknown; username?: unknown; password?: unknown } | null;
   if (!body || typeof body !== 'object') {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   }
-  const username = typeof body.username === 'string' ? body.username.trim().slice(0, 128) : '';
-  const password = typeof body.password === 'string' ? body.password.trim().slice(0, 256) : '';
+  const emailRaw = typeof body.email === 'string' ? body.email : typeof body.username === 'string' ? body.username : '';
+  const email = emailRaw.trim().toLowerCase().slice(0, 254);
+  const password = typeof body.password === 'string' ? body.password.slice(0, 256) : '';
 
   if (isAdminLoginLocked(ip)) {
     await delayForFailedAdminLogin(ip);
     return NextResponse.json({ error: SIGNIN_LOCKED }, { status: 429 });
   }
 
-  if (!username || !password) {
+  const fail = async () => {
     registerAdminLoginFailure(ip);
     await delayForFailedAdminLogin(ip);
     return NextResponse.json({ error: GENERIC_SIGNIN_FAILED }, { status: 401 });
-  }
+  };
+  if (!email || !password) return fail();
 
-  const expected = getExpectedAdminCredentials();
-  if (!expected.username || !expected.password) {
-    console.error('[imzone-admin] admin-login: credentials are not configured on server.');
+  const supaUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const anon = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+  if (!supaUrl || !anon) {
+    console.error('[homex-admin] admin-login: Supabase URL/anon key not configured.');
     return NextResponse.json({ error: GENERIC_SIGNIN_FAILED }, { status: 401 });
   }
 
-  if (!areAdminCredentialsValid(username, password)) {
-    registerAdminLoginFailure(ip);
-    await delayForFailedAdminLogin(ip);
-    return NextResponse.json({ error: GENERIC_SIGNIN_FAILED }, { status: 401 });
+  // Password check is delegated to Supabase Auth; we keep only the user id (no Supabase tokens are stored).
+  let uid: string | null = null;
+  try {
+    const res = await fetch(`${supaUrl}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { apikey: anon, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+      cache: 'no-store',
+    });
+    if (res.ok) {
+      const j = (await res.json()) as { user?: { id?: string } };
+      uid = typeof j.user?.id === 'string' ? j.user.id : null;
+    }
+  } catch {
+    uid = null;
   }
+  if (!uid) return fail();
+
+  // Valid Supabase user but not active staff => same generic failure.
+  if (!(await lookupActiveStaff(uid))) return fail();
 
   clearAdminLoginFailures(ip);
 
   let token: string;
   try {
-    token = getAdminSessionToken(SESSION_TOKEN_SECONDS);
+    token = getAdminSessionToken(uid, SESSION_TOKEN_SECONDS);
   } catch (e) {
     console.error('[imzone-admin] admin-login: ADMIN_SESSION_SECRET or token signing unavailable:', e instanceof Error ? e.message : e);
     return NextResponse.json({ error: GENERIC_SIGNIN_FAILED }, { status: 401 });

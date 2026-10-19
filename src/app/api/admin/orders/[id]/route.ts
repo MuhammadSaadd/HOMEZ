@@ -35,7 +35,7 @@ export async function PATCH(request: NextRequest, context: Ctx) {
   const { error } = await admin.rpc('transition_order_status', {
     p_order_id: id,
     p_to: status,
-    p_actor: null,
+    p_actor: request.headers.get('x-hx-staff-id'),
     p_reason: null,
   });
   if (error) {

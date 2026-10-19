@@ -32,13 +32,26 @@ await server.start();
 try {
   const a = await mk();
   const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261019000100_checkout_foundation.sql'), 'utf8');
-  await a.query(fs.readFileSync(path.join(root, 'tests/db/stub-supabase.sql'), 'utf8'));
+  const stub = fs.readFileSync(path.join(root, 'tests/db/stub-supabase.sql'), 'utf8');
+  if (process.env.HOMEX_BASELINE) {
+    // Real baseline schema instead of the minimal table stubs (platform roles/auth stub only).
+    await a.query(stub.slice(0, stub.indexOf('create table public.')));
+    await a.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261019000050_baseline_schema.sql'), 'utf8'));
+  } else {
+    await a.query(stub);
+  }
   await a.query(migration);
   await a.query(migration);
   ok(true, 'migration applies and re-applies');
+  if (process.env.HOMEX_BASELINE) {
+    for (const f of ['20261019000200_launch_settings.sql', '20261019000300_staff_stock_rls.sql']) {
+      await a.query(fs.readFileSync(path.join(root, 'supabase/migrations', f), 'utf8'));
+    }
+    await a.query(`delete from store_settings where key='delivery'`);
+  }
 
   const seed = async (o = {}) => (await a.query(
-    `insert into products (name_en,name_ar,price,client_approved,stock,in_stock,sku) values ($1,$2,$3,$4,$5,true,'S') returning id::text`,
+    `insert into products (name_en,name_ar,price,client_approved,stock,in_stock,is_active) values ($1,$2,$3,$4,$5,true,true) returning id::text`,
     ['Test Kettle', 'غلاية', o.price ?? 500, o.approved ?? true, o.stock ?? 1])).rows[0].id;
   const stockOf = async (id) => (await a.query('select stock from products where id::text=$1', [id])).rows[0].stock;
   const cust = { first_name: 'A', last_name: 'B', phone: '01012345678', address: 'x street', city: 'Cairo' };
@@ -72,7 +85,7 @@ try {
 
   const pu = await seed({ approved: false });
   ok((await rpc(a, req([{ product_id: pu, quantity: 1 }]))).err === 'ORDER_ITEMS_INVALID', 'unapproved product rejected');
-  const pn = (await a.query(`insert into products (name_en,price,client_approved,in_stock) values ('NoStock',100,true,true) returning id::text`)).rows[0].id;
+  const pn = (await a.query(`insert into products (name_en,price,client_approved,in_stock,is_active) values ('NoStock',100,true,true,true) returning id::text`)).rows[0].id;
   ok((await rpc(a, req([{ product_id: pn, quantity: 1 }]))).err === 'STOCK_UNAVAILABLE', 'untracked (NULL) stock is not orderable');
   ok((await rpc(a, req([{ product_id: p1, quantity: 100 }]))).err === 'ORDER_ITEMS_INVALID', 'quantity > 99 rejected');
   ok((await rpc(a, req([{ product_id: p1, quantity: 0 }]))).err === 'ORDER_ITEMS_INVALID', 'quantity 0 rejected');
@@ -146,6 +159,45 @@ try {
   ok(await denied('authenticated', 'select * from admin_audit_log') === 'denied', 'authenticated cannot read audit log');
   ok(await denied('anon', `insert into staff_profiles (user_id,role) values (gen_random_uuid(),'owner')`) === 'denied', 'anon cannot create staff');
   ok(await denied('authenticated', `insert into staff_profiles (user_id,role) values (gen_random_uuid(),'owner')`) === 'denied', 'authenticated cannot self-promote');
+  if (process.env.HOMEX_BASELINE) {
+    // ---- staff roles: owner vs moderator (employee) ----
+    const asUser = async (uid, q, params = []) => {
+      const c = await mk();
+      try {
+        await c.query('set role authenticated');
+        await c.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid]);
+        return { rows: (await c.query(q, params)).rows };
+      } catch (e) { return { err: e.message }; } finally { await c.end(); }
+    };
+    const owner = randomUUID(), mod = randomUUID(), off = randomUUID(), rando = randomUUID();
+    for (const u of [owner, mod, off, rando]) await a.query('insert into auth.users (id) values ($1)', [u]);
+    await a.query(`insert into staff_profiles (user_id, role) values ($1,'owner'), ($2,'employee'), ($3,'employee')`, [owner, mod, off]);
+    for (const cap of ['catalog.read', 'orders.read', 'customer_pii.read', 'inventory.adjust'])
+      await a.query('insert into staff_permissions values ($1,$2), ($3,$2)', [mod, cap, off]);
+    await a.query('update staff_profiles set is_active=false where user_id=$1', [off]);
+    await a.query(`insert into store_settings (key,value) values ('delivery','{"flat_fee_piastres":9000}') on conflict (key) do update set value=excluded.value`);
+    const ps = await seed({ stock: 15, price: 1000 });
+    const oo = await rpc(a, req([{ product_id: ps, quantity: 2 }]));
+    ok(oo.ok && oo.ok.shipping_piastres === 9000 && oo.ok.total_piastres === 209000, 'flat 90 EGP shipping, no tax line');
+    ok((await asUser(owner, 'select id from orders')).rows?.length >= 1, 'owner can read orders');
+    ok((await asUser(mod, 'select id from orders')).rows?.length >= 1, 'moderator can read orders');
+    ok((await asUser(off, 'select id from orders')).rows?.length === 0, 'deactivated staff sees no orders');
+    ok((await asUser(rando, 'select id from orders')).rows?.length === 0, 'non-staff user sees no orders');
+    ok((await asUser(mod, `update orders set status='cancelled'`)).err !== undefined, 'moderator cannot update orders directly');
+    ok((await asUser(mod, `update products set price=1`)).err !== undefined, 'moderator cannot change prices directly');
+    ok((await asUser(mod, `update products set stock=999`)).err !== undefined, 'moderator cannot write stock directly');
+    ok((await asUser(mod, `delete from products`)).err !== undefined, 'moderator cannot delete products');
+    ok((await asUser(mod, `select public.adjust_stock($1,null,5,$2,'x')`, [ps, mod])).err !== undefined, 'staff JWT cannot call adjust_stock directly');
+    await a.query('select public.adjust_stock($1,null,5,$2,$3)', [ps, mod, 'recount']);
+    ok(await stockOf(ps) === 5, 'adjust_stock sets quantity');
+    ok((await a.query(`select count(*)::int c from inventory_movements where product_id=$1 and reason='adjustment' and actor=$2 and delta=-8`, [ps, mod])).rows[0].c === 1, 'adjustment movement recorded with actor');
+    ok((await a.query(`select count(*)::int c from admin_audit_log where action='stock.adjust' and actor=$1`, [mod])).rows[0].c === 1, 'audit log row written');
+    let e1 = 'ok'; try { await a.query('select public.adjust_stock($1,null,-1,$2,$3)', [ps, mod, 'x']); } catch (e) { e1 = e.message; }
+    ok(e1 === 'INVALID_STOCK', 'negative stock rejected');
+    // incomplete product cannot be bought; unpriced draft too
+    const dr = (await a.query(`insert into products (name_en, needs_price, stock, in_stock, is_active, client_approved) values ('Draft', true, 15, true, true, true) returning id::text`)).rows[0].id;
+    ok((await rpc(a, req([{ product_id: dr, quantity: 1 }]))).err === 'ORDER_ITEMS_INVALID', 'unpriced draft cannot be ordered');
+  }
   await a.end();
 } finally {
   await server.stop();

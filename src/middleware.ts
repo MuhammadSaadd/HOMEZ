@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { ADMIN_SESSION_COOKIE } from '@/lib/adminSessionCookie';
 import { getAdminAppBasePath } from '@/lib/adminBasePath';
-import { isValidAdminSessionTokenEdge } from '@/lib/adminAuth.edge';
+import { verifyAdminSessionTokenEdge } from '@/lib/adminAuth.edge';
+import { lookupActiveStaff, staffMayAccess } from '@/lib/staffAccess';
 
 function legacyAdminPaths(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
@@ -31,12 +32,17 @@ export async function middleware(request: NextRequest) {
   const secretBase = getAdminAppBasePath();
 
   /** API admin guard — auth before Next.js method dispatch to prevent 405 route disclosure. */
-  if (pathname.startsWith('/api/admin/')) {
-    const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-    if (!(await isValidAdminSessionTokenEdge(token))) {
-      return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+  if (pathname.startsWith('/api/admin/') || pathname === '/api/admin-product-image-upload') {
+    const uid = await verifyAdminSessionTokenEdge(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
+    const staff = uid ? await lookupActiveStaff(uid) : null;
+    if (!staff) return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+    if (!staffMayAccess(staff, request.method, pathname)) {
+      return NextResponse.json({ ok: false, error: 'Forbidden' }, { status: 403 });
     }
-    return NextResponse.next();
+    const headers = new Headers(request.headers);
+    headers.set('x-hx-staff-id', staff.uid);
+    headers.set('x-hx-staff-role', staff.role);
+    return NextResponse.next({ request: { headers } });
   }
 
   /** Fast path — everything except `/admin*` + configured secret prefix is unaffected. */
@@ -57,15 +63,15 @@ export async function middleware(request: NextRequest) {
   rewritten.pathname = internalPath;
 
   if (internalPath === '/admin/login') {
-    const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-    if (await isValidAdminSessionTokenEdge(token)) {
+    const uid = await verifyAdminSessionTokenEdge(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
+    if (uid && (await lookupActiveStaff(uid))) {
       return NextResponse.redirect(new URL(`${secretBase}/dashboard`, request.url));
     }
     return NextResponse.rewrite(rewritten);
   }
 
-  const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-  if (!(await isValidAdminSessionTokenEdge(token))) {
+  const uid = await verifyAdminSessionTokenEdge(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
+  if (!uid || !(await lookupActiveStaff(uid))) {
     return NextResponse.redirect(new URL(`${secretBase}/login`, request.url));
   }
 
@@ -80,6 +86,7 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     '/api/admin/:path*',
+    '/api/admin-product-image-upload',
     '/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)',
   ],
 };
