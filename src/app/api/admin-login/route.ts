@@ -32,12 +32,11 @@ export async function POST(request: NextRequest) {
 
   const parsed = await parseJsonBody(request, 16 * 1024);
   if (!parsed.ok) return parsed.response;
-  const body = parsed.data as { email?: unknown; username?: unknown; password?: unknown } | null;
+  const body = parsed.data as { username?: unknown; password?: unknown } | null;
   if (!body || typeof body !== 'object') {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   }
-  const emailRaw = typeof body.email === 'string' ? body.email : typeof body.username === 'string' ? body.username : '';
-  const email = emailRaw.trim().toLowerCase().slice(0, 254);
+  const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().slice(0, 40) : '';
   const password = typeof body.password === 'string' ? body.password.slice(0, 256) : '';
 
   if (isAdminLoginLocked(ip)) {
@@ -50,22 +49,41 @@ export async function POST(request: NextRequest) {
     await delayForFailedAdminLogin(ip);
     return NextResponse.json({ error: GENERIC_SIGNIN_FAILED }, { status: 401 });
   };
-  if (!email || !password) return fail();
+  if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username) || !password) return fail();
 
   const supaUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const anon = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-  if (!supaUrl || !anon) {
-    console.error('[homex-admin] admin-login: Supabase URL/anon key not configured.');
+  const service = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!supaUrl || !anon || !service) {
+    console.error('[homex-admin] admin-login: Supabase env not configured.');
     return NextResponse.json({ error: GENERIC_SIGNIN_FAILED }, { status: 401 });
   }
 
-  // Password check is delegated to Supabase Auth; we keep only the user id (no Supabase tokens are stored).
+  // Server-side username -> internal auth identity. The internal email is never returned to the client.
+  let authEmail = 'nobody@staff.homex.invalid';
+  try {
+    const r = await fetch(
+      `${supaUrl}/rest/v1/staff_profiles?username=eq.${encodeURIComponent(username)}&is_active=eq.true&select=user_id`,
+      { headers: { apikey: service, Authorization: `Bearer ${service}` }, cache: 'no-store' },
+    );
+    const rows = r.ok ? ((await r.json()) as { user_id: string }[]) : [];
+    if (rows[0]) {
+      const u = await fetch(`${supaUrl}/auth/v1/admin/users/${rows[0].user_id}`, {
+        headers: { apikey: service, Authorization: `Bearer ${service}` }, cache: 'no-store',
+      });
+      if (u.ok) authEmail = String(((await u.json()) as { email?: string }).email ?? authEmail);
+    }
+  } catch {
+    /* fall through to the uniform failure */
+  }
+
+  // Always perform the password check (dummy identity when the username is unknown) so timing/response are uniform.
   let uid: string | null = null;
   try {
     const res = await fetch(`${supaUrl}/auth/v1/token?grant_type=password`, {
       method: 'POST',
       headers: { apikey: anon, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: authEmail, password }),
       cache: 'no-store',
     });
     if (res.ok) {

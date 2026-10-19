@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { resolveStorefrontPrimaryImageUrl } from '@/lib/storefrontNormalize';
 import { isDeniedPublicBrand } from '@/lib/brandDisplay';
 
 /**
@@ -63,19 +62,16 @@ const BATCH_SIZE = 1000;
 const MAX_BATCHES = 40;
 
 /**
- * Public-safe visibility aligned with product rules: active, approved, priced, art, not hidden/archived/deleted.
+ * Public-safe visibility: active, approved, not hidden/archived/deleted. Price and photo are NOT required to be listed
+ * (unpriced products are listed but never orderable; missing photos show a placeholder).
  */
 export function rowIsStorefrontPublicVisible(row: Record<string, unknown>): boolean {
   if (row.is_active !== true) return false;
   if (row.client_approved !== true) return false;
-  const price = Number(row.price ?? row.price_egp ?? 0);
-  if (!Number.isFinite(price) || price <= 0) return false;
   if (row.hidden === true) return false;
   if (row.archived === true) return false;
   const del = row.deleted_at;
   if (del != null && String(del).trim() !== '') return false;
-  const img = resolveStorefrontPrimaryImageUrl(row).trim();
-  if (!img) return false;
   const brand = typeof row.brand === 'string' ? row.brand : '';
   if (isDeniedPublicBrand(brand)) return false;
   return true;
@@ -86,7 +82,7 @@ export function rowIsStorefrontPublicVisible(row: Record<string, unknown>): bool
  */
 export async function fetchAllStorefrontSlimCatalogRows(
   client: SupabaseClient,
-  imageOrFragment: string,
+  _imageOrFragment?: string,
 ): Promise<{ rows: Record<string, unknown>[]; error: string | null }> {
   const out: Record<string, unknown>[] = [];
   for (let b = 0; b < MAX_BATCHES; b += 1) {
@@ -97,8 +93,6 @@ export async function fetchAllStorefrontSlimCatalogRows(
       .select(STOREFRONT_CATALOG_SLIM_SELECT)
       .eq('is_active', true)
       .eq('client_approved', true)
-      .or('price.gt.0,price_egp.gt.0')
-      .or(imageOrFragment)
       .order('id', { ascending: true })
       .range(from, to);
     const { data, error } = await q;

@@ -138,8 +138,7 @@ export default function ProductDetailPage({ params }: Props) {
           .from('products')
           .select(PDP_PUBLIC_PRODUCT_SELECT)
           .eq('is_active', true)
-          .eq('client_approved', true)
-          .or('price.gt.0,price_egp.gt.0');
+          .eq('client_approved', true);
 
       let productData: Record<string, unknown> | null = null;
       let productError: { message: string; code?: string } | null = null;
@@ -265,7 +264,6 @@ export default function ProductDetailPage({ params }: Props) {
           .select(HOMEPAGE_PRODUCT_SELECT)
           .eq('is_active', true)
           .eq('client_approved', true)
-          .or('price.gt.0,price_egp.gt.0')
           .neq('id', resolvedProductId)
           .order('created_at', { ascending: false })
           .limit(96),
@@ -274,7 +272,6 @@ export default function ProductDetailPage({ params }: Props) {
           .select(HOMEPAGE_PRODUCT_SELECT)
           .eq('is_active', true)
           .eq('client_approved', true)
-          .or('price.gt.0,price_egp.gt.0')
           .neq('id', resolvedProductId)
           .eq('category_slug', mainProduct.categorySlug)
           .order('id', { ascending: true })
@@ -301,8 +298,7 @@ export default function ProductDetailPage({ params }: Props) {
           && item.hidden !== true
           && item.visible !== false
           && item.clientApproved !== false
-          && item.price > 0
-          && !!item.imageUrl,
+          ,
         );
         const seenRelated = new Set<string>();
         const priorityRelated = [
@@ -469,6 +465,7 @@ export default function ProductDetailPage({ params }: Props) {
   const displayStock = selectedVariant ? selectedVariant.stock : product.stockCount;
   const contactForPrice =
     product.needsPrice === true
+    || !(Number(displayPrice) > 0)
     || /^(contact|inquiry)$/i.test(String(product.priceStrategy ?? '').trim());
   const galleryPoolOrdered = Array.from(
     new Set(
@@ -715,11 +712,7 @@ export default function ProductDetailPage({ params }: Props) {
 
             <div className="my-5 rounded-xl border border-store-divider bg-ivory-50 p-4">
               <div className="flex flex-wrap items-baseline gap-3">
-                {contactForPrice ? (
-                  <span className="text-2xl font-extrabold tracking-tight text-store-navy">
-                    {language === 'ar' ? 'تواصل للاستعلام عن السعر' : 'Contact for price'}
-                  </span>
-                ) : (
+                {contactForPrice ? null : (
                   <>
                     <span className="text-3xl font-extrabold tracking-tight text-store-navy">{formatPrice(displayPrice, language)}</span>
                     {comparePrice && comparePrice > displayPrice && (
@@ -736,13 +729,6 @@ export default function ProductDetailPage({ params }: Props) {
                   {language === 'ar' ? `وفر ${formatPrice(savingsEGP, language)}` : `Save ${formatPrice(savingsEGP, language)}`}
                 </p>
               )}
-              {contactForPrice && (
-                <p className="mt-2 text-sm text-store-ink">
-                  {language === 'ar'
-                    ? 'سيتم تأكيد السعر معك قبل إتمام الطلب.'
-                    : 'We will confirm pricing with you before completing an order.'}
-                </p>
-              )}
               <p
                 className={`mt-3 text-sm font-semibold ${
                   !isDisplayInStock ? 'text-store-muted' : shelfStockFew ? 'text-store-wood' : 'text-emerald-800'
@@ -751,10 +737,12 @@ export default function ProductDetailPage({ params }: Props) {
                 {shelfStockLabel}
               </p>
               <div className="mt-4 space-y-2 border-t border-store-divider/80 pt-3 text-xs font-medium text-store-ink md:text-sm">
-                <p className="flex items-center gap-2">
-                  <Banknote size={16} className="shrink-0 text-homex-terracotta" aria-hidden />
-                  {language === 'ar' ? 'الدفع عند الاستلام متاح' : 'Cash on delivery available'}
-                </p>
+                {!contactForPrice && (
+                  <p className="flex items-center gap-2">
+                    <Banknote size={16} className="shrink-0 text-homex-terracotta" aria-hidden />
+                    {language === 'ar' ? 'الدفع عند الاستلام متاح' : 'Cash on delivery available'}
+                  </p>
+                )}
                 <Link href="/contact" className="flex items-center gap-2 text-store-navy underline-offset-4 hover:text-store-wood hover:underline">
                   <MessageCircle size={16} className="shrink-0 text-homex-terracotta" aria-hidden />
                   {language === 'ar' ? 'اسألنا قبل الشراء' : 'Ask us before you buy'}
@@ -839,11 +827,7 @@ export default function ProductDetailPage({ params }: Props) {
             )}
 
             <div className="mt-5 hidden gap-3 md:flex">
-              {contactForPrice ? (
-                <Link href="/contact" className="btn-primary min-h-12 flex-1 text-base justify-center">
-                  <MessageCircle size={18} /> {language === 'ar' ? 'تواصل لطلب السعر' : 'Contact to order'}
-                </Link>
-              ) : isDisplayInStock ? (
+              {contactForPrice ? null : isDisplayInStock ? (
                 <>
                   <Link
                     href="/checkout"
@@ -875,7 +859,7 @@ export default function ProductDetailPage({ params }: Props) {
                 <button disabled className="btn-outline min-h-12 flex-1">{t('outOfStock')}</button>
               )}
             </div>
-            {isDisplayInStock && (
+            {isDisplayInStock && !contactForPrice && (
               <p className="mt-2 hidden text-center text-xs font-semibold text-gray-500 md:block">
                 {language === 'ar'
                   ? 'لا يوجد دفع مسبق، والدفع نقدًا عند الاستلام فقط.'
@@ -1062,7 +1046,7 @@ export default function ProductDetailPage({ params }: Props) {
         )}
       </div>
 
-      {(contactForPrice || isDisplayInStock) && (
+      {!contactForPrice && isDisplayInStock && (
         <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white px-4 pb-4 pt-3 shadow-[0_-6px_20px_rgba(0,0,0,0.12)] md:hidden">
           {contactForPrice ? (
             <Link href="/contact" className="btn-primary flex min-h-12 w-full justify-center text-sm font-extrabold">

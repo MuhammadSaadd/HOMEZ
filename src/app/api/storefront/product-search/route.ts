@@ -45,7 +45,6 @@ async function fetchFallbackRecommendations(
     .select(PRODUCTS_GRID_SELECT)
     .eq('is_active', true)
     .eq('client_approved', true)
-    .or('price.gt.0,price_egp.gt.0')
     .order('featured_homepage', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .limit(40);
@@ -88,7 +87,6 @@ async function fetchSimilarRecommendations(
       .select(PRODUCTS_GRID_SELECT)
       .eq('is_active', true)
       .eq('client_approved', true)
-      .or('price.gt.0,price_egp.gt.0')
       .eq('category_parent', seed.categoryParent)
       .order('featured_homepage', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
@@ -102,7 +100,6 @@ async function fetchSimilarRecommendations(
       .select(PRODUCTS_GRID_SELECT)
       .eq('is_active', true)
       .eq('client_approved', true)
-      .or('price.gt.0,price_egp.gt.0')
       .eq('brand', seed.brand)
       .order('featured_homepage', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
@@ -189,7 +186,6 @@ export async function GET(request: NextRequest) {
       .select(STOREFRONT_CATALOG_SLIM_SELECT)
       .eq('is_active', true)
       .eq('client_approved', true)
-      .or('price.gt.0,price_egp.gt.0')
       .or(frags.join(','))
       .order('id', { ascending: true })
       .range(0, CANDIDATE_RANGE - 1);

@@ -113,7 +113,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const total = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
   const addItem = (product: Product, quantity = 1, options?: { cartKey?: string; variantId?: string; variantLabel?: string }) =>
-    dispatch({ type: 'ADD_ITEM', product, quantity, ...options });
+    // Unpriced products are listed but never orderable (server also rejects them).
+    !(Number(product.price) > 0) || product.needsPrice === true ? undefined : dispatch({ type: 'ADD_ITEM', product, quantity, ...options });
 
   const removeItem = (productId: string, cartKey?: string) =>
     dispatch({ type: 'REMOVE_ITEM', productId, cartKey });

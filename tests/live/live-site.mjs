@@ -36,6 +36,11 @@ try {
   const body = (extra = {}) => ({ items: [{ productId: p.id, quantity: 1 }], firstName: 'TEST', lastName: 'ORDER', phone: '01000000000', address: 'TEST address 1', city: 'Cairo',
     paymentMethod: 'cod', idempotencyKey: randomUUID(), subtotal: 250, shippingFee: 90, total: 340, ...extra });
   const post = async (b) => { const r = await fetch(BASE + '/api/store/checkout', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.${Math.floor(Math.random() * 250)}.1.1`, ...HDRS }, body: JSON.stringify(b) }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
+  const { data: unp } = await sb.from('products').select('id').is('price', null).eq('is_active', true).limit(1).single();
+  const ur = await post(body({ items: [{ productId: unp.id, quantity: 1 }], total: 90 }));
+  ok(ur.status === 400, `visible unpriced product cannot be ordered via checkout API (${ur.status})`);
+  const { data: unpStock } = await sb.from('products').select('stock').eq('id', unp.id).single();
+  ok(unpStock.stock === null, 'unpriced product stock untouched');
   const b1 = body();
   const a = await post(b1);
   ok(a.status === 200 && a.json.ok && a.json.orderId, 'COD checkout via website API creates an order');

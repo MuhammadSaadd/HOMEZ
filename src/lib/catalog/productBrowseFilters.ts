@@ -55,6 +55,7 @@ export function applySidebarProductFilters(product: Product, f: SidebarFilters):
   if (f.offersOnly && !product.isOnSale) return false;
   if (f.stockOnly && !(product.inStock || (product.stockCount ?? 0) > 0)) return false;
   const pegp = product.priceEGP ?? product.price;
+  if (f.priceBand !== 'all' && !(Number.isFinite(pegp) && pegp > 0)) return false; // unpriced products have no price band
   if (f.priceBand === 'under-2000') {
     if (!(Number.isFinite(pegp) && pegp < 2000)) return false;
   } else if (f.priceBand === '2000-10000') {

@@ -445,7 +445,7 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
 
     if (offersOnly) list = list.filter((p) => p.isOnSale);
     if (stockOnly) list = list.filter((p) => p.inStock || p.stockCount > 0);
-    if (priceBand === 'under-2000') list = list.filter((p) => p.priceEGP < 2000);
+    if (priceBand === 'under-2000') list = list.filter((p) => p.priceEGP > 0 && p.priceEGP < 2000);
     if (priceBand === '2000-10000') list = list.filter((p) => p.priceEGP >= 2000 && p.priceEGP <= 10000);
     if (priceBand === 'over-10000') list = list.filter((p) => p.priceEGP > 10000);
     if (brandFilter !== 'all') {
@@ -454,8 +454,8 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
 
     /* When browsing without text search keep manual sort presets */
     if (!hasActiveTextSearch) {
-      if (sortBy === 'price-asc') list.sort((a, b) => a.price - b.price);
-      if (sortBy === 'price-desc') list.sort((a, b) => b.price - a.price);
+      if (sortBy === 'price-asc') list.sort((a, b) => (a.price > 0 ? a.price : Infinity) - (b.price > 0 ? b.price : Infinity) || 0);
+      if (sortBy === 'price-desc') list.sort((a, b) => (b.price > 0 ? b.price : -1) - (a.price > 0 ? a.price : -1));
       if (sortBy === 'newest') list.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
       if (sortBy === 'discount') list.sort((a, b) => b.discountPercent - a.discountPercent);
       if (sortBy === 'featured') {

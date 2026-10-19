@@ -12,13 +12,13 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log(c ? 'PASS' : 'FAIL', m); };
 const tag = randomBytes(4).toString('hex');
 const mkUser = async (kind) => {
-  const email = `homex-test-${kind}-${tag}@example.com`, password = randomBytes(18).toString('base64url') + 'aA1!';
+  const username = `t-${kind}-${tag}`, email = `staff-test-${tag}-${kind}@staff.homex.invalid`, password = randomBytes(18).toString('base64url') + 'aA1!';
   const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });
   if (error) throw error;
-  return { id: data.user.id, email, password };
+  return { id: data.user.id, email, username, password };
 };
 const login = async (u, password = u.password) => {
-  const r = await fetch(`${BASE}/api/admin-login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.${Math.floor(Math.random()*250)}.${Math.floor(Math.random()*250)}.${Math.floor(Math.random()*250)}` }, body: JSON.stringify({ email: u.email, password }) });
+  const r = await fetch(`${BASE}/api/admin-login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.${Math.floor(Math.random()*250)}.${Math.floor(Math.random()*250)}.${Math.floor(Math.random()*250)}` }, body: JSON.stringify({ username: u.username, password }) });
   const c = (r.headers.get('set-cookie') || '').split(';')[0];
   return { status: r.status, cookie: c };
 };
@@ -35,13 +35,14 @@ const api = async (cookie, method, path, body) => {
 const owner = await mkUser('owner'), mod = await mkUser('mod'), dead = await mkUser('dead'), plain = await mkUser('plain');
 const created = [owner, mod, dead, plain];
 try {
-  await sb.from('staff_profiles').insert([{ user_id: owner.id, role: 'owner', is_active: true }, { user_id: mod.id, role: 'employee', is_active: true }, { user_id: dead.id, role: 'employee', is_active: false }]);
+  await sb.from('staff_profiles').insert([{ user_id: owner.id, role: 'owner', is_active: true, username: owner.username }, { user_id: mod.id, role: 'employee', is_active: true, username: mod.username }, { user_id: dead.id, role: 'employee', is_active: false, username: dead.username }]);
   await sb.from('staff_permissions').insert(['catalog.read', 'orders.read', 'customer_pii.read', 'inventory.adjust'].map((capability) => ({ user_id: mod.id, capability })));
   const { data: p } = await sb.from('products').insert({ sku: `TEST-ADMIN-${tag}`, name_en: 'TEST ADMIN PRODUCT', price: 100, price_egp: 100, stock: 4, stock_count: 4, in_stock: true, is_active: false, client_approved: false }).select('id').single();
 
   ok((await api('', 'GET', '/api/admin/snapshot')) === 401, 'no cookie -> 401');
   ok((await login(owner, 'wrong-password-123')).status === 401, 'wrong password -> 401');
   ok((await login(plain)).status === 401, 'valid Supabase user without staff row -> 401');
+  ok((await login({ username: 'no-such-user-x', password: 'whatever-123456' })).status === 401, 'unknown username -> 401 (uniform)');
   ok((await login(dead)).status === 401, 'deactivated staff -> 401');
   const o = await login(owner), m = await login(mod);
   ok(o.status === 200 && m.status === 200 && o.cookie && m.cookie, `owner and moderator sign in with individual accounts (${o.status}/${m.status})`);

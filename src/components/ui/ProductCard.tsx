@@ -119,6 +119,7 @@ export default function ProductCard({
   const brandLine = publicBrandLabel(product.brand);
   const contactForPrice =
     product.needsPrice === true
+    || !(Number(product.price) > 0)
     || /^(contact|inquiry)$/i.test(String(product.priceStrategy ?? '').trim());
   const isAvail = product.inStock || product.stockCount > 0;
 
@@ -211,9 +212,7 @@ export default function ProductCard({
           <div className="mt-1.5 md:mt-2">
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="font-display text-[1.15rem] font-extrabold tracking-tight text-store-navy md:text-[1.35rem]">
-                {contactForPrice
-                  ? (ar ? 'استعلام عن السعر' : 'Contact for price')
-                  : formatPrice(product.price, language)}
+                {contactForPrice ? null : formatPrice(product.price, language)}
               </span>
             </div>
 
@@ -223,14 +222,7 @@ export default function ProductCard({
           </div>
 
           <div className="mt-auto flex flex-col gap-1.5 pt-3">
-            {contactForPrice ? (
-              <Link
-                href="/contact"
-                className="flex min-h-[40px] w-full items-center justify-center rounded-lg border border-store-divider bg-ivory-50 px-2 text-center text-[13px] font-semibold text-store-navy transition-colors hover:border-store-navy/40"
-              >
-                {ar ? 'تواصل للطلب' : 'Contact to order'}
-              </Link>
-            ) : (
+            {contactForPrice ? null : (
               <button
                 type="button"
                 onClick={() => {
