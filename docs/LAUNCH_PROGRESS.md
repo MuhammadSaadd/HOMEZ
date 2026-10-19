@@ -17,6 +17,15 @@ Supabase project (homeX Gmail, created 2026-10-19): ref `bvpwbvjgleelcodgaeeb`, 
 - `tsc`, `next lint`, `next build` clean.
 - Test leftovers in the live DB: inactive `TEST-*` products and `is_test` orders. Purge before go-live (triggers block deletes; use SQL with triggers disabled).
 
+## Session 3 (2026-10-19/20): catalog + username admin + prod prep
+- Migrations added & applied (0500 public unpriced + `slug`, 0600 price flags trigger, 0700 staff usernames + one-active-per-role index). Seed `supabase/seed/catalog_enrich.sql` applied.
+- **Catalog (live DB):** 180 records (all source rows preserved). **55 public** (21 purchasable = priced, stock cap 15; 34 unpriced, visible, never orderable), **125 drafts** (VGR x83, Mohair x5, Tornado x4, Akitz, SMG, Dyson, and Philips/Kenwood/LG/Panasonic/B&D models whose exact model/type could not be verified, incl. HB8230/HB8204 (likely HP8230/HP8204 typos), V-102/V-335/V-413 price conflicts, STP50 duplicate). Reasons are in `source_notes`.
+- **Images: 0 approved** (no rights path; placeholder shown). **Descriptions:** 55/55 bilingual (EN + Egyptian AR), facts only where listings agree; unconfirmed items noted in `source_notes`.
+- Null prices: cards/PDP show no price and no cart/buy; cart ignores unpriced; checkout RPC rejects (tested). Price filters/sort put unpriced last/excluded.
+- Admin login is now **username + password** (server maps username -> auth identity; uniform errors; rate limit). `scripts/provision-staff.mjs <owner|moderator> <username>` prompts for the password privately. DB allows at most one active owner + one active moderator. Role tests 23/23 (before real accounts exist).
+- Test data purged from live DB (orders/movements/test products, triggers re-enabled).
+- Rollback target: production deployment `dpl_GyppQcP8KhwaapiygPbrPrqSnGz9` (imzone-store-ny69ssadt, May 2026, legacy IM ZONE on the legacy Supabase; its orders stay in the legacy project).
+
 ## Blockers (owner action)
 1. **Zero products are publishable yet.** Storefront requires an image; no image has cleared rights, and stock is unconfirmed (rule: 15 units only per confirmed-available SKU). Need: client-supplied photos (upload in admin) or written confirmation that manufacturer/distributor images may be used; list of SKUs confirmed available.
 2. 61 PRICE.xlsx rows have no prices; V-102/V-335/V-413 (and other duplicate) conflicts need the correct price.
