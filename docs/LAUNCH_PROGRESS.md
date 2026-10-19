@@ -24,5 +24,8 @@ Supabase project (homeX Gmail, created 2026-10-19): ref `bvpwbvjgleelcodgaeeb`, 
 4. Support phone / WhatsApp / email: set `NEXT_PUBLIC_STORE_PHONE`, `NEXT_PUBLIC_WHATSAPP_URL`, `NEXT_PUBLIC_STORE_EMAIL` in Vercel.
 5. Production cutover not done. Production env still holds legacy values; at cutover set new Supabase vars + `ADMIN_SESSION_SECRET`, remove `ADMIN_USERNAME`/`ADMIN_PASSWORD`, rotate legacy Supabase keys.
 
+## Preview (verified)
+https://imzone-store-p4p9j3jqq-adammohamedalex2000-1776s-projects.vercel.app (Vercel-auth protected; tests run via `VCURL=1 BASE=<url>`): live-site 10/11 (PDP is client-rendered, not yet checked in a browser), live-admin 22/22, HTTPS/HSTS on, admin API 401 unauthenticated.
+
 ## Vercel
 Project `imzone-store` (Adam's account) owns imzoneonline.com; production deployment untouched. Preview deployed via CLI with per-deployment env (shared Vercel env vars not modified).

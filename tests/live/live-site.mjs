@@ -3,8 +3,10 @@
 //   BASE=http://localhost:3100 node --env-file=.env.local tests/live/live-site.mjs
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID, randomBytes } from 'node:crypto';
+import { makeVFetch } from './vfetch.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:3100';
+const fetch = process.env.VCURL ? makeVFetch(BASE) : globalThis.fetch; // VCURL=1 reaches protected previews
 const HDRS = process.env.EXTRA_HEADERS ? JSON.parse(process.env.EXTRA_HEADERS) : {};
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 let pass = 0, fail = 0;
