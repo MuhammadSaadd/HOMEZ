@@ -10,6 +10,10 @@ function isCodOnly(method: unknown): method is 'cod' {
 }
 
 export async function POST(request: NextRequest) {
+  // Kill switch: ordering stays closed until an operational order channel is verified.
+  if (process.env.NEXT_PUBLIC_ORDERING_ENABLED !== 'true') {
+    return NextResponse.json({ ok: false, error: 'Ordering is not open yet.' }, { status: 503 });
+  }
   const guard = guardRateLimitedApi(request, {
     routeName: 'store/checkout',
     keyPrefix: 'checkout',

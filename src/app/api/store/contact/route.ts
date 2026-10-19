@@ -8,6 +8,9 @@ import { guardRateLimitedApi } from '@/lib/server/rateLimit';
 const SUBJECT_VALUES = new Set(['order', 'product', 'warranty', 'delivery', 'other']);
 
 export async function POST(request: NextRequest) {
+  if (process.env.NEXT_PUBLIC_CONTACT_FORM_ENABLED !== 'true') {
+    return NextResponse.json({ ok: false, error: 'Messaging is not available yet.' }, { status: 503 });
+  }
   const guard = guardRateLimitedApi(request, {
     routeName: 'store/contact',
     keyPrefix: 'contact',

@@ -26,6 +26,11 @@ Supabase project (homeX Gmail, created 2026-10-19): ref `bvpwbvjgleelcodgaeeb`, 
 - Test data purged from live DB (orders/movements/test products, triggers re-enabled).
 - Rollback target: production deployment `dpl_GyppQcP8KhwaapiygPbrPrqSnGz9` (imzone-store-ny69ssadt, May 2026, legacy IM ZONE on the legacy Supabase; its orders stay in the legacy project).
 
+## Session 4: image sprint + public storefront release
+- **Images: 0 uploaded.** Checked official routes: Philips Asset Library is gated (registration, digital.service@philips.com); Braun (P&G brand, made by De'Longhi under licence), Kenwood and De'Longhi publish no public licence for retailer reuse; no Commons/CC photos of these models; retailer images (Noon/Amazon/B.TECH) are not licensed to us. Blocker = written permission/asset access from distributor or client photos. Upload path ready (admin upload -> Supabase `product-media`).
+- **Ordering OFF at UI + API + DB:** `NEXT_PUBLIC_ORDERING_ENABLED` (unset = off) hides cart/add-to-cart/checkout and `/api/store/checkout` returns 503; at launch EXECUTE on `create_order_atomic` is revoked from `service_role` (re-enable: `grant execute on function public.create_order_atomic(jsonb) to service_role;`). Contact form also off (`NEXT_PUBLIC_CONTACT_FORM_ENABLED`) because no staff account exists to monitor messages. Prices still display on the 21 priced products.
+- Staff accounts and support details deferred by owner; legacy shared admin stays retired.
+
 ## Blockers (owner action)
 1. **Zero products are publishable yet.** Storefront requires an image; no image has cleared rights, and stock is unconfirmed (rule: 15 units only per confirmed-available SKU). Need: client-supplied photos (upload in admin) or written confirmation that manufacturer/distributor images may be used; list of SKUs confirmed available.
 2. 61 PRICE.xlsx rows have no prices; V-102/V-335/V-413 (and other duplicate) conflicts need the correct price.

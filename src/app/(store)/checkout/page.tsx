@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -40,7 +41,7 @@ const emptyForm = {
   notes: '',
 };
 
-export default function CheckoutPage() {
+function CheckoutPageInner() {
   const { items, total, itemCount, clearCart, hydrated } = useCart();
   const { language, t } = useLanguage();
   const router = useRouter();
@@ -496,6 +497,21 @@ function LineItemThumb({ product, alt }: { product: Product; alt: string }) {
       ) : (
         <RetailIcon name={product.icon} size={25} className="text-gray-400" />
       )}
+    </div>
+  );
+}
+
+export default function CheckoutPage() {
+  const { language } = useLanguage();
+  if (ORDERING_ENABLED) return <CheckoutPageInner />;
+  return (
+    <div className="mx-auto max-w-lg px-4 py-16 text-center">
+      <p className="text-lg font-bold text-gray-900">
+        {language === 'ar' ? 'الطلب أونلاين غير متاح حاليًا.' : 'Online ordering is not available yet.'}
+      </p>
+      <Link href="/products" className="mt-4 inline-block font-semibold underline">
+        {language === 'ar' ? 'تصفح المنتجات' : 'Browse products'}
+      </Link>
     </div>
   );
 }

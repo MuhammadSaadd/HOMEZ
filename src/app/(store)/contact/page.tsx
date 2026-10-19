@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Phone, Mail, MessageSquare, Send, CheckCircle } from 'lucide-react';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
-import { STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
+import { CONTACT_FORM_ENABLED, STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 import { useLanguage } from '@/context/LanguageContext';
 export default function ContactPage() {
   const { language, t } = useLanguage();
@@ -151,7 +151,13 @@ export default function ContactPage() {
 
           <div className="lg:col-span-2">
             <div className="card p-6 text-start">
-              {submitted ? (
+              {!CONTACT_FORM_ENABLED ? (
+                <p className="py-6 text-gray-700">
+                  {ar
+                    ? 'خدمة الرسائل أونلاين غير متاحة حاليًا. سنضيف وسائل التواصل هنا قريبًا.'
+                    : 'Online messaging is not available yet. Contact details will be added here soon.'}
+                </p>
+              ) : submitted ? (
                 <div className="py-10 text-center">
                   <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
                     <CheckCircle size={32} className="text-green-500" />

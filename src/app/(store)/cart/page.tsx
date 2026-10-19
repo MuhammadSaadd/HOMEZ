@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -17,7 +18,7 @@ import { shippingFor } from '@/lib/shipping';
 import { trackInitiateCheckout } from '@/lib/analytics';
 
 
-export default function CartPage() {
+function CartPageInner() {
   const { items, total, itemCount, removeItem, updateQuantity, clearCart, hydrated } = useCart();
   const { language, t } = useLanguage();
 
@@ -152,6 +153,21 @@ function CartThumb({ product, alt }: { product: Product; alt: string }) {
       ) : (
         <RetailIcon name={product.icon} size={32} className="text-gray-600" />
       )}
+    </div>
+  );
+}
+
+export default function CartPage() {
+  const { language } = useLanguage();
+  if (ORDERING_ENABLED) return <CartPageInner />;
+  return (
+    <div className="mx-auto max-w-lg px-4 py-16 text-center">
+      <p className="text-lg font-bold text-gray-900">
+        {language === 'ar' ? 'الطلب أونلاين غير متاح حاليًا.' : 'Online ordering is not available yet.'}
+      </p>
+      <Link href="/products" className="mt-4 inline-block font-semibold underline">
+        {language === 'ar' ? 'تصفح المنتجات' : 'Browse products'}
+      </Link>
     </div>
   );
 }

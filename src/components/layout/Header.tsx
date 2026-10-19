@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ChevronDown, LayoutGrid, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useCart } from '@/context/CartContext';
+import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import { useLanguage } from '@/context/LanguageContext';
 import { BRAND_TAGLINE } from '@/lib/brand';
 import HomexLogo from '@/components/brand/HomexLogo';
@@ -303,7 +304,7 @@ export default function Header() {
             >
               {language === 'en' ? 'عربي' : 'EN'}
             </button>
-            <Link
+            {ORDERING_ENABLED && (<Link
               href="/cart"
               aria-label={itemCount > 0 ? `${t('cart')} (${itemCount})` : t('cart')}
               className="relative flex h-11 w-11 items-center justify-center rounded-lg border border-white/25 transition-colors hover:bg-white/[0.07]"
@@ -314,7 +315,7 @@ export default function Header() {
                   {itemCount > 99 ? '99+' : itemCount}
                 </span>
               )}
-            </Link>
+            </Link>)}
             <button
               type="button"
               onClick={() => setMobileOpen((o) => !o)}

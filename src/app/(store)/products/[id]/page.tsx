@@ -1,5 +1,6 @@
 'use client';
 
+import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -467,6 +468,7 @@ export default function ProductDetailPage({ params }: Props) {
     product.needsPrice === true
     || !(Number(displayPrice) > 0)
     || /^(contact|inquiry)$/i.test(String(product.priceStrategy ?? '').trim());
+  const buttonsOff = contactForPrice || !ORDERING_ENABLED;
   const galleryPoolOrdered = Array.from(
     new Set(
       [product.imageUrl, ...(galleryImages ?? []), ...(product.images ?? [])].filter(
@@ -737,7 +739,7 @@ export default function ProductDetailPage({ params }: Props) {
                 {shelfStockLabel}
               </p>
               <div className="mt-4 space-y-2 border-t border-store-divider/80 pt-3 text-xs font-medium text-store-ink md:text-sm">
-                {!contactForPrice && (
+                {!buttonsOff && (
                   <p className="flex items-center gap-2">
                     <Banknote size={16} className="shrink-0 text-homex-terracotta" aria-hidden />
                     {language === 'ar' ? 'الدفع عند الاستلام متاح' : 'Cash on delivery available'}
@@ -815,7 +817,7 @@ export default function ProductDetailPage({ params }: Props) {
               <p className="mt-5 text-sm leading-7 text-gray-600">{shortDescription}</p>
             )}
 
-            {isDisplayInStock && !contactForPrice && (
+            {isDisplayInStock && !buttonsOff && (
               <div className="mt-5 flex items-center gap-4">
                 <span className="text-sm font-bold text-gray-800">{language === 'ar' ? 'الكمية' : 'Quantity'}</span>
                 <div className="flex items-center overflow-hidden rounded-md border border-gray-300">
@@ -827,7 +829,7 @@ export default function ProductDetailPage({ params }: Props) {
             )}
 
             <div className="mt-5 hidden gap-3 md:flex">
-              {contactForPrice ? null : isDisplayInStock ? (
+              {buttonsOff ? null : isDisplayInStock ? (
                 <>
                   <Link
                     href="/checkout"
@@ -859,7 +861,7 @@ export default function ProductDetailPage({ params }: Props) {
                 <button disabled className="btn-outline min-h-12 flex-1">{t('outOfStock')}</button>
               )}
             </div>
-            {isDisplayInStock && !contactForPrice && (
+            {isDisplayInStock && !buttonsOff && (
               <p className="mt-2 hidden text-center text-xs font-semibold text-gray-500 md:block">
                 {language === 'ar'
                   ? 'لا يوجد دفع مسبق، والدفع نقدًا عند الاستلام فقط.'
@@ -1046,7 +1048,7 @@ export default function ProductDetailPage({ params }: Props) {
         )}
       </div>
 
-      {!contactForPrice && isDisplayInStock && (
+      {!buttonsOff && isDisplayInStock && (
         <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white px-4 pb-4 pt-3 shadow-[0_-6px_20px_rgba(0,0,0,0.12)] md:hidden">
           {contactForPrice ? (
             <Link href="/contact" className="btn-primary flex min-h-12 w-full justify-center text-sm font-extrabold">

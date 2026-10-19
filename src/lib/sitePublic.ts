@@ -21,3 +21,12 @@ export function storePhoneHref(): string | null {
   if (/^01\d{9}$/.test(raw)) return `tel:${raw}`;
   return /^\+?\d{8,}$/.test(raw.replace(/\+/g, '')) ? `tel:${raw}` : null;
 }
+
+/**
+ * Ordering kill switch (UI + API). Stays OFF until a tested order-management channel exists.
+ * Set NEXT_PUBLIC_ORDERING_ENABLED=true to open cart/checkout; the checkout API checks the same flag.
+ */
+export const ORDERING_ENABLED = env('NEXT_PUBLIC_ORDERING_ENABLED') === 'true';
+
+/** Contact form is shown only when submissions go to a monitored destination. */
+export const CONTACT_FORM_ENABLED = env('NEXT_PUBLIC_CONTACT_FORM_ENABLED') === 'true';

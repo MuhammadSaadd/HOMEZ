@@ -1,5 +1,6 @@
 'use client';
 
+import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import Link from 'next/link';
 import { Mail, MessageCircle, Phone } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
@@ -19,7 +20,7 @@ export default function Footer() {
     { label: t('products'), href: '/products' },
     { label: t('categories'), href: '/categories' },
     { label: t('offers'), href: '/offers' },
-    { label: t('cart'), href: '/cart' },
+    ...(ORDERING_ENABLED ? [{ label: t('cart'), href: '/cart' }] : []),
     { label: ar ? 'حسابي' : 'My account', href: '/account' },
   ];
   const helpLinks = [

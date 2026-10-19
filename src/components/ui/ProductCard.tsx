@@ -1,5 +1,6 @@
 'use client';
 
+import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -222,7 +223,7 @@ export default function ProductCard({
           </div>
 
           <div className="mt-auto flex flex-col gap-1.5 pt-3">
-            {contactForPrice ? null : (
+            {contactForPrice || !ORDERING_ENABLED ? null : (
               <button
                 type="button"
                 onClick={() => {
