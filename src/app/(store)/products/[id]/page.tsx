@@ -1,6 +1,6 @@
 'use client';
 
-import { ORDERING_ENABLED } from '@/lib/sitePublic';
+import { CONTACT_FORM_ENABLED, ORDERING_ENABLED } from '@/lib/sitePublic';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -745,10 +745,10 @@ export default function ProductDetailPage({ params }: Props) {
                     {language === 'ar' ? 'الدفع عند الاستلام متاح' : 'Cash on delivery available'}
                   </p>
                 )}
-                <Link href="/contact" className="flex items-center gap-2 text-store-navy underline-offset-4 hover:text-store-wood hover:underline">
+                {CONTACT_FORM_ENABLED && (<Link href="/contact" className="flex items-center gap-2 text-store-navy underline-offset-4 hover:text-store-wood hover:underline">
                   <MessageCircle size={16} className="shrink-0 text-homex-terracotta" aria-hidden />
                   {language === 'ar' ? 'اسألنا قبل الشراء' : 'Ask us before you buy'}
-                </Link>
+                </Link>)}
               </div>
             </div>
 
