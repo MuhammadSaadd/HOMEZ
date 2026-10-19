@@ -68,6 +68,7 @@ export async function POST(request: NextRequest) {
       area: body.area != null ? String(body.area) : undefined,
       notes: body.notes != null ? String(body.notes) : undefined,
       paymentMethod,
+      idempotencyKey: typeof body.idempotencyKey === 'string' ? body.idempotencyKey : '',
       lines,
       expectedSubtotal: typeof body.subtotal === 'number' ? body.subtotal : undefined,
       expectedShipping: typeof body.shippingFee === 'number' ? body.shippingFee : undefined,
@@ -87,6 +88,9 @@ export async function POST(request: NextRequest) {
         { ok: false, code: 'STOCK_UNAVAILABLE', error: 'Some items are no longer available in the requested quantity.' },
         { status: 409 },
       );
+    }
+    if (code === 'DELIVERY_NOT_CONFIGURED') {
+      return NextResponse.json({ ok: false, error: 'Ordering is not open yet.' }, { status: 503 });
     }
     if (code === 'ORDER_PERSIST_FAILED') {
       return NextResponse.json({ ok: false, error: 'Could not save your order. Please try again.' }, { status: 503 });

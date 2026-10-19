@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Banknote, CheckCircle, ChevronRight, Headphones, Lock, PhoneCall, Shield, Truck } from 'lucide-react';
@@ -44,6 +44,7 @@ export default function CheckoutPage() {
   const { language, t } = useLanguage();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const [submitError, setSubmitError] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<Partial<typeof form>>({});
@@ -143,11 +144,7 @@ export default function CheckoutPage() {
         form.notes.trim(),
       ].filter(Boolean).join('\n'), 2000);
 
-      const res = await fetch('/api/store/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
+      const requestBody = {
           firstName: form.firstName.trim(),
           lastName: form.lastName.trim(),
           phone: normalizePhoneDigits(form.phone),
@@ -161,7 +158,17 @@ export default function CheckoutPage() {
           shippingFee,
           total: grandTotal,
           items: items.map(({ product, quantity, variantId }) => ({ productId: product.id, quantity, variantId })),
-        }),
+      };
+      // Same body => same key, so a double-click or network retry cannot create two orders.
+      const signature = JSON.stringify(requestBody);
+      if (idempotencyRef.current?.signature !== signature) {
+        idempotencyRef.current = { signature, key: crypto.randomUUID() };
+      }
+      const res = await fetch('/api/store/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ ...requestBody, idempotencyKey: idempotencyRef.current.key }),
       });
       const raw = await res.json().catch(() => ({}));
       if (!res.ok || !raw?.ok || typeof raw.orderId !== 'string') {

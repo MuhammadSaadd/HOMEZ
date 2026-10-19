@@ -31,8 +31,21 @@ export async function PATCH(request: NextRequest, context: Ctx) {
   }
 
   const admin = getAdminServiceSupabase();
-  const { error } = await admin.from('orders').update({ status }).eq('id', id);
+  // State machine, stock restore on cancel and status history live in the database function.
+  const { error } = await admin.rpc('transition_order_status', {
+    p_order_id: id,
+    p_to: status,
+    p_actor: null,
+    p_reason: null,
+  });
   if (error) {
+    const code = String(error.message ?? '');
+    if (code === 'TRANSITION_NOT_ALLOWED') {
+      return NextResponse.json({ ok: false, error: 'That status change is not allowed.' }, { status: 409 });
+    }
+    if (code === 'ORDER_NOT_FOUND') {
+      return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 });
+    }
     if (process.env.NODE_ENV !== 'production') console.warn(error);
     return NextResponse.json({ ok: false, error: 'Could not update order.' }, { status: 400 });
   }
