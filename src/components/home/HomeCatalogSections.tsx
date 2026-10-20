@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import ProductRail from '@/components/home/ProductRail';
 import { useLanguage } from '@/context/LanguageContext';
-import { RETAIL_CHILD_CHIPS, productMatchesCanonicalParent } from '@/lib/catalog/retailBrowsing';
+import { RETAIL_CHILD_CHIPS, RETAIL_PARENT_NAV, productMatchesCanonicalChild, productMatchesCanonicalParent } from '@/lib/catalog/retailBrowsing';
 import { publicBrandLabel } from '@/lib/brandDisplay';
 import type { Product } from '@/types';
 
@@ -28,17 +28,16 @@ export default function HomeCatalogSections({ products }: { products: Product[] 
     // A. categories with real counts (child shelves of each department)
     const tiles = new Map<string, { labelEn: string; labelAr: string; href: string; count: number }>();
     for (const p of pool) {
-      const parentSlug = p.categorySlug && RETAIL_CHILD_CHIPS[p.categorySlug] ? p.categorySlug : null;
-      const sub = (p.subcategory || p.category || '').trim();
-      if (!parentSlug || !sub) continue;
-      const chip = RETAIL_CHILD_CHIPS[parentSlug].find((c) => c.labelEn === sub);
+      const parent = RETAIL_PARENT_NAV.find(({ slug }) => productMatchesCanonicalParent(p, slug));
+      if (!parent) continue;
+      const chip = RETAIL_CHILD_CHIPS[parent.slug].find((c) => productMatchesCanonicalChild(p, parent.slug, c.slug));
       if (!chip) continue;
-      const key = `${parentSlug}/${chip.slug}`;
+      const key = `${parent.slug}/${chip.slug}`;
       const cur = tiles.get(key);
       if (cur) cur.count += 1;
-      else tiles.set(key, { labelEn: chip.labelEn, labelAr: chip.labelAr ?? chip.labelEn, href: `/products?category=${parentSlug}&child=${chip.slug}`, count: 1 });
+      else tiles.set(key, { labelEn: chip.labelEn, labelAr: chip.labelAr ?? chip.labelEn, href: `/products?category=${parent.slug}&child=${chip.slug}`, count: 1 });
     }
-    const categories = Array.from(tiles.values()).sort((a, b) => b.count - a.count || a.labelEn.localeCompare(b.labelEn)).slice(0, 8);
+    const categories = Array.from(tiles.values()).sort((a, b) => b.count - a.count || a.labelEn.localeCompare(b.labelEn));
 
     const featured = pool.filter((p) => p.featuredHomepage || p.isFeatured).sort(priceFirst).slice(0, MAX_RAIL);
     const personal = pool.filter((p) => productMatchesCanonicalParent(p, 'personal-care')).sort(priceFirst).slice(0, MAX_RAIL);
@@ -63,7 +62,12 @@ export default function HomeCatalogSections({ products }: { products: Product[] 
       {data.categories.length > 0 && (
         <section className="store-section border-b border-store-divider bg-white py-10 md:py-12">
           <div className="container-main">
-            <h2 className="section-heading mb-5">{ar ? 'تسوق حسب القسم' : 'Shop by category'}</h2>
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <h2 className="section-heading">{ar ? 'تسوق حسب القسم' : 'Shop by category'}</h2>
+              <Link href="/products" className="shrink-0 text-sm font-semibold text-store-navy underline underline-offset-4">
+                {ar ? 'عرض كل المنتجات' : 'View all products'}
+              </Link>
+            </div>
             <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {data.categories.map((c) => (
                 <li key={c.href}>

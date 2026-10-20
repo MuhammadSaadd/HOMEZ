@@ -18,8 +18,8 @@ export const RETAIL_PARENT_NAV: { slug: ParentShelfSlug; labelEn: string; labelA
   { slug: 'spare-parts', labelEn: 'Spare Parts', labelAr: 'قطع الغيار' },
 ];
 
-/** Storefront sidebar: deprecated / removed shelves stay out of shopper navigation */
-export const STOREFRONT_PARENT_NAV = RETAIL_PARENT_NAV.filter((d) => d.slug !== 'health-care');
+/** Empty departments are hidden by the storefront's live product counts. */
+export const STOREFRONT_PARENT_NAV = RETAIL_PARENT_NAV;
 
 export type RetailChildChip = { slug: string; labelEn: string; labelAr: string };
 
@@ -56,6 +56,14 @@ const PUBLIC_CHILD_LABELS_BY_PARENT: Partial<Record<ParentShelfSlug, readonly st
     'Food Preparation',
     'Grills',
     'Fryers',
+    'Sandwich Makers',
+    'Waffle Makers',
+    'Juicers',
+    'Meat Grinders',
+    'Water Dispensers',
+    'Toasters',
+    'Rice Cookers',
+    'Kitchen Machines',
   ],
   'small-appliances': [
     'Vacuum Cleaners',
@@ -76,6 +84,9 @@ const PUBLIC_CHILD_LABELS_BY_PARENT: Partial<Record<ParentShelfSlug, readonly st
     'Epilators',
     'IPL Devices',
     'Grooming Kits',
+    'Men Grooming',
+    'Women Personal Care',
+    'Oral Care',
   ],
   'health-care': [
     'Blood Pressure Monitors',
