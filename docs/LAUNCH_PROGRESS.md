@@ -69,3 +69,10 @@ Project `imzone-store` (Adam's account) owns imzoneonline.com; production deploy
 - Verified on production: `tests/live/verify-staff.mjs` 19/19; `tests/live/verify-order-flow.mjs` 9/9 (COD order, idempotent repeat, stock 15->14, owner sees customer details, total price+90, cancel restores once, 2nd cancel 409); test rows purged with supabase/ops/purge_test_orders.sql; stock back to 15 for all priced products. Contact form lands in admin Contacts (owner sees it). Image upload owner OK / moderator 403.
 - Emergency stop: supabase/ops/disable_ordering.sql + remove the two NEXT_PUBLIC flags + redeploy. Rollback deployment: `dpl_CNJHDSk17pjjBgNsYyxbrYLL9WJZ`.
 - Images still 0: Codex manifest has 20 exact-model candidates, all `not_cleared`; no licensed source, so nothing uploaded.
+
+## Final client-ready release (2026-10-20)
+- Contact info (address, 01101121118, WhatsApp) site-wide; 21 of 22 approved prices applied (Dual Boiler excluded as a variant exception); the 21 newly priced SKUs are stock 0 (price visible, not purchasable) until the client confirms availability.
+- Mobile-first homepage, typographic no-photo product cards, upload optimisation (sharp, WebP, max 1600px).
+- Admin login: generic flood ceiling raised to 60/15 min; failed-password throttle (5 fails/15 min/IP) unchanged. Live login tests refuse production unless ALLOW_PROD_LOGIN=1; run them against a local `next start` (BASE=http://localhost:3101).
+- Verified (local prod build, live DB): staff/role tests 18/19 (the one miss is the hidden-path check, which only applies on the real domain), COD order flow 9/9. Test orders purged.
+- Staff passwords were issued once in chat; both accounts should change them at /control-room-8fj3k92jd/account.
