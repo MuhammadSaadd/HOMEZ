@@ -3,7 +3,12 @@ import * as cheerio from 'cheerio';
 import { spawnSync } from 'node:child_process';
 
 const base = process.argv[2];
-if (!base || !/^https:\/\//.test(base)) throw new Error('Pass an HTTPS deployment URL.');
+const quick = process.argv.includes('--quick');
+const target = base && new URL(base);
+if (!target || target.origin !== base || target.protocol !== 'https:' ||
+    !(/^[a-z0-9-]+\.vercel\.app$/i.test(target.hostname) || target.hostname === 'imzoneonline.com')) {
+  throw new Error('Pass a plain HTTPS URL for the imzoneonline.com site or its Vercel deployment.');
+}
 function request(path, options = []) {
   if (!/^\/[a-zA-Z0-9/?=&-]*$/.test(path)) throw new Error(`Unsafe request path: ${path}`);
   const args = ['curl', `"${path}"`, '--deployment', base, '--', '--silent', '--user-agent', 'Mozilla/5.0-homeX-launch-smoke',
@@ -28,6 +33,11 @@ console.log(JSON.stringify({ title: $('title').text(), productLinks: $('a[href^=
   categoryLinks: categoryLinks.length, heading: $('h2').first().text() }));
 assert(categoryLinks.length === 19, `${categoryLinks.length} populated homepage category links`);
 assert($('a[href="/products"]').length > 0, 'all-products navigation present');
+if (quick) {
+  const bodyText = $('body').text();
+  assert(bodyText.includes('bilingual details and EGP prices where available'), 'homepage describes the current catalog state');
+  assert(!bodyText.includes('Cash on delivery'), 'homepage does not promise disabled COD');
+}
 
 const index = request('/api/storefront/catalog-index');
 assert(index.status === 200, 'catalog index 200');
@@ -35,12 +45,13 @@ const catalog = JSON.parse(index.body);
 assert(catalog.ok && catalog.items.length === 104, `${catalog.items?.length} public catalog entries`);
 const listing = request('/products');
 assert(listing.status === 200, 'complete products page 200');
+if (quick) assert(cheerio.load(listing.body)('body').text().includes('Ordering is currently unavailable.'), 'products page states ordering is unavailable');
 const detail = request(`/products/${catalog.items[0].id}`);
 assert(detail.status === 200, 'public product detail page 200');
-for (const href of categoryLinks) {
-  const response = request(href);
-  assert(response.status === 200, `${href} 200`);
-}
+if (!quick) for (const href of categoryLinks) {
+    const response = request(href);
+    assert(response.status === 200, `${href} 200`);
+  }
 const search = request('/api/storefront/product-search?q=V-001');
 assert(search.status === 200, 'product search 200');
 const admin = request('/api/admin/snapshot');
