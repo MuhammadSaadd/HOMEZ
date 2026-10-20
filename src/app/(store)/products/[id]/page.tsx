@@ -108,6 +108,13 @@ function normalizeVariant(row: VariantRow): ProductVariant {
   };
 }
 
+/** Catalogue text may carry both languages as "English|العربية"; show the active one (single-language text is unchanged). */
+function pickLang(text: string, language: string): string {
+  const i = text.indexOf('|');
+  if (i < 0) return text;
+  return (language === 'ar' ? text.slice(i + 1) : text.slice(0, i)).trim();
+}
+
 export default function ProductDetailPage({ params }: Props) {
   const { addItem } = useCart();
   const { language, t } = useLanguage();
@@ -896,7 +903,7 @@ export default function ProductDetailPage({ params }: Props) {
                       {(product.keyFeatures ?? []).map((line) => (
                         <li key={line} className="flex items-start gap-2">
                           <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-store-navy" aria-hidden />
-                          <span>{line}</span>
+                          <span>{pickLang(line, language)}</span>
                         </li>
                       ))}
                     </ul>
@@ -912,8 +919,8 @@ export default function ProductDetailPage({ params }: Props) {
                     <tbody className="divide-y divide-gray-100">
                       {Object.entries(product.specs).map(([label, value]) => (
                         <tr key={label}>
-                          <td className="w-44 whitespace-nowrap py-3 font-bold text-gray-500">{label}</td>
-                          <td className="py-3 text-gray-900">{value}</td>
+                          <td className="w-44 py-3 font-bold text-gray-500">{pickLang(label, language)}</td>
+                          <td className="py-3 text-gray-900">{pickLang(String(value), language)}</td>
                         </tr>
                       ))}
                     </tbody>
