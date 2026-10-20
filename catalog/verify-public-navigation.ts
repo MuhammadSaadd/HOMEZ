@@ -23,8 +23,10 @@ async function main() {
     const href = `/products?category=${parent.slug}&child=${child.slug}`;
     links.set(href, (links.get(href) || 0) + 1);
   }
+  let productsInCategories = 0;
+  links.forEach((count) => { productsInCategories += count; });
   console.log(JSON.stringify({ public_products: data.length, accessible_category_links: links.size,
-    products_in_categories: [...links.values()].reduce((a, b) => a + b, 0), uncovered }, null, 2));
+    products_in_categories: productsInCategories, uncovered }, null, 2));
   if (uncovered.length) process.exitCode = 1;
 }
 
