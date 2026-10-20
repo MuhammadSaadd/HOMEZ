@@ -957,7 +957,9 @@ export default function ProductDetailPage({ params }: Props) {
               {language === 'ar' ? 'الدفع والاسترجاع' : 'Payment & returns'}
             </h3>
             <ul className="mt-2 space-y-1.5 text-xs text-store-muted">
-              <li>{language === 'ar' ? 'الدفع عند الاستلام.' : 'Cash on delivery.'}</li>
+              <li>{ORDERING_ENABLED
+                ? (language === 'ar' ? 'الدفع عند الاستلام.' : 'Cash on delivery.')
+                : (language === 'ar' ? 'الطلبات غير متاحة حاليًا.' : 'Ordering is currently unavailable.')}</li>
               <li>{language === 'ar' ? 'راجع سياسة الاسترجاع والشروط قبل الطلب.' : 'Check the return policy and terms before ordering.'}</li>
             </ul>
             <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold">

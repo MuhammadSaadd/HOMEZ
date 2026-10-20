@@ -48,9 +48,9 @@ export default function Footer() {
               {ar ? BRAND_TAGLINE.ar : BRAND_TAGLINE.en}
             </p>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/75">
-              {ar
-                ? 'أجهزة منزلية وعناية شخصية بأسعار واضحة بالجنيه المصري، والدفع عند الاستلام.'
-                : 'Home appliances and personal care with clear EGP prices and cash on delivery.'}
+              {ORDERING_ENABLED
+                ? (ar ? 'أجهزة منزلية وعناية شخصية بأسعار بالجنيه المصري، والدفع عند الاستلام.' : 'Home appliances and personal care with EGP prices and cash on delivery.')
+                : (ar ? 'تصفح الأجهزة المنزلية ومنتجات العناية الشخصية، والأسعار بالجنيه المصري حيث تتوفر.' : 'Explore home appliances and personal care, with EGP prices where available.')}
             </p>
           </div>
 

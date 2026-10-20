@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import HomePageClient from '@/app/(store)/HomePageClient';
 import { getCatalogIndexRows, getHomepageSectionRowsServer } from '@/lib/server/catalogIndex';
 import { BRAND_NAME, BRAND_SOCIAL_IMAGE, BRAND_TAGLINE, SITE_URL as SITE } from '@/lib/brand';
+import { ORDERING_ENABLED } from '@/lib/sitePublic';
 
 const TITLE = `${BRAND_NAME} | ${BRAND_TAGLINE.en}`;
-const DESCRIPTION =
-  'Shop home appliances, espresso and capsule machines, and kitchen essentials in Egypt with clear EGP prices and cash on delivery.';
+const DESCRIPTION = ORDERING_ENABLED
+  ? 'Shop home appliances, espresso and capsule machines, and kitchen essentials in Egypt with EGP prices and cash on delivery.'
+  : 'Explore home appliances, espresso and capsule machines, and kitchen essentials in Egypt with bilingual details and EGP prices where available.';
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },

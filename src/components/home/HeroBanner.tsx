@@ -5,6 +5,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import SafeImage from '@/components/ui/SafeImage';
 import { HOMEX_X_PATH } from '@/components/brand/HomexLogo';
 import { BRAND_TAGLINE } from '@/lib/brand';
+import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import { safeHref } from '@/lib/urlSafety';
 
 export type HeroSlide = {
@@ -99,9 +100,13 @@ export default function HeroBanner({ promo }: HeroBannerProps) {
             {ar ? BRAND_TAGLINE.ar : BRAND_TAGLINE.en}
           </h1>
           <p className="mt-5 max-w-[34rem] text-base leading-relaxed text-white/80 md:text-lg">
-            {ar
-              ? 'ماكينات قهوة وأجهزة منزلية ومنتجات عناية وقطع غيار، بأسعار واضحة بالجنيه المصري، والدفع عند الاستلام، ودعم قبل الشراء.'
-              : 'Coffee machines, home appliances, personal care and spare parts, with clear EGP prices, cash on delivery and help before you buy.'}
+            {ORDERING_ENABLED
+              ? (ar
+                  ? 'ماكينات قهوة وأجهزة منزلية ومنتجات عناية وقطع غيار، بأسعار واضحة بالجنيه المصري، والدفع عند الاستلام.'
+                  : 'Coffee machines, home appliances, personal care and spare parts, with EGP prices and cash on delivery.')
+              : (ar
+                  ? 'تصفح ماكينات القهوة والأجهزة المنزلية ومنتجات العناية وقطع الغيار، مع تفاصيل بالعربية والإنجليزية وأسعار بالجنيه المصري حيث تتوفر.'
+                  : 'Explore coffee machines, home appliances, personal care and spare parts, with bilingual details and EGP prices where available.')}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/products" className="btn-accent px-6">

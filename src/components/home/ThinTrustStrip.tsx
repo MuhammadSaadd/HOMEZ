@@ -4,24 +4,25 @@ import type { LucideIcon } from 'lucide-react';
 import { Banknote, CircleDollarSign, HeadphonesIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
+import { CONTACT_FORM_ENABLED, ORDERING_ENABLED } from '@/lib/sitePublic';
 
 type TrustItem = { icon: LucideIcon; label: string; href?: string };
 
-/** Only facts the storefront itself enforces: COD checkout, EGP prices, contact form. */
+/** Show payment and contact claims only while those services are enabled. */
 export default function ThinTrustStrip() {
   const { language } = useLanguage();
   const ar = language === 'ar';
 
   const items: TrustItem[] = ar
     ? [
-        { icon: Banknote, label: 'الدفع عند الاستلام' },
-        { icon: CircleDollarSign, label: 'أسعار واضحة بالجنيه المصري' },
-        { icon: HeadphonesIcon, label: 'دعم قبل الشراء', href: '/contact' },
+        ...(ORDERING_ENABLED ? [{ icon: Banknote, label: 'الدفع عند الاستلام' }] : []),
+        { icon: CircleDollarSign, label: 'الأسعار المتاحة بالجنيه المصري' },
+        ...(CONTACT_FORM_ENABLED ? [{ icon: HeadphonesIcon, label: 'دعم قبل الشراء', href: '/contact' }] : []),
       ]
     : [
-        { icon: Banknote, label: 'Cash on delivery' },
-        { icon: CircleDollarSign, label: 'Clear EGP pricing' },
-        { icon: HeadphonesIcon, label: 'Help before you buy', href: '/contact' },
+        ...(ORDERING_ENABLED ? [{ icon: Banknote, label: 'Cash on delivery' }] : []),
+        { icon: CircleDollarSign, label: 'Available prices in EGP' },
+        ...(CONTACT_FORM_ENABLED ? [{ icon: HeadphonesIcon, label: 'Help before you buy', href: '/contact' }] : []),
       ];
 
   return (

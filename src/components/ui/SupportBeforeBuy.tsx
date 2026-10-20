@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { HelpCircle, MessageCircle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
+import { CONTACT_FORM_ENABLED, STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 
 type Variant = 'compact' | 'prominent';
 
@@ -13,6 +13,7 @@ export default function SupportBeforeBuy({ variant = 'compact' }: { variant?: Va
   const phoneHref = storePhoneHref();
   const hasPhone = Boolean(STORE_PHONE_DISPLAY && phoneHref);
   const hasWa = Boolean(WHATSAPP_CHAT_URL);
+  if (!hasPhone && !hasWa && !STORE_EMAIL_DISPLAY && !CONTACT_FORM_ENABLED) return null;
 
   const title = ar ? 'توافق وتأكيد قبل الشراء' : 'Fit check before you buy';
   const body = ar

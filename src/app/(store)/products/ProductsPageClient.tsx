@@ -36,6 +36,7 @@ import {
   smartSortProducts,
 } from '@/lib/homepageMerchandising';
 import { sanitizeProductForPublic } from '@/lib/productSanitize';
+import { ORDERING_ENABLED } from '@/lib/sitePublic';
 
 function storefrontBrandDisplay(b: string | undefined | null): string {
   return publicBrandLabel(b);
@@ -964,7 +965,9 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
                       </p>
                     )}
                     <p className="mt-2 max-w-2xl text-xs font-medium text-store-muted md:text-sm">
-                      {ar ? 'الأسعار بالجنيه المصري، والدفع عند الاستلام.' : 'Prices in EGP. Cash on delivery.'}
+                      {ORDERING_ENABLED
+                        ? (ar ? 'الأسعار بالجنيه المصري، والدفع عند الاستلام.' : 'Prices in EGP. Cash on delivery.')
+                        : (ar ? 'الأسعار المتاحة بالجنيه المصري. الطلبات غير متاحة حاليًا.' : 'Available prices are in EGP. Ordering is currently unavailable.')}
                     </p>
                     {!activeCategory?.description?.trim() && !activeCategory?.descriptionAr?.trim() && selectedCategory === 'all' && (
                       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-store-muted">
