@@ -40,6 +40,7 @@ const objectSize = (value) => value && typeof value === 'object' ? Object.keys(v
     public_priced: priced.length,
     public_unpriced: publicRows.length - priced.length,
     drafts: rows.length - publicRows.length,
+    public_structured_specs: publicRows.filter((row) => objectSize(row.specs) > 0 || objectSize(row.specifications) > 0).length,
     public_complete_specs: publicRows.filter(completeSpecs).length,
     public_bilingual_descriptions: publicRows.filter(bilingual).length,
     public_primary_images: publicRows.filter((row) => present(row.image) || present(row.image_url) || (byProduct.get(row.id) || []).some((image) => image.sort_order === 0)).length,
