@@ -69,6 +69,9 @@ export async function adminApiJson<T = unknown>(url: string, init?: RequestInit)
     throw new Error('Invalid server response.');
   }
 
+  if (res.status === 403) {
+    throw new Error('You do not have permission to do this. Ask the owner.');
+  }
   if (!res.ok) {
     const msg = typeof data === 'object' && data && 'error' in data && typeof (data as { error?: string }).error === 'string'
       ? (data as { error: string }).error
