@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
+import { STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 import SafeImage from '@/components/ui/SafeImage';
 import { HOMEX_X_PATH } from '@/components/brand/HomexLogo';
 import { BRAND_TAGLINE } from '@/lib/brand';
@@ -88,7 +89,7 @@ export default function HeroBanner({ promo }: HeroBannerProps) {
         ))}
       </svg>
 
-      <div className="container-main grid items-center py-14 md:min-h-[min(72vh,620px)] md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:py-20">
+      <div className="container-main grid items-center py-10 md:min-h-[min(72vh,620px)] md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:py-20">
         <div className="max-w-xl">
           <p className="text-sm font-semibold tracking-[0.14em] text-homex-terracotta-soft">
             {ar ? 'أجهزة منزلية في مصر' : 'Home appliances in Egypt'}
@@ -119,6 +120,17 @@ export default function HeroBanner({ promo }: HeroBannerProps) {
               {ar ? 'تصفح الأقسام' : 'Browse categories'}
             </Link>
           </div>
+
+          {(STORE_PHONE_DISPLAY || WHATSAPP_CHAT_URL) && (
+            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/80">
+              {STORE_PHONE_DISPLAY && storePhoneHref() && (
+                <li><a href={storePhoneHref()!} className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold hover:text-white" dir="ltr">{STORE_PHONE_DISPLAY}</a></li>
+              )}
+              {WHATSAPP_CHAT_URL && (
+                <li><a href={WHATSAPP_CHAT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold hover:text-white">{ar ? 'واتساب' : 'WhatsApp'}</a></li>
+              )}
+            </ul>
+          )}
 
           {promoEnabled && promo ? (
             <Link

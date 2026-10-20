@@ -2,13 +2,13 @@
 
 import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import Link from 'next/link';
-import { Mail, MessageCircle, Phone } from 'lucide-react';
+import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { RETAIL_DEPARTMENTS } from '@/lib/retailNav';
 import { useDepartmentAvailability, visibleDepartments } from '@/lib/departmentAvailability';
 import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
 import HomexLogo, { HomexSymbol } from '@/components/brand/HomexLogo';
-import { STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
+import { STORE_ADDRESS_AR, STORE_ADDRESS_EN, STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 
 export default function Footer() {
   const { language, t } = useLanguage();
@@ -90,6 +90,10 @@ export default function Footer() {
                     <a href={WHATSAPP_CHAT_URL} className="hover:text-white" rel="noopener noreferrer" target="_blank">WhatsApp</a>
                   </li>
                 ) : null}
+                <li className="flex items-start gap-2">
+                  <MapPin size={15} className="mt-0.5 shrink-0 text-homex-terracotta-soft" aria-hidden />
+                  <span>{ar ? STORE_ADDRESS_AR : STORE_ADDRESS_EN}</span>
+                </li>
                 {STORE_EMAIL_DISPLAY ? (
                   <li className="flex items-center gap-2">
                     <Mail size={15} className="shrink-0 text-homex-terracotta-soft" aria-hidden />

@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import sharp from 'sharp';
 import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { rejectAdminMutationIfInvalid } from '@/lib/server/adminMutationGuard';
 import { assertMultipartBodySize } from '@/lib/server/httpJson';
@@ -56,16 +57,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Product image must be between 1 byte and 5 MB' }, { status: 400 });
   }
 
-  const bytes = Buffer.from(await file.arrayBuffer());
+  const original = Buffer.from(await file.arrayBuffer());
+  let bytes: Buffer = original;
 
-  const sniffed = sniffRaster(bytes);
+  const sniffed = sniffRaster(original);
   if (!sniffed) {
     return NextResponse.json({ ok: false, error: 'Only JPEG, PNG, or WebP images are accepted' }, { status: 400 });
   }
 
+  // Optimise: auto-rotate, cap at 1600px, re-encode as WebP (falls back to the validated original if encoding fails).
+  let outType: 'jpeg' | 'png' | 'webp' = sniffed;
+  try {
+    bytes = await sharp(original).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    outType = 'webp';
+  } catch {
+    bytes = original;
+  }
+
   const category = safeSegment(categoryRaw) || 'uncategorized';
   const filenameStem = filenameRaw.replace(/\.(webp|jpe?g|png)$/i, '');
-  const ext = sniffed === 'jpeg' ? 'jpg' : sniffed === 'png' ? 'png' : 'webp';
+  const ext = outType === 'jpeg' ? 'jpg' : outType === 'png' ? 'png' : 'webp';
   const filename = `${safeSegment(filenameStem) || 'product-image'}.${ext}`;
   const objectPath = `${category}/${filename}`;
   let admin;
@@ -74,7 +85,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ ok: false, error: 'Server configuration error.' }, { status: 500 });
   }
-  const contentType = sniffed === 'jpeg' ? 'image/jpeg' : sniffed === 'png' ? 'image/png' : 'image/webp';
+  const contentType = outType === 'jpeg' ? 'image/jpeg' : outType === 'png' ? 'image/png' : 'image/webp';
   const { error: upErr } = await admin.storage.from('product-media').upload(objectPath, bytes, {
     contentType, upsert: true, cacheControl: '31536000',
   });

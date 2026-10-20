@@ -5,10 +5,10 @@ import { useMemo } from 'react';
 import ProductRail from '@/components/home/ProductRail';
 import { useLanguage } from '@/context/LanguageContext';
 import { RETAIL_CHILD_CHIPS, RETAIL_PARENT_NAV, productMatchesCanonicalChild, productMatchesCanonicalParent } from '@/lib/catalog/retailBrowsing';
-import { publicBrandLabel } from '@/lib/brandDisplay';
 import type { Product } from '@/types';
 
 const MAX_RAIL = 8;
+const POPULAR_COUNT = 8;
 const DAY_MS = 86_400_000;
 
 /**
@@ -45,8 +45,7 @@ export default function HomeCatalogSections({ products }: { products: Product[] 
       .filter((p) => ['small-appliances', 'kitchen-appliances', 'coffee-machines'].some((s) => productMatchesCanonicalParent(p, s)))
       .sort(priceFirst)
       .slice(0, MAX_RAIL);
-    const vgr = pool.filter((p) => publicBrandLabel(p.brand).toLowerCase() === 'vgr').sort(priceFirst).slice(0, MAX_RAIL);
-
+    
     // New arrivals only when publication dates genuinely differ (a bulk import shares one timestamp).
     const dated = pool.filter((p) => p.createdAt && !Number.isNaN(Date.parse(p.createdAt)));
     const times = dated.map((p) => Date.parse(p.createdAt as string));
@@ -54,30 +53,48 @@ export default function HomeCatalogSections({ products }: { products: Product[] 
     const arrivals = spread > DAY_MS
       ? dated.sort((a, b) => Date.parse(b.createdAt as string) - Date.parse(a.createdAt as string)).slice(0, MAX_RAIL)
       : [];
-    return { categories, featured, personal, appliances, vgr, arrivals };
+    return { categories, featured, personal, appliances, arrivals };
   }, [products]);
 
   return (
     <>
       {data.categories.length > 0 && (
-        <section className="store-section border-b border-store-divider bg-white py-10 md:py-12">
+        <section className="store-section border-b border-store-divider bg-white py-8 md:py-10" aria-labelledby="popular-categories">
           <div className="container-main">
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <h2 className="section-heading">{ar ? 'تسوق حسب القسم' : 'Shop by category'}</h2>
+            <div className="mb-4 flex items-end justify-between gap-4">
+              <h2 id="popular-categories" className="section-heading">{ar ? 'الأكثر تصفحًا' : 'Popular categories'}</h2>
               <Link href="/products" className="shrink-0 text-sm font-semibold text-store-navy underline underline-offset-4">
-                {ar ? 'عرض كل المنتجات' : 'View all products'}
+                {ar ? 'كل المنتجات' : 'All products'}
               </Link>
             </div>
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {data.categories.map((c) => (
-                <li key={c.href}>
-                  <Link href={c.href} className="flex min-h-[64px] items-center justify-between gap-2 rounded-xl border border-store-divider bg-ivory-50 px-4 py-3 text-sm font-semibold text-store-navy transition-colors hover:border-store-navy/40">
+            <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
+              {data.categories.slice(0, POPULAR_COUNT).map((c) => (
+                <li key={c.href} className="shrink-0">
+                  <Link href={c.href} className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-store-divider bg-ivory-50 px-4 text-sm font-semibold text-store-navy transition-colors hover:border-store-navy/40">
                     <span>{ar ? c.labelAr : c.labelEn}</span>
-                    <span className="text-xs font-medium text-store-muted" dir="ltr">{c.count}</span>
+                    <span className="text-xs font-medium text-homex-terracotta" dir="ltr">{c.count}</span>
                   </Link>
                 </li>
               ))}
             </ul>
+            {data.categories.length > POPULAR_COUNT && (
+              <details className="group mt-4 rounded-xl border border-store-divider bg-ivory-50">
+                <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold text-store-navy [&::-webkit-details-marker]:hidden">
+                  <span>{ar ? `عرض كل الأقسام (${data.categories.length})` : `View all categories (${data.categories.length})`}</span>
+                  <span aria-hidden className="text-lg leading-none transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-store-divider px-4 py-3 md:grid-cols-4">
+                  {data.categories.map((c) => (
+                    <li key={c.href}>
+                      <Link href={c.href} className="flex min-h-[40px] items-center justify-between gap-2 text-sm text-store-navy hover:text-homex-terracotta">
+                        <span>{ar ? c.labelAr : c.labelEn}</span>
+                        <span className="text-xs text-store-muted" dir="ltr">{c.count}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         </section>
       )}
@@ -88,10 +105,7 @@ export default function HomeCatalogSections({ products }: { products: Product[] 
         <ProductRail title="Personal care essentials" titleAr="أساسيات العناية الشخصية" products={data.personal} tone="white" viewAllHref="/products?category=personal-care" imageLoading="lazy" />
       )}
       {data.appliances.length > 0 && (
-        <ProductRail title="Shop small appliances" titleAr="تسوق الأجهزة الصغيرة" products={data.appliances} tone="ivory" viewAllHref="/products?category=small-appliances" imageLoading="lazy" />
-      )}
-      {data.vgr.length > 0 && (
-        <ProductRail title="Explore VGR" titleAr="اكتشف VGR" products={data.vgr} tone="white" viewAllHref="/products?brand=VGR" imageLoading="lazy" />
+        <ProductRail title="Kitchen, coffee and small appliances" titleAr="المطبخ والقهوة والأجهزة الصغيرة" products={data.appliances} tone="ivory" viewAllHref="/products?category=small-appliances" imageLoading="lazy" />
       )}
       {data.arrivals.length > 0 && (
         <ProductRail title="New arrivals" titleAr="وصل حديثًا" products={data.arrivals} tone="ivory" viewAllHref="/products" imageLoading="lazy" />

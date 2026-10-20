@@ -6,10 +6,10 @@ function clean(v: string | undefined): string {
 }
 
 /** Egyptian mobile digits for display, e.g. 01xxxxxxxx | set NEXT_PUBLIC_STORE_PHONE in .env.local */
-export const STORE_PHONE_DISPLAY = clean(process.env.NEXT_PUBLIC_STORE_PHONE);
+export const STORE_PHONE_DISPLAY = clean(process.env.NEXT_PUBLIC_STORE_PHONE) || '01101121118'; // client-confirmed: works for calls and WhatsApp
 
 /** Full HTTPS link to WhatsApp chat, e.g. https://wa.me/20xxxx | set NEXT_PUBLIC_WHATSAPP_URL */
-export const WHATSAPP_CHAT_URL = clean(process.env.NEXT_PUBLIC_WHATSAPP_URL);
+export const WHATSAPP_CHAT_URL = clean(process.env.NEXT_PUBLIC_WHATSAPP_URL) || 'https://wa.me/201101121118';
 
 /** Public support email — shown only when set */
 export const STORE_EMAIL_DISPLAY = clean(process.env.NEXT_PUBLIC_STORE_EMAIL);
@@ -29,3 +29,7 @@ export const ORDERING_ENABLED = clean(process.env.NEXT_PUBLIC_ORDERING_ENABLED) 
 
 /** Contact form is shown only when submissions go to a monitored destination. */
 export const CONTACT_FORM_ENABLED = clean(process.env.NEXT_PUBLIC_CONTACT_FORM_ENABLED) === 'true';
+
+/** Client-supplied business address ("125" is the building number, not a charge). */
+export const STORE_ADDRESS_AR = '125، تعاونيات سموحة، الإسكندرية';
+export const STORE_ADDRESS_EN = '125, Taawoneyat Smouha, Alexandria, Egypt';

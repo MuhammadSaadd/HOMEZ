@@ -7,7 +7,6 @@ import Link from 'next/link';
 import { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
-import SafeImage from '@/components/ui/SafeImage';
 import ProductImage from '@/components/ui/ProductImage';
 import { formatPrice } from '@/lib/format';
 import { publicBrandLabel } from '@/lib/brandDisplay';
@@ -45,7 +44,8 @@ function CardImage({
   imagePriority?: boolean;
   placeholderLabel: string;
 }) {
-  const h = compact ? 'h-48 md:h-52' : 'h-64 md:h-72';
+  const h = product.imageUrl ? (compact ? 'h-48 md:h-52' : 'h-64 md:h-72') : (compact ? 'h-36 md:h-44' : 'h-44 md:h-52');
+  const brandLabel = publicBrandLabel(product.brand);
   const second = product.images?.[1];
   // The hover image is only requested for mouse users, and only once they hover.
   const [wantSecond, setWantSecond] = useState(false);
@@ -81,9 +81,13 @@ function CardImage({
           </div>
         </div>
       ) : (
-        <div className="absolute inset-4 flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-store-divider/80 bg-white">
-          <SafeImage src="" alt={alt} className="h-full w-full max-h-[150px] object-contain" placeholderVariant="default" />
-          <span className="text-xs font-semibold text-store-muted">{placeholderLabel}</span>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#EFE9E0] to-[#E4DCCF] px-4 text-center" role="img" aria-label={alt}>
+          {brandLabel ? <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-homex-terracotta">{brandLabel}</span> : null}
+          <span className="line-clamp-2 font-display text-lg font-extrabold leading-tight tracking-tight text-store-navy md:text-xl" dir="ltr">
+            {product.model || alt}
+          </span>
+          <span aria-hidden className="h-px w-8 bg-homex-terracotta/60" />
+          <span className="text-[11px] font-medium text-store-muted">{placeholderLabel}</span>
         </div>
       )}
     </div>
@@ -168,7 +172,7 @@ export default function ProductCard({
         className={`group relative flex h-full flex-col overflow-hidden rounded-xl border border-store-divider bg-white transition-[box-shadow,border-color] duration-200 hover:border-store-navy/25 hover:shadow-card-hover ${justAdded ? 'animate-card-added-ring' : ''}`}
       >
         <Link href={`/products/${product.id}`} className="relative block overflow-hidden bg-ivory-50" tabIndex={-1} aria-hidden>
-          <CardImage product={product} alt={name} compact={compact} imageLoading={imageLoading} imagePriority={imagePriority} placeholderLabel={ar ? 'الصورة غير متوفرة بعد' : 'Image not available yet'} />
+          <CardImage product={product} alt={name} compact={compact} imageLoading={imageLoading} imagePriority={imagePriority} placeholderLabel={ar ? 'الصورة قريبًا' : 'Photo coming soon'} />
 
           {!isAvail && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/85">

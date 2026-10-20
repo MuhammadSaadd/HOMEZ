@@ -22,8 +22,8 @@ export default function PremiumPromiseSection() {
       ];
 
   return (
-    <section className="store-section homex-surface border-y border-store-divider py-12 md:py-16" aria-labelledby="promise-title">
-      <div className="container-main grid gap-10 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-start">
+    <section className="store-section homex-surface border-y border-store-divider py-8 md:py-14" aria-labelledby="promise-title">
+      <div className="container-main grid gap-6 md:gap-10 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-start">
         <div>
           <h2 id="promise-title" className="section-heading max-w-md">
             {ar ? 'طريقك إلى بيت أفضل، بخطوات أبسط.' : 'The journey to a better home, made simpler.'}
@@ -44,10 +44,10 @@ export default function PremiumPromiseSection() {
         </div>
         <ul className="grid gap-px overflow-hidden rounded-xl border border-store-divider bg-store-divider sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
           {points.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="bg-ivory-50 p-5">
-              <Icon size={20} className="text-homex-terracotta" strokeWidth={1.75} aria-hidden />
-              <p className="mt-3 font-semibold text-store-navy">{title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-store-muted">{text}</p>
+            <li key={title} className="flex gap-3 bg-ivory-50 p-4 md:block md:p-5">
+              <Icon size={20} className="mt-0.5 shrink-0 text-homex-terracotta md:mt-0" strokeWidth={1.75} aria-hidden />
+              <div><p className="font-semibold text-store-navy md:mt-3">{title}</p>
+              <p className="mt-0.5 text-sm leading-relaxed text-store-muted">{text}</p></div>
             </li>
           ))}
         </ul>

@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Phone, Mail, MessageSquare, Send, CheckCircle } from 'lucide-react';
+import { ChevronRight, MapPin, Phone, Mail, MessageSquare, Send, CheckCircle } from 'lucide-react';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
-import { CONTACT_FORM_ENABLED, STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
+import { STORE_ADDRESS_AR, STORE_ADDRESS_EN, CONTACT_FORM_ENABLED, STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 import { useLanguage } from '@/context/LanguageContext';
 export default function ContactPage() {
   const { language, t } = useLanguage();
@@ -118,12 +118,21 @@ export default function ContactPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="mb-1 text-sm font-semibold text-gray-900">WhatsApp</p>
-                  <a href={WHATSAPP_CHAT_URL} className="text-sm text-gray-600 hover:text-brand-600">
+                  <a href={WHATSAPP_CHAT_URL} target="_blank" rel="noopener noreferrer" className="text-sm text-gray-600 hover:text-brand-600">
                     {ar ? 'افتح المحادثة' : 'Open chat'}
                   </a>
                 </div>
               </div>
             )}
+            <div className="card flex gap-4 p-4 text-start">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50">
+                <MapPin size={20} className="text-amber-700" />
+              </div>
+              <div className="min-w-0">
+                <p className="mb-1 text-sm font-semibold text-gray-900">{ar ? 'العنوان' : 'Address'}</p>
+                <p className="text-sm text-gray-600">{ar ? STORE_ADDRESS_AR : STORE_ADDRESS_EN}</p>
+              </div>
+            </div>
             {STORE_EMAIL_DISPLAY && (
               <div className="card flex gap-4 p-4 text-start">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50">
