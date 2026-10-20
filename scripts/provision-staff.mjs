@@ -6,8 +6,18 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
 import readline from 'node:readline';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const [kind, usernameRaw] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+// Optional: --random-to <file> generates a 32-char random password (crypto.randomBytes) instead of prompting, and writes
+// {username,password} JSON to <file>, which must be OUTSIDE this repository. The password is never printed or passed as an argument.
+const rtIdx = argv.indexOf('--random-to');
+const randomTo = rtIdx >= 0 ? path.resolve(argv[rtIdx + 1] || '') : null;
+if (rtIdx >= 0) argv.splice(rtIdx, 2);
+const relOut = randomTo ? path.relative(process.cwd(), randomTo) : '';
+if (randomTo && relOut && !path.isAbsolute(relOut) && !relOut.startsWith('..')) { console.error('--random-to must point outside the repository'); process.exit(2); }
+const [kind, usernameRaw] = argv;
 const MOD_CAPS = ['catalog.read', 'orders.read', 'customer_pii.read', 'inventory.adjust'];
 // Usernames are stored without spaces ("admin 123" -> "admin123"); the login form applies the same normalisation.
 const username = (usernameRaw || '').toLowerCase().replace(/\s+/g, '');
@@ -25,8 +35,12 @@ function ask(q) {
     rl.question(q, (a) => { rl.close(); resolve(a); });
   });
 }
-const pw = await ask('Password (min 12 chars): ');
-const pw2 = await ask('Repeat password: ');
+let pw;
+let pw2;
+if (randomTo) { pw = randomBytes(24).toString('base64url'); pw2 = pw; } else {
+  pw = await ask('Password (min 12 chars): ');
+  pw2 = await ask('Repeat password: ');
+}
 if (pw !== pw2 || pw.length < 12) { console.error('Passwords differ or are shorter than 12 characters. Nothing changed.'); process.exit(1); }
 
 const sb = createClient(url, key, { auth: { persistSession: false } });
@@ -55,4 +69,10 @@ const login = await anon.auth.signInWithPassword({ email: au.user.email, passwor
 if (login.error || login.data.user?.id !== uid) { console.error('WARNING: account created but the password self-test FAILED.'); process.exit(1); }
 await anon.auth.signOut();
 console.log(`Authentication self-test passed for ${username}.`);
+if (randomTo) {
+  let all = {};
+  try { all = JSON.parse(fs.readFileSync(randomTo, 'utf8')); } catch { /* new file */ }
+  all[username] = pw;
+  fs.writeFileSync(randomTo, JSON.stringify(all), { mode: 0o600 });
+}
 console.log(`OK: ${kind} account "${username}" is ready. Sign in at the admin login with that username and the password you just typed.`);

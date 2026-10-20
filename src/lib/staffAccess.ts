@@ -67,6 +67,7 @@ export function staffMayAccess(staff: StaffContext, method: string, pathname: st
   if (staff.role === 'owner') return true;
   const seg = pathname.replace(/^\/api\/admin\/?/, '').split('/')[0] ?? '';
   const m = method.toUpperCase();
+  if (m === 'POST' && pathname === '/api/admin/account/password') return true; // own password only (route re-verifies current password)
   if (m === 'POST' && pathname === '/api/admin/inventory/adjust') return staff.caps.includes('inventory.adjust');
   if (m !== 'GET' && m !== 'HEAD') return false;
   if (seg === 'health') return false;
