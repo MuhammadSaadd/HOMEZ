@@ -3,7 +3,9 @@
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
-const BASE = process.env.BASE || 'https://imzoneonline.com';
+const BASE = process.env.BASE;
+if (!BASE) { console.error('Set BASE (a local production server, e.g. http://localhost:3101). Production login shares the client IP limiter (5/15 min) and would lock out the owner; to override set ALLOW_PROD_LOGIN=1 with BASE=https://imzoneonline.com.'); process.exit(2); }
+if (/imzoneonline.com/.test(BASE) && process.env.ALLOW_PROD_LOGIN !== '1') { console.error('Refusing to log in to production without ALLOW_PROD_LOGIN=1.'); process.exit(2); }
 const ADMIN = process.env.ADMIN_PATH || '/control-room-8fj3k92jd';
 const pw = JSON.parse(fs.readFileSync(process.env.STAFF_FILE, 'utf8'));
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
@@ -41,7 +43,7 @@ ok((await api(o.cookie, 'GET', '/api/admin/health')).status === 200, 'owner diag
 
 // use a DRAFT product so nothing public changes
 const { data: dp } = await sb.from('products').select('id,price,stock').eq('is_active', false).not('price', 'is', null).limit(1).single();
-const { data: pubp } = await sb.from('products').select('id,stock').eq('is_active', true).gt('price', 0).limit(1).single();
+const { data: pubp } = await sb.from('products').select('id,stock').eq('is_active', true).gt('price', 0).gt('stock', 0).limit(1).single();
 ok((await api(m.cookie, 'PATCH', `/api/admin/products/${dp.id}`, { price: 1 })).status === 403, 'moderator cannot edit prices');
 ok((await api(m.cookie, 'PATCH', `/api/admin/products/${dp.id}`, { is_active: true })).status === 403, 'moderator cannot publish');
 ok((await api(m.cookie, 'DELETE', `/api/admin/products/${dp.id}`)).status === 403, 'moderator cannot delete');

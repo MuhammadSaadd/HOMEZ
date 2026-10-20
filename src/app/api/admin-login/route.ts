@@ -24,7 +24,9 @@ export async function POST(request: NextRequest) {
   const guard = guardRateLimitedApi(request, {
     routeName: 'admin-login',
     keyPrefix: 'admin-login-post',
-    maxPerWindow: 5,
+    // Flood ceiling only. Brute-force protection is the failed-attempt throttle in adminLoginRateLimit (5 fails / 15 min / IP,
+    // with escalating delays), so legitimate sign-ins must not exhaust this budget.
+    maxPerWindow: 60,
     windowMs: 15 * 60 * 1000,
     message: SIGNIN_RATE,
   });

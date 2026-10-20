@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
-const BASE = process.env.BASE || 'https://imzoneonline.com';
+const BASE = process.env.BASE;
+if (!BASE) { console.error('Set BASE (a local production server, e.g. http://localhost:3101). Production login shares the client IP limiter (5/15 min) and would lock out the owner; to override set ALLOW_PROD_LOGIN=1 with BASE=https://imzoneonline.com.'); process.exit(2); }
+if (/imzoneonline.com/.test(BASE) && process.env.ALLOW_PROD_LOGIN !== '1') { console.error('Refusing to log in to production without ALLOW_PROD_LOGIN=1.'); process.exit(2); }
 const pw = JSON.parse(fs.readFileSync(process.env.STAFF_FILE, 'utf8'));
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const UA = { 'user-agent': 'Mozilla/5.0 homeX-verify' };
