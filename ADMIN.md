@@ -1,4 +1,4 @@
-# IM ZONE Security Administration
+# homeX Security Administration
 
 This document describes the production security model and operational runbooks. It must never contain real secrets.
 
@@ -113,7 +113,7 @@ Folders created or changed by this security runbook:
 - Confirm storefront code does not rely on inactive/unapproved products or source/import fields.
 - Confirm checkout/contact/account order APIs work through server routes.
 - Review `supabase/security/02_rls_manual_apply.sql` with a Supabase owner.
-- Review `ADMIN/supabasecopy.md` section by section; it is a copy/paste runbook, not an automatic migration.
+- Schema history lives in `supabase/migrations` (apply in order); RLS diagnostics and smoke tests are in `supabase/security`.
 - Apply in a staging project first.
 - Run `supabase/security/03_rls_smoke_tests.sql`.
 - Run application smoke tests.

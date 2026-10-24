@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/context/LanguageContext';
+import { authErrorMessage } from '@/lib/authMessages';
 
 export default function AccountRegisterPage() {
   const router = useRouter();
@@ -33,12 +34,7 @@ export default function AccountRegisterPage() {
       }
       setMessage(ar ? 'تم إنشاء الحساب. افتح بريدك لتأكيده، ثم سجّل الدخول.' : 'Account created. Check your email to confirm, then sign in.');
     } catch (err) {
-      const raw = err instanceof Error ? err.message : '';
-      setError(
-        /fetch|network/i.test(raw) || !raw
-          ? (ar ? 'تعذّر إنشاء الحساب الآن. حاول مرة أخرى بعد قليل.' : 'Registration is unavailable right now. Try again in a moment.')
-          : raw,
-      );
+      setError(authErrorMessage(err instanceof Error ? err.message : '', ar));
     } finally {
       setLoading(false);
     }

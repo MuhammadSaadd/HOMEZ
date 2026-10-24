@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle, Info, Phone } from 'lucide-react';
 import { STORE_PHONE_DISPLAY, storePhoneHref } from '@/lib/sitePublic';
+import { formatPrice } from '@/lib/format';
 import { useLanguage } from '@/context/LanguageContext';
 import { trackPurchase } from '@/lib/analytics';
 
@@ -54,6 +55,7 @@ function OrderSuccessContent() {
   const orderParam = searchParams.get('order')?.trim() ?? '';
   const [state, setState] = useState<'checking' | 'confirmed' | 'unconfirmed'>('checking');
   const [orderId, setOrderId] = useState('');
+  const [orderTotal, setOrderTotal] = useState(0);
 
   useEffect(() => {
     const record = readMatchingPurchase(orderParam);
@@ -63,6 +65,7 @@ function OrderSuccessContent() {
       return;
     }
     setOrderId(record.orderId);
+    setOrderTotal(record.value);
     setState('confirmed');
 
     const eventKey = `imzone_purchase_tracked_${record.orderId}`;
@@ -158,6 +161,12 @@ function OrderSuccessContent() {
             <p className="mb-0.5 text-xs text-gray-600">{ar ? 'رقم الطلب' : 'Order number'}</p>
             <p className="text-xl font-bold text-store-navy" dir="ltr">{orderId}</p>
           </div>
+          {orderTotal > 0 ? (
+            <p className="mt-4 text-sm font-semibold text-store-navy">
+              {ar ? 'الإجمالي المطلوب عند الاستلام (شامل الشحن): ' : 'Total to pay on delivery (shipping included): '}
+              <span dir="ltr">{formatPrice(orderTotal, language)}</span>
+            </p>
+          ) : null}
           <p className="mt-4 text-xs text-gray-600">
             {ar ? 'احتفظ بهذا الرقم عند التواصل معنا.' : 'Keep this number when you contact us.'}
           </p>

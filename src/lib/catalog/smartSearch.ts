@@ -541,12 +541,19 @@ function isVeryShortTokens(tokens: string[]): boolean {
 export function computeSmartSearchScoreWithVariants(rawQuery: string, product: Product): number {
   const variants = getSearchScoringVariants(rawQuery);
   if (!variants.length) return 0;
+  const modelKey = normalizeSearchText(String(product.model ?? '')).replace(/\s+/g, '');
   let best = 0;
+  let modelHit = false;
   for (const v of variants) {
     const s = computeSmartSearchScore(v, product);
     if (s > best) best = s;
+    if (variants.length > 1 && modelKey.length >= 3) {
+      const compact = normalizeSearchText(v).replace(/\s+/g, '');
+      if (compact === modelKey || (compact.length >= 4 && /\d/.test(compact) && modelKey.includes(compact))) modelHit = true;
+    }
   }
-  return best;
+  // Mixed Arabic + model queries ("عصارة كينوود JE280"): the model-number variant must beat generic brand/category variants.
+  return modelHit ? best + 400 : best;
 }
 
 export function computeSmartSearchScore(rawQuery: string, product: Product): number {
@@ -569,8 +576,10 @@ export function computeSmartSearchScore(rawQuery: string, product: Product): num
 
   const qComparable = normalizeSearchText(rawQuery);
   const nameComparable = normalizeSearchText(nameBlob(product));
-  if (qComparable.length >= 3 && qComparable === nameComparable) score += 520;
-  else if (qComparable.length >= 4 && nameComparable.startsWith(`${qComparable} `)) score += 360;
+  // A query equal to any single display name (English or Arabic) is an exact title match.
+  const singleNames = [product.name, product.nameAr, product.name_en, product.name_ar].map((n) => normalizeSearchText(String(n ?? '')));
+  if (qComparable.length >= 3 && (qComparable === nameComparable || singleNames.includes(qComparable))) score += 520;
+  else if (qComparable.length >= 4 && (nameComparable.startsWith(`${qComparable} `) || singleNames.some((n) => n.startsWith(`${qComparable} `)))) score += 360;
 
   const modComparable = normalizeSearchText(String(product.model ?? '')).replace(/\s+/g, '');
   const queryModelComparable = normalizeSearchText(rawQuery).replace(/\s+/g, '');
@@ -643,7 +652,7 @@ export function computeSmartSearchScore(rawQuery: string, product: Product): num
 
   /* All tokens in name +50 */
   const nameTokens = nameRaw.split(/\s+/).filter(Boolean);
-  if (tokens.length && tokens.every((qt) => nameRaw.includes(qt) || nameTokens.some((nt) => nt.includes(qt) || qt.includes(nt)))) {
+  if (tokens.length && tokens.every((qt) => nameRaw.includes(qt) || nameTokens.some((nt) => nt.includes(qt) || (nt.length >= 3 && qt.includes(nt))))) {
     score += 50;
   }
 
@@ -661,12 +670,13 @@ export function computeSmartSearchScore(rawQuery: string, product: Product): num
         if (nt === qt || nt.startsWith(qt)) score += 15;
         continue;
       }
+      if (qt.length <= 2 && !strictShort) continue; // stray 1-2 char words ("no", "v") in a longer query are noise
       if (nt === qt) score += 15;
       else if (nt.startsWith(qt) && qt.length >= 3) score += 15;
       else if (qt.length >= 3 && nt.length >= 3) {
         const d = levenshtein(qt, nt);
-        if (d === 1) score += 12;
-        else if (d === 2) score += 6;
+        if (d === 1 && qt.length >= 4) score += 12;
+        else if (d === 2 && qt.length >= 6) score += 6;
       }
     }
   }
@@ -698,17 +708,14 @@ export function computeSmartSearchScore(rawQuery: string, product: Product): num
       }
       return true;
     });
-    if (!sensible || score <= 0) return 0;
+    // An exact model-number hit (e.g. "V-71") is trusted even though its tokens are short.
+    if ((!sensible && score < 300) || score <= 0) return 0;
   }
 
   return score;
 }
 
-export function compareSmartSearchProducts(query: string, a: Product, b: Product): number {
-  const sa = computeSmartSearchScoreWithVariants(query, a);
-  const sb = computeSmartSearchScoreWithVariants(query, b);
-  if (sb !== sa) return sb - sa;
-
+function compareByTieBreakers(a: Product, b: Product): number {
   const stockBoost = (p: Product) => (p.inStock || (p.stockCount ?? 0) > 0 ? 1 : 0);
   if (stockBoost(b) !== stockBoost(a)) return stockBoost(b) - stockBoost(a);
 
@@ -724,16 +731,20 @@ export function compareSmartSearchProducts(query: string, a: Product, b: Product
   return normalizeSearchText(a.name).localeCompare(normalizeSearchText(b.name));
 }
 
+export function compareSmartSearchProducts(query: string, a: Product, b: Product): number {
+  const sa = computeSmartSearchScoreWithVariants(query, a);
+  const sb = computeSmartSearchScoreWithVariants(query, b);
+  if (sb !== sa) return sb - sa;
+  return compareByTieBreakers(a, b);
+}
+
+/** Scores each product once; the sort only reads the cached score (re-scoring inside the comparator made large catalogues slow). */
 export function smartSearchProducts(products: Product[], query: string): Product[] {
   const trimmed = query.trim();
   if (!trimmed) return [...products];
   return products
     .map((p) => ({ p, s: computeSmartSearchScoreWithVariants(trimmed, p) }))
     .filter((x) => x.s > 0)
-    .sort((x, y) => {
-      const c = compareSmartSearchProducts(trimmed, x.p, y.p);
-      if (c !== 0) return c;
-      return y.s - x.s;
-    })
+    .sort((x, y) => (y.s !== x.s ? y.s - x.s : compareByTieBreakers(x.p, y.p)))
     .map((x) => x.p);
 }

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/context/LanguageContext';
+import { authErrorMessage } from '@/lib/authMessages';
 
 export default function AccountLoginPage() {
   const router = useRouter();
@@ -27,14 +28,7 @@ export default function AccountLoginPage() {
       if (signInError) throw signInError;
       router.push('/account');
     } catch (err) {
-      const raw = err instanceof Error ? err.message : '';
-      if (raw.includes('Invalid login credentials')) {
-        setError(ar ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Invalid email or password.');
-      } else if (/fetch|network/i.test(raw) || !raw) {
-        setError(ar ? 'تعذّر تسجيل الدخول الآن. حاول مرة أخرى بعد قليل.' : 'Sign-in is unavailable right now. Try again in a moment.');
-      } else {
-        setError(raw);
-      }
+      setError(authErrorMessage(err instanceof Error ? err.message : '', ar));
     } finally {
       setLoading(false);
     }
@@ -74,6 +68,9 @@ export default function AccountLoginPage() {
               required
             />
           </div>
+          <p className="text-end text-sm">
+            <Link href="/account/forgot-password" className="font-bold text-store-petrol underline-offset-4 hover:underline">{ar ? 'نسيت كلمة المرور؟' : 'Forgot password?'}</Link>
+          </p>
           <button type="submit" disabled={loading} className="btn-primary w-full">
             {loading ? (ar ? 'جاري تسجيل الدخول...' : 'Signing in...') : (ar ? 'تسجيل الدخول' : 'Sign in')}
           </button>

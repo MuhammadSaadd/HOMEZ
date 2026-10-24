@@ -5,3 +5,12 @@
 .next
 node_modules/
 supabase/.temp/
+
+# local tooling / AI working folders (archived outside the repo)
+.claude/
+.codex/
+graphify-out/
+homeX_Final_Images/
+catalog/final-images/
+tsconfig.tsbuildinfo
+supabase/.temp/

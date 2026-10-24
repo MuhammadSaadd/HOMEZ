@@ -1,14 +1,38 @@
-# HOMEZ
+# homeX
 
-Next.js 14 + Supabase storefront with an admin panel.
+Egyptian home-appliance and personal-care store. Next.js 14 (App Router), React 18, TypeScript, Tailwind 3, Supabase (Postgres, Auth, Storage), deployed on Vercel. English and Arabic (RTL), cash-on-delivery checkout (flat EGP 90 shipping, no tax).
+
+## Getting started
+1. `cp .env.example .env.local` and fill in the Supabase project URL, anon key and service-role key (server only, never `NEXT_PUBLIC_`), plus the admin variables.
+2. `npm install`
+3. `npm run dev`
 
 ## Layout
-- `src/app` – storefront `(store)`, `admin`, and `api` routes
-- `src/components`, `src/context`, `src/lib`, `src/data`, `src/types` – UI and shared code
-- `supabase/security` – RLS and index SQL; `supabase/sql` – table migrations
-- `public/` – static assets (add logo, favicon and product images here)
+- `src/app/(store)` storefront pages, `src/app/admin` admin UI, `src/app/api` route handlers
+- `src/lib/server` server-only helpers (service-role Supabase client, rate limiting, CSRF, sessions)
+- `src/lib/catalog/smartSearch.ts` bilingual search scoring
+- `supabase/migrations` ordered schema history; `supabase/seed` catalogue data; `supabase/ops` activation scripts; `supabase/security` RLS diagnostics
+- `catalog/` catalogue data-maintenance scripts and the price-research record
+- `tests/` see "Checks" below
+- `docs/` operational notes (`OPERATIONS.md`, `CHECKOUT_ACTIVATION.md`), brand reference images; `ADMIN.md` is the security runbook
 
-## Setup
-1. Copy `.env.example` to `.env.local` and fill in the new Supabase project keys and admin credentials.
-2. Run the SQL files in `supabase/` against the new project.
-3. `npm install && npm run dev`
+## Checks
+```
+npx tsc --noEmit
+npm run lint
+npm run build
+npm run test:catalog-search      # synthetic search fixtures
+npm run test:search-real         # search regression over tests/fixtures/published-catalog.json
+npm run test:footer              # Ivori Digitals attribution
+```
+Browser and API suites (need a running `next start` and `.env.local`; they create `TEST ORDER` rows, see `docs/OPERATIONS.md` for cleanup):
+```
+BASE=http://localhost:3111 python -I -X utf8 tests/live/verify-storefront-ui.py
+BASE=http://localhost:3111 python -I -X utf8 tests/live/verify-customer-journey.py
+BASE=http://localhost:3111 python -I -X utf8 tests/live/verify-checkout-ui.py
+BASE=http://localhost:3111 node tests/live/verify-admin-unauth.mjs
+```
+Database tests (embedded Postgres, 63 checks) are described in `tests/db/README.md`.
+
+## Credit
+The footer carries "Powered by Ivori Digitals" linking to https://www.ivoridigitals.com/ (`src/components/layout/IvoriCredit.tsx`).

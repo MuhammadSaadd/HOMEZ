@@ -1,6 +1,6 @@
 # Offline storefront fixture suite
 
-This is the recovered Claude Playwright harness. It runs against a production build while intercepting every Supabase request. Fixture products are visibly prefixed `FIXTURE`; writes, checkout, contact submission, and any unmatched Supabase traffic are aborted.
+This is the Playwright harness. It runs against a production build while intercepting every Supabase request. Fixture products are visibly prefixed `FIXTURE`; writes, checkout, contact submission, and any unmatched Supabase traffic are aborted.
 
 The suite covers English and Arabic at 390 px and 1440 px, including server-provided browse data, failed-search honesty, exact hyphenated model search, bilingual name search, filters, cart and checkout totals, order-success guards, department availability, and basic admin states.
 

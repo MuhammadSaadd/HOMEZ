@@ -212,7 +212,7 @@ export default function ProductDetailPage({ params }: Props) {
             .from('product_reviews')
             .select('id, customer_name, rating, comment, created_at')
             .eq('product_id', resolvedProductId)
-            .eq('is_approved', true)
+            // is_approved is not a granted column; the reviews_public_read RLS policy already limits rows to approved ones.
             .order('created_at', { ascending: false }),
           supabase
             .from('product_variants')
