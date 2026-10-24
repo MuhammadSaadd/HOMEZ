@@ -2,13 +2,14 @@
 
 import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import Link from 'next/link';
-import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { Mail, MapPin } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { RETAIL_DEPARTMENTS } from '@/lib/retailNav';
 import { useDepartmentAvailability, visibleDepartments } from '@/lib/departmentAvailability';
 import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
+import IvoriCredit from '@/components/layout/IvoriCredit';
 import HomexLogo, { HomexSymbol } from '@/components/brand/HomexLogo';
-import { STORE_ADDRESS_AR, STORE_ADDRESS_EN, STORE_EMAIL_DISPLAY, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
+import { STORE_ADDRESS_AR, STORE_ADDRESS_EN, STORE_EMAIL_DISPLAY } from '@/lib/sitePublic';
 
 export default function Footer() {
   const { language, t } = useLanguage();
@@ -30,8 +31,7 @@ export default function Footer() {
     { label: ar ? 'سياسة الخصوصية' : 'Privacy policy', href: '/privacy-policy' },
     { label: ar ? 'الشروط والأحكام' : 'Terms & conditions', href: '/terms' },
   ];
-  const phoneHref = storePhoneHref();
-  const hasDirectContact = Boolean((STORE_PHONE_DISPLAY && phoneHref) || WHATSAPP_CHAT_URL || STORE_EMAIL_DISPLAY);
+  const hasDirectContact = Boolean(STORE_EMAIL_DISPLAY);
 
   const headingClass = 'mb-3 text-sm font-semibold text-white';
   const linkClass = 'inline-block py-1 text-white/75 transition-colors hover:text-white hover:underline underline-offset-4';
@@ -78,18 +78,6 @@ export default function Footer() {
             </nav>
             {hasDirectContact ? (
               <ul className="mt-4 space-y-2 border-t border-white/10 pt-4 text-sm">
-                {STORE_PHONE_DISPLAY && phoneHref ? (
-                  <li className="flex items-center gap-2">
-                    <Phone size={15} className="shrink-0 text-homex-terracotta-soft" aria-hidden />
-                    <a href={phoneHref} className="hover:text-white" dir="ltr">{STORE_PHONE_DISPLAY}</a>
-                  </li>
-                ) : null}
-                {WHATSAPP_CHAT_URL ? (
-                  <li className="flex items-center gap-2">
-                    <MessageCircle size={15} className="shrink-0 text-homex-terracotta-soft" aria-hidden />
-                    <a href={WHATSAPP_CHAT_URL} className="hover:text-white" rel="noopener noreferrer" target="_blank">WhatsApp</a>
-                  </li>
-                ) : null}
                 <li className="flex items-start gap-2">
                   <MapPin size={15} className="mt-0.5 shrink-0 text-homex-terracotta-soft" aria-hidden />
                   <span>{ar ? STORE_ADDRESS_AR : STORE_ADDRESS_EN}</span>
@@ -132,7 +120,7 @@ export default function Footer() {
           <p>
             © {new Date().getFullYear()} {BRAND_NAME}
           </p>
-          <p>Powered by Ivori Digitals</p>
+          <IvoriCredit />
         </div>
       </div>
     </footer>

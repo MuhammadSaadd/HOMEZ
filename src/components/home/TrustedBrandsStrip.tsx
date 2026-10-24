@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import BrandLogo from '@/components/ui/BrandLogo';
 import { useMemo } from 'react';
 import { Product } from '@/types';
 import { useLanguage } from '@/context/LanguageContext';
@@ -14,6 +15,9 @@ const PREFERRED_BRANDS_DISPLAY = [
   'De’Longhi',
   'Kenwood',
   'Black+Decker',
+  'BaByliss',
+  'Briva',
+  'VGR',
   'Bosch',
   'Tornado',
   'Fresh',
@@ -22,6 +26,13 @@ const PREFERRED_BRANDS_DISPLAY = [
 ] as const;
 
 const JUNK_TOKENS = /\b(?:im\s*zone|raya|cafelax|unknown|test|n\/a|null)\b/i;
+
+const BRAND_LOGOS: Record<string, string> = {
+  philips: 'Philips.svg', braun: 'Braun.svg', delonghi: 'De-Longhi.png',
+  kenwood: 'Kenwood.png', blackdecker: 'Black-Decker.svg',
+  babyliss: 'BaByliss.svg', briva: 'Briva.png', vgr: 'VGR.png',
+};
+const logoForBrand = (brand: string) => BRAND_LOGOS[brand.toLowerCase().replace(/[^a-z0-9]/g, '').replace('blackanddecker', 'blackdecker')];
 
 function slugForBrandParam(display: string): string {
   return encodeURIComponent(display.trim());
@@ -106,14 +117,15 @@ export default function TrustedBrandsStrip({
             {ar ? 'اكتشف الماركات' : 'Explore our brands'}
           </h2>
         </div>
-        <div className="-mx-1 flex flex-wrap gap-2 px-1 md:mx-0 md:gap-3 md:px-0">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
           {visible.map(({ display, href, count }) => (
             <Link
               key={display}
               href={href}
-              className="inline-flex min-h-[40px] items-center rounded-full border border-store-divider bg-white px-4 text-sm font-semibold text-store-navy transition-colors hover:border-store-navy/40"
+              className="flex min-h-[112px] flex-col items-center justify-center gap-3 rounded-xl border border-store-divider bg-white p-4 text-sm font-semibold text-store-navy transition-colors hover:border-store-navy/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-store-navy"
             >
-              {display} <span className="ms-1.5 text-xs font-medium text-store-muted" dir="ltr">{count}</span>
+              <BrandLogo src={logoForBrand(display) ? `/brand/partners/${logoForBrand(display)}` : undefined} name={display} className="h-12 w-36 object-contain" />
+              <span className="text-xs font-medium text-store-muted">{count} {ar ? 'منتج' : 'products'}</span>
             </Link>
           ))}
         </div>

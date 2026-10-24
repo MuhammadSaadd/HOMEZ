@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
-import { STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 import SafeImage from '@/components/ui/SafeImage';
 import { HOMEX_X_PATH } from '@/components/brand/HomexLogo';
 import { BRAND_TAGLINE } from '@/lib/brand';
@@ -120,17 +119,6 @@ export default function HeroBanner({ promo }: HeroBannerProps) {
               {ar ? 'تصفح الأقسام' : 'Browse categories'}
             </Link>
           </div>
-
-          {(STORE_PHONE_DISPLAY || WHATSAPP_CHAT_URL) && (
-            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/80">
-              {STORE_PHONE_DISPLAY && storePhoneHref() && (
-                <li><a href={storePhoneHref()!} className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold hover:text-white" dir="ltr">{STORE_PHONE_DISPLAY}</a></li>
-              )}
-              {WHATSAPP_CHAT_URL && (
-                <li><a href={WHATSAPP_CHAT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold hover:text-white">{ar ? 'واتساب' : 'WhatsApp'}</a></li>
-              )}
-            </ul>
-          )}
 
           {promoEnabled && promo ? (
             <Link

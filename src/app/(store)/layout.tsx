@@ -2,6 +2,7 @@ import { CartProvider } from '@/context/CartContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import AnalyticsProvider from '@/components/analytics/AnalyticsProvider';
 import Header from '@/components/layout/Header';
+import FloatingSupport from '@/components/ui/FloatingSupport';
 import Footer from '@/components/layout/Footer';
 import { DepartmentAvailabilityProvider } from '@/lib/departmentAvailability';
 import { summarizeDepartments, type DepartmentAvailability } from '@/lib/departmentSummary';
@@ -29,6 +30,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           <Header />
           <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-x-clip focus:outline-none">{children}</main>
           <Footer />
+          <FloatingSupport />
         </DepartmentAvailabilityProvider>
       </CartProvider>
     </LanguageProvider>
