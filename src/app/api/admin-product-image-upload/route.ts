@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
   // Optimise: auto-rotate, cap at 1600px, re-encode as WebP (falls back to the validated original if encoding fails).
   let outType: 'jpeg' | 'png' | 'webp' = sniffed;
   try {
-    bytes = await sharp(original).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    bytes = await sharp(original, { limitInputPixels: 40_000_000, failOn: 'error' }).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
     outType = 'webp';
   } catch {
     bytes = original;
