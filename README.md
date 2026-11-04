@@ -24,6 +24,8 @@ npm run build
 npm run test:catalog-search      # synthetic search fixtures
 npm run test:search-real         # search regression over tests/fixtures/published-catalog.json
 npm run test:footer              # Ivori Digitals attribution
+npm run test:catalog-import      # CSV export/import planning, validation, round trip
+npm run test:pricing             # compare-at discounts, stock states, banner validation
 ```
 Browser and API suites (need a running `next start` and `.env.local`; they create `TEST ORDER` rows, see `docs/OPERATIONS.md` for cleanup):
 ```
@@ -31,6 +33,9 @@ BASE=http://localhost:3111 python -I -X utf8 tests/live/verify-storefront-ui.py
 BASE=http://localhost:3111 python -I -X utf8 tests/live/verify-customer-journey.py
 BASE=http://localhost:3111 python -I -X utf8 tests/live/verify-checkout-ui.py
 BASE=http://localhost:3111 node tests/live/verify-admin-unauth.mjs
+BASE=http://localhost:3111 python -I -X utf8 tests/live/verify-release-ui.py        # gallery, carousel, overflow (read-only)
+BASE=http://localhost:3111 python -I -X utf8 tests/live/verify-stock-discount-ui.py # stock/discount display (read-only)
+BASE=http://localhost:3111 npx tsx --env-file=.env.local tests/live/live-owner-tools.mjs # CSV/banners/low-stock roles (local only)
 ```
 Database tests (embedded Postgres, 63 checks) are described in `tests/db/README.md`.
 

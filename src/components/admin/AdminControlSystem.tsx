@@ -19,6 +19,9 @@ import { normalizeCategory, normalizeProduct } from '@/lib/storefront';
 import { formatPrice } from '@/lib/format';
 import { safeHref } from '@/lib/urlSafety';
 import { downloadCSV } from '@/lib/csv';
+import CatalogCsvPanel from '@/components/admin/CatalogCsvPanel';
+import LowStockWidget from '@/components/admin/LowStockWidget';
+import HomepageBannersPanel from '@/components/admin/HomepageBannersPanel';
 import { normalizeHomepageSections, sortHomepageSections } from '@/lib/homepageSections';
 import { ADMIN_CATEGORY_PARENT_OPTIONS, adminChildOptionsForParent } from '@/lib/catalog/retailBrowsing';
 
@@ -745,6 +748,7 @@ interface ProductFormState {
   categoryParent: string;
   subcategoryText: string;
   price: string;
+  compareAtPrice: string;
   marketPrice: string;
   offerEndDate: string;
   competitorName: string;
@@ -782,6 +786,7 @@ const emptyProductForm: ProductFormState = {
   categoryParent: '',
   subcategoryText: '',
   price: '',
+  compareAtPrice: '',
   marketPrice: '',
   offerEndDate: '',
   competitorName: '',
@@ -914,6 +919,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const catalogUrlHydratedRef = useRef(false);
   const prevDebouncedCatalogQRef = useRef<string | null>(null);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [productsView, setProductsView] = useState<'list' | 'csv'>('list');
+  const [catalogReloadKey, setCatalogReloadKey] = useState(0);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const dashLang = adminUiLanguage;
@@ -1487,7 +1494,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     return () => {
       alive = false;
     };
-  }, [active, productPage, catalogSearchDebounced, productCategoryFilter, productBrandFilter, catalogStatusFilter]);
+  }, [active, productPage, catalogSearchDebounced, productCategoryFilter, productBrandFilter, catalogStatusFilter, catalogReloadKey]);
 
   useEffect(() => {
     setSelectedProductIds((current) => current.filter((id) => (
@@ -1495,11 +1502,10 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     )));
   }, [products, catalogServerRows]);
 
-  async function exportProductsCSV() {
-    const accum: Product[] = [];
-    let pg = 1;
-    const maxPages = 400;
-    while (pg <= maxPages) {
+  /** IDs of every product matching the current Products filters (all pages). */
+  async function collectFilteredProductIds(): Promise<string[]> {
+    const ids: string[] = [];
+    for (let pg = 1; pg <= 400; pg += 1) {
       const params = new URLSearchParams();
       params.set('page', String(pg));
       params.set('pageSize', '250');
@@ -1507,32 +1513,13 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       if (productCategoryFilter !== 'all') params.set('category', productCategoryFilter);
       if (productBrandFilter !== 'all') params.set('brand', productBrandFilter);
       params.set('status', catalogStatusFilter);
-      try {
-        const res = await adminApiJson<{ rows: Row[]; total?: number }>(`/api/admin/catalog/products?${params}`);
-        const chunk = (res.rows ?? []).map((row) => normalizeProduct(row as Row));
-        if (chunk.length === 0) break;
-        accum.push(...chunk);
-        const total = typeof res.total === 'number' ? res.total : accum.length;
-        if (accum.length >= total || chunk.length < 250) break;
-      } catch {
-        break;
-      }
-      pg += 1;
+      const res = await adminApiJson<{ rows: Row[]; total?: number }>(`/api/admin/catalog/products?${params}`);
+      const chunk = (res.rows ?? []).map((row) => String(row.id ?? '')).filter(Boolean);
+      ids.push(...chunk);
+      const total = typeof res.total === 'number' ? res.total : ids.length;
+      if (!chunk.length || ids.length >= total || chunk.length < 250) break;
     }
-    const csvRows = accum.map((product) => ({
-      [dashLang === 'ar' ? 'المعرف' : 'ID']: product.id,
-      [dashLang === 'ar' ? 'الاسم' : 'Name']: dashLang === 'ar'
-        ? (product.name_ar || product.nameAr || product.name_en || product.name)
-        : (product.name_en || product.name),
-      [dashLang === 'ar' ? 'القسم' : 'Category']: dashLang === 'ar'
-        ? (product.categoryAr || product.category)
-        : product.category,
-      [dashLang === 'ar' ? 'السعر' : 'Price']: product.priceEGP ?? product.price ?? 0,
-      [dashLang === 'ar' ? 'المخزون' : 'Stock']: product.stockCount ?? 0,
-      [dashLang === 'ar' ? 'نشط' : 'Active']: product.visible === false ? 'false' : 'true',
-      [dashLang === 'ar' ? 'رابط الصورة' : 'Image URL']: product.imageUrl ?? '',
-    }));
-    downloadCSV(`products_export_${new Date().toISOString().slice(0, 10)}.csv`, csvRows);
+    return Array.from(new Set(ids));
   }
 
   const allFilteredSelected = pagedProducts.length > 0 && pagedProducts.every((product) => selectedProductIds.includes(product.id));
@@ -1568,6 +1555,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       categoryParent: product.categoryParent?.trim() || '',
       subcategoryText: product.subcategory?.trim() || '',
       price: String(product.priceEGP || product.price || 0),
+      compareAtPrice: product.oldPrice ? String(product.oldPrice) : '',
       marketPrice: product.marketPrice ? String(product.marketPrice) : '',
       offerEndDate: product.offerEndDate ? product.offerEndDate.slice(0, 16) : '',
       competitorName: product.competitorName || '',
@@ -1636,6 +1624,16 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     if (!Number.isFinite(priceNum) || priceNum < 0) errs.price = language === 'ar' ? 'سعر غير صحيح' : 'Invalid price';
     const stockNum = Math.floor(Number(formData.stock));
     if (!Number.isFinite(stockNum) || stockNum < 0) errs.stock = language === 'ar' ? 'كمية غير صحيحة' : 'Invalid stock';
+    let compareAtNum: number | null = null;
+    if (formData.compareAtPrice.trim()) {
+      const parsed = Number(formData.compareAtPrice);
+      if (!Number.isFinite(parsed) || parsed <= 0) errs.compareAtPrice = language === 'ar' ? 'سعر غير صحيح' : 'Invalid price';
+      else if (!(priceNum > 0) || parsed <= priceNum) {
+        errs.compareAtPrice = language === 'ar'
+          ? 'يجب أن يكون أعلى من سعر البيع، أو اتركه فارغًا'
+          : 'Must be higher than the selling price, or leave it empty';
+      } else compareAtNum = Math.round(parsed * 100) / 100;
+    }
     let marketPriceNum: number | null = null;
     if (formData.marketPrice.trim()) {
       const parsed = Number(formData.marketPrice);
@@ -1670,7 +1668,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     setFormSaving(true);
 
     const isCheapest = !!(marketPriceNum && marketPriceNum > 0 && priceNum < marketPriceNum);
-    const existingProduct = formProductId ? products.find((item) => item.id === formProductId) : null;
+    const existingProduct = formProductId
+      ? (products.find((item) => item.id === formProductId) ?? catalogServerRows.find((item) => item.id === formProductId) ?? null)
+      : null;
     const clientApproved = existingProduct?.clientApproved === true;
     const hasImageForReady = Boolean(formData.image.trim());
     const canSetActive = clientApproved && priceNum > 0 && hasImageForReady;
@@ -1679,6 +1679,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       name: formData.name.trim(),
       brand: formData.brand.trim() || null,
       price: priceNum,
+      old_price_egp: compareAtNum,
       market_price: marketPriceNum,
       offer_end_date: formData.offerEndDate ? new Date(formData.offerEndDate).toISOString() : null,
       competitor_name: formData.competitorName.trim() || null,
@@ -1686,7 +1687,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       category: formData.category.trim() || null,
       category_parent: formData.categoryParent.trim() || null,
       subcategory: formData.subcategoryText.trim() || null,
-      stock: stockNum,
+      ...(formMode === 'add' ? { stock: 0 } : {}),
       image: formData.image.trim() || null,
       description: formData.description.trim() || null,
       specifications: specificationsObject,
@@ -1709,7 +1710,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       competitor_name: payload.competitor_name,
       competitor_url: payload.competitor_url,
       category: payload.category,
-      stock: payload.stock,
+      ...(formMode === 'add' ? { stock: 0 } : {}),
       image: payload.image,
       description: payload.description,
       is_active: payload.is_active,
@@ -1762,6 +1763,18 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
         savedProduct = normalizeProduct(updateData as Row);
         setProducts((current) => current.map((item) => (item.id === formProductId ? savedProduct! : item)));
         showMessage(language === 'ar' ? 'تم تحديث المنتج.' : 'Product updated.');
+      }
+      // Stock changes go through the audited adjustment (inventory history + audit log), never a direct overwrite.
+      const previousStock = formMode === 'add' ? 0 : (existingProduct?.stockCount ?? null);
+      if (savedProductId && previousStock !== stockNum) {
+        const adj = await adminApiJson<{ product?: Row }>('/api/admin/inventory/adjust', {
+          method: 'POST',
+          body: JSON.stringify({ product_id: savedProductId, new_stock: stockNum, reason: 'Product editor' }),
+        });
+        if (adj.product) {
+          const refreshed = normalizeProduct(adj.product as Row);
+          setProducts((current) => current.map((item) => (item.id === savedProductId ? refreshed : item)));
+        }
       }
       if (savedProductId) {
         await replaceProductVariants(savedProductId, variantDrafts);
@@ -2822,6 +2835,11 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                     </div>
                   </section>
 
+                  <LowStockWidget
+                    ar={dashLang === 'ar'}
+                    onOpenProduct={(sku) => { setProductSearch(sku); setProductsView('list'); setActive('Products'); }}
+                  />
+
                   {/* Revenue + Order KPIs */}
                   <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     {[
@@ -3110,6 +3128,28 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                     showMessage={showMessage}
                   />
                 ) : null}
+                <div className="mb-3 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 text-sm font-semibold" role="tablist">
+                  {(['list', 'csv'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="tab"
+                      aria-selected={productsView === v}
+                      onClick={() => setProductsView(v)}
+                      className={`min-h-10 flex-1 rounded-lg px-3 ${productsView === v ? 'bg-slate-900 text-white' : 'text-gray-700 hover:bg-slate-50'}`}
+                    >
+                      {v === 'list' ? (adminUiLanguage === 'ar' ? 'المنتجات' : 'Products') : (adminUiLanguage === 'ar' ? 'استيراد / تصدير' : 'Import / Export')}
+                    </button>
+                  ))}
+                </div>
+                {productsView === 'csv' ? (
+                  <CatalogCsvPanel
+                    ar={adminUiLanguage === 'ar'}
+                    selectedIds={selectedProductIds}
+                    collectFilteredIds={collectFilteredProductIds}
+                    onImported={() => setCatalogReloadKey((k) => k + 1)}
+                  />
+                ) : (
                 <ControlPanel title={adminUiLanguage === 'ar' ? 'كل المنتجات' : 'All Products'}>
                   <div className="space-y-4 border-b border-slate-200 bg-white p-4">
                     {catalogLoadError ? (
@@ -3191,7 +3231,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                       )}
                       <button
                         type="button"
-                        onClick={() => void exportProductsCSV()}
+                        onClick={() => setProductsView('csv')}
                         className="ms-auto flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 transition-colors active:scale-[0.98] hover:bg-brand-100 xl:col-span-1"
                         title={dashLang === 'ar' ? 'تصدير المنتجات المطابقة (كل الصفوف)' : 'Export all rows matching filters'}
                       >
@@ -3493,6 +3533,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                     </div>
                   </div>
                 </ControlPanel>
+                )}
                 </>
               )}
 
@@ -4013,6 +4054,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
               {active === 'Homepage' && (
                 <ControlPanel title="Homepage Settings">
                   <div className="space-y-6 p-4">
+                    <HomepageBannersPanel ar={adminUiLanguage === 'ar'} />
                     <p className="text-sm font-semibold text-gray-600">
                       {SHOW_LEGACY_HOMEPAGE_CONTROLS ? 'Edit homepage hero slides, promo banners, and installment bar from here.' : 'Edit the promo banner, installment bar and custom banners shown on the storefront homepage.'}
                     </p>
@@ -4553,7 +4595,29 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField label={language === 'ar' ? 'السعر المرجعي للسوق (جنيه)' : 'Market Reference Price (EGP)'} error={formErrors.marketPrice}>
+                  <FormField label={language === 'ar' ? 'السعر قبل الخصم (جنيه) — اختياري' : 'Compare-at price (EGP) — optional'} error={formErrors.compareAtPrice}>
+                    <input
+                      type="number" min="0" step="0.01" value={formData.compareAtPrice}
+                      onChange={(e) => { setFormData((p) => ({ ...p, compareAtPrice: e.target.value })); setFormErrors((p) => ({ ...p, compareAtPrice: '' })); }}
+                      className={`input-base ${formErrors.compareAtPrice ? 'border-red-400' : ''}`}
+                      placeholder={language === 'ar' ? 'السعر الأصلي الحقيقي فقط' : 'Genuine original price only'}
+                    />
+                    {(() => {
+                      const pr = Number(formData.price);
+                      const ca = Number(formData.compareAtPrice);
+                      const pct = pr > 0 && ca > pr ? Math.floor(((ca - pr) / ca) * 100) : 0;
+                      return pct > 0 ? (
+                        <p className="mt-1 text-xs font-semibold text-emerald-700">
+                          {language === 'ar' ? `سيظهر للعملاء: خصم ${pct}%` : `Customers will see: ${pct}% OFF`}
+                        </p>
+                      ) : null;
+                    })()}
+                  </FormField>
+                  <div className="hidden sm:block" />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label={language === 'ar' ? 'السعر المرجعي للسوق (جنيه) — داخلي' : 'Market Reference Price (EGP) — internal'} error={formErrors.marketPrice}>
                     <input
                       type="number" min="0" value={formData.marketPrice}
                       onChange={(e) => { setFormData((p) => ({ ...p, marketPrice: e.target.value })); setFormErrors((p) => ({ ...p, marketPrice: '' })); }}

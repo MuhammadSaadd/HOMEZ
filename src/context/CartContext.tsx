@@ -3,6 +3,10 @@
 import React, { createContext, useContext, useReducer, useEffect, useRef, useState } from 'react';
 import { CartItem, CartAction, Product } from '@/types';
 import { sanitizeProductForPublic } from '@/lib/productSanitize';
+import { supabase } from '@/lib/supabase';
+import { hasApprovedPrice } from '@/lib/pricing';
+
+type LiveRow = { id: string; price: number | null; price_egp: number | null; stock: number | null; stock_count: number | null; needs_price: boolean | null; price_strategy: string | null };
 
 interface CartContextValue {
   items: CartItem[];
@@ -30,10 +34,11 @@ function cartReducer(state: CartItem[], action: CartAction): CartItem[] {
       const qty = action.quantity ?? 1;
       const nextCartKey = action.cartKey ?? action.product.id;
       const existing = state.find((i) => getCartKey(i) === nextCartKey);
+      const cap = action.variantId ? Infinity : Math.max(0, Number(action.product.stockCount ?? 0));
       if (existing) {
         return state.map((i) =>
           getCartKey(i) === nextCartKey
-            ? { ...i, quantity: i.quantity + qty }
+            ? { ...i, quantity: Math.min(i.quantity + qty, Math.max(cap, i.quantity)) }
             : i,
         );
       }
@@ -59,6 +64,21 @@ function cartReducer(state: CartItem[], action: CartAction): CartItem[] {
 
     case 'CLEAR_CART':
       return [];
+
+    case 'SYNC_LIVE': {
+      // Refresh price and stock from the database; lines for products no longer published are dropped.
+      const live = action.rows as Map<string, LiveRow>;
+      return state.flatMap((i) => {
+        if (i.variantId) return [i];
+        const r = live.get(i.product.id);
+        if (!r) return [];
+        const stock = Math.max(0, Number(r.stock_count ?? r.stock ?? 0));
+        const price = Number(r.price ?? r.price_egp ?? 0);
+        const product = { ...i.product, price, priceEGP: price, stockCount: stock, inStock: stock > 0,
+          needsPrice: r.needs_price === true, priceStrategy: r.price_strategy ?? undefined };
+        return [{ ...i, product, quantity: stock > 0 ? Math.min(i.quantity, stock) : i.quantity }];
+      });
+    }
 
     default:
       return state;
@@ -109,12 +129,31 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setHydrated(true);
   }, []);
 
+  // ③ Re-check saved lines against live price and stock once per page load.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (!hydrated || synced.current) return;
+    const ids = Array.from(new Set(items.filter((i) => !i.variantId).map((i) => i.product.id))).filter(Boolean).slice(0, 100);
+    synced.current = true;
+    if (!ids.length) return;
+    void supabase
+      .from('products')
+      .select('id,price,price_egp,stock,stock_count,needs_price,price_strategy')
+      .in('id', ids)
+      .then(({ data, error }) => {
+        if (error || !data) return;
+        dispatch({ type: 'SYNC_LIVE', rows: new Map((data as LiveRow[]).map((r) => [r.id, r])) });
+      });
+  }, [hydrated, items]);
+
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
   const total = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
   const addItem = (product: Product, quantity = 1, options?: { cartKey?: string; variantId?: string; variantLabel?: string }) =>
     // Unpriced products are listed but never orderable (server also rejects them).
-    !(Number(product.price) > 0) || product.needsPrice === true ? undefined : dispatch({ type: 'ADD_ITEM', product, quantity, ...options });
+    !hasApprovedPrice(product) || (!options?.variantId && !(Number(product.stockCount) > 0))
+      ? undefined
+      : dispatch({ type: 'ADD_ITEM', product, quantity, ...options });
 
   const removeItem = (productId: string, cartKey?: string) =>
     dispatch({ type: 'REMOVE_ITEM', productId, cartKey });

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import HeroBanner from '@/components/home/HeroBanner';
+import PromoCarousel from '@/components/home/PromoCarousel';
+import type { PublicBanner } from '@/lib/banners';
 import ThinTrustStrip from '@/components/home/ThinTrustStrip';
 import CategoryVisualStrip from '@/components/home/CategoryVisualStrip';
 import PremiumPromiseSection from '@/components/home/PremiumPromiseSection';
@@ -89,9 +90,11 @@ export interface HomeInitialData {
   initialItems: Record<string, unknown>[] | null;
   /** Public homepage CMS rows; null when the server could not read them. */
   initialSectionRows: Record<string, unknown>[] | null;
+  /** Live promotional banners (owner-managed). */
+  banners: PublicBanner[];
 }
 
-export default function HomePageClient({ initialItems, initialSectionRows }: HomeInitialData) {
+export default function HomePageClient({ initialItems, initialSectionRows, banners }: HomeInitialData) {
   const { language } = useLanguage();
   const ar = language === 'ar';
   // Seeded from the server so the first HTML already contains the rails and banners.
@@ -127,21 +130,10 @@ export default function HomePageClient({ initialItems, initialSectionRows }: Hom
     return ar ? (arText || en) : en;
   }
 
-  const promoSection = homepageSections.find((s) => s.sectionKey === 'promo_banner' && isSectionActive(s));
   const installmentSection = homepageSections.find((s) => s.sectionKey === 'installment_bar' && isSectionActive(s));
   const customBannerSections = homepageSections
     .filter((section) => section.sectionType === 'custom_banner' && isSectionActive(section))
     .sort((a, b) => a.sortOrder - b.sortOrder);
-
-  const promoMerchandising = promoSection
-    ? {
-        title: (ar ? promoSection.titleAr : promoSection.title) || promoSection.title,
-        subtitle: (ar ? promoSection.subtitleAr : promoSection.subtitle) || promoSection.subtitle,
-        image: promoSection.imageUrl || '',
-        url: safeHref(promoSection.buttonUrl, '/products'),
-        isActive: isSectionActive(promoSection),
-      }
-    : undefined;
 
   const installmentData = installmentSection
     ? {
@@ -155,7 +147,7 @@ export default function HomePageClient({ initialItems, initialSectionRows }: Hom
 
   return (
     <div>
-      <HeroBanner promo={promoMerchandising} />
+      <PromoCarousel banners={banners} />
       <ThinTrustStrip />
       <CategoryVisualStrip />
 

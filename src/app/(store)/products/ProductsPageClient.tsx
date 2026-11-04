@@ -461,8 +461,8 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
       if (sortBy === 'discount') list.sort((a, b) => b.discountPercent - a.discountPercent);
       if (sortBy === 'featured') {
         list.sort((a, b) => {
-          const aDeal = (a.marketPrice ?? 0) > a.price ? 1 : 0;
-          const bDeal = (b.marketPrice ?? 0) > b.price ? 1 : 0;
+          const aDeal = a.discountPercent > 0 ? 1 : 0;
+          const bDeal = b.discountPercent > 0 ? 1 : 0;
           if (bDeal !== aDeal) return bDeal - aDeal;
           const bySmart = smartSortProducts(a, b);
           if (bySmart !== 0) return bySmart;
@@ -1145,12 +1145,28 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
                     ? (ar ? 'لا توجد نتائج مطابقة' : 'No results found')
                     : (ar ? 'لا توجد منتجات في هذا القسم' : 'No products in this category')}
                 </p>
+                {hasActiveTextSearch ? (
+                  <p className="mx-auto mt-2 max-w-md text-sm text-store-muted">
+                    {ar
+                      ? 'تأكد من الكتابة أو جرّب اسم الماركة أو رقم الموديل.'
+                      : 'Check the spelling, or try a brand name or model number.'}
+                  </p>
+                ) : null}
                 {hasActiveTextSearch && hasSuggestions && (
                   <SearchSuggestions language={language} products={suggestions.productSuggestions} categories={suggestions.categorySuggestions} />
                 )}
+                {hasActiveTextSearch ? (
+                  <div className="mt-4 flex flex-wrap justify-center gap-2" aria-label={ar ? 'ماركات' : 'Brands'}>
+                    {['Braun', 'Philips', "De'Longhi", 'Kenwood', 'Briva', 'BaByliss'].map((b) => (
+                      <Link key={b} href={`/products?q=${encodeURIComponent(b)}`} className="rounded-full border border-store-divider bg-white px-3 py-1.5 text-xs font-semibold text-store-navy hover:border-store-navy/40">
+                        {b}
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
                 <div className="mt-5 flex flex-wrap justify-center gap-3">
                   <button onClick={clearFilters} className="btn-outline">{t('products')}</button>
-                  <Link href="/products?category=offers" className="btn-primary">{ar ? 'أفضل العروض' : 'Best offers'}</Link>
+                  <Link href="/offers" className="btn-primary">{ar ? 'العروض' : 'Offers'}</Link>
                 </div>
               </div>
             ) : (

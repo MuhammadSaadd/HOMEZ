@@ -8,6 +8,7 @@ import {
   STOREFRONT_DB_HAS_IMAGE_OR_PRIMARY,
 } from '@/lib/server/storefrontPublicVisibility';
 import { PUBLIC_CATEGORY_SELECT, PUBLIC_HOMEPAGE_SECTION_SELECT } from '@/lib/publicCatalogSelect';
+import { MAX_ACTIVE_BANNERS, PUBLIC_BANNER_SELECT, type PublicBanner } from '@/lib/banners';
 import {
   STOREFRONT_CATALOG_TAG,
   STOREFRONT_CATEGORIES_TAG,
@@ -73,6 +74,31 @@ const cachedHomepageSections = unstable_cache(readHomepageSections, ['storefront
   revalidate: CATALOG_REVALIDATE_SECONDS,
   tags: [STOREFRONT_HOMEPAGE_TAG],
 });
+
+async function readHomepageBanners(): Promise<PublicBanner[]> {
+  const { data, error } = await anonClient()
+    .from('homepage_banners')
+    .select(PUBLIC_BANNER_SELECT)
+    .order('sort_order', { ascending: true })
+    .limit(MAX_ACTIVE_BANNERS);
+  if (error) throw new Error(`homepage banners unavailable: ${error.message}`);
+  return (data ?? []) as unknown as PublicBanner[];
+}
+
+const cachedHomepageBanners = unstable_cache(readHomepageBanners, ['storefront-homepage-banners-v1'], {
+  revalidate: CATALOG_REVALIDATE_SECONDS,
+  tags: [STOREFRONT_HOMEPAGE_TAG],
+});
+
+/** Live promotional banners (RLS returns only enabled slides inside their schedule). Empty on failure. */
+export async function getHomepageBannersServer(): Promise<PublicBanner[]> {
+  try {
+    return await cachedHomepageBanners();
+  } catch (e) {
+    console.error('[catalogIndex] homepage banners read failed:', e instanceof Error ? e.message : e);
+    return [];
+  }
+}
 
 const cachedIndex = unstable_cache(readCatalogIndex, ['storefront-catalog-index-v2'], {
   revalidate: CATALOG_REVALIDATE_SECONDS,

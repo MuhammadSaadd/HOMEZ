@@ -1,3 +1,4 @@
+import { validCompareAt } from '@/lib/pricing';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Product } from '@/types';
 import { CANONICAL_PARENTS, classifyProductToTaxonomy } from '@/lib/catalog/canonicalTaxonomy';
@@ -122,6 +123,7 @@ export const HOMEPAGE_PRODUCT_FALLBACK_SELECT = [
   'price',
   'price_egp',
   'market_price',
+  'old_price_egp',
   'brand',
   'image',
   'image_url',
@@ -203,7 +205,7 @@ export function normalizeUiProductShapeFromRow(row: RawRow): UiProductShape {
   const subcategory = readString(row, 'subcategory');
   const brand = readString(row, 'brand');
   const stock = readNumber(row, 'stock', 'stock_count', 'stockCount');
-  const marketPrice = readNumber(row, 'market_price', 'marketPrice');
+  const marketPrice = validCompareAt(price, readNumber(row, 'old_price_egp', 'old_price', 'oldPrice')) ?? 0;
   const isActive = ('is_active' in row || 'isActive' in row) ? readBoolean(row, 'is_active', 'isActive') : true;
   return { id, name, price, image, categoryParent, category, subcategory, brand, stock, marketPrice, isActive };
 }
@@ -219,7 +221,7 @@ export function normalizeUiProductShapeFromProduct(product: Product): UiProductS
     subcategory: product.subcategory ?? '',
     brand: product.brand,
     stock: product.stockCount,
-    market_price: product.marketPrice ?? 0,
+    old_price_egp: product.oldPrice ?? 0,
     is_active: product.visible ?? true,
   };
   const base = normalizeUiProductShapeFromRow(row);
@@ -285,8 +287,7 @@ function sortRecency(a: Product, b: Product) {
 }
 
 function discountPercent(p: Product): number {
-  const market = p.marketPrice ?? 0;
-  return market > 0 && market > p.price ? ((market - p.price) / market) * 100 : 0;
+  return p.discountPercent ?? 0;
 }
 
 /**

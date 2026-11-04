@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import HomePageClient from '@/app/(store)/HomePageClient';
-import { getCatalogIndexRows, getHomepageSectionRowsServer } from '@/lib/server/catalogIndex';
+import { getCatalogIndexRows, getHomepageBannersServer, getHomepageSectionRowsServer } from '@/lib/server/catalogIndex';
 import { BRAND_NAME, BRAND_SOCIAL_IMAGE, BRAND_TAGLINE, SITE_URL as SITE } from '@/lib/brand';
 import { ORDERING_ENABLED } from '@/lib/sitePublic';
 
@@ -42,6 +42,10 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const [initialItems, initialSectionRows] = await Promise.all([getCatalogIndexRows(), getHomepageSectionRowsServer()]);
-  return <HomePageClient initialItems={initialItems} initialSectionRows={initialSectionRows} />;
+  const [initialItems, initialSectionRows, banners] = await Promise.all([
+    getCatalogIndexRows(),
+    getHomepageSectionRowsServer(),
+    getHomepageBannersServer(),
+  ]);
+  return <HomePageClient initialItems={initialItems} initialSectionRows={initialSectionRows} banners={banners} />;
 }

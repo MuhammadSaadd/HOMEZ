@@ -5,6 +5,7 @@ import { rejectAdminMutationIfInvalid } from '@/lib/server/adminMutationGuard';
 import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_JSON_BODY_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { UUID_RE } from '@/lib/adminSessionTokenShared';
+import { revalidateStorefrontCatalog } from '@/lib/server/storefrontCacheInvalidation';
 
 /** Stock quantity change with audit trail (movement row + audit log). Middleware enforces inventory.adjust. */
 export async function POST(request: NextRequest) {
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
       if (code === 'NOT_FOUND') return NextResponse.json({ ok: false, error: 'Product not found.' }, { status: 404 });
       return NextResponse.json({ ok: false, error: 'Could not update stock.' }, { status: 400 });
     }
+    revalidateStorefrontCatalog();
     const { data: product } = await admin.from('products').select('*').eq('id', productId).maybeSingle();
     return NextResponse.json({ ok: true, adjustment: data, product });
   } catch {

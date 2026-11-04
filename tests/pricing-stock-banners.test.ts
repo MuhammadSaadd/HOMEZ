@@ -1,0 +1,59 @@
+// Compare-at discounts, public stock states and banner link/image validation.
+import assert from 'node:assert/strict';
+import { discountPercentOf, hasApprovedPrice, stockLabel, stockStateOf, validCompareAt } from '../src/lib/pricing';
+import { normalizeProduct } from '../src/lib/storefrontNormalize';
+import { normalizeBannerHref, validateBannerInput } from '../src/lib/banners';
+
+let n = 0;
+const eq = (a: unknown, b: unknown, m: string) => {
+  n++;
+  assert.deepEqual(a, b, m);
+};
+
+// Discounts
+eq(discountPercentOf(800, 1000), 20, '800 vs 1000 -> 20%');
+eq(discountPercentOf(999, 1000), 0, 'floor: 0.1% -> 0');
+eq(discountPercentOf(667, 1000), 33, 'floor 33.3 -> 33');
+eq(discountPercentOf(1000, 1000), 0, 'equal -> no discount');
+eq(discountPercentOf(1000, 900), 0, 'lower compare -> no discount');
+eq(discountPercentOf(0, 1000), 0, 'unpriced -> no discount');
+eq(validCompareAt(500, null), null, 'missing compare');
+eq(validCompareAt(500, -1), null, 'negative compare');
+
+// Normalised products: compare-at only from genuine old_price_egp; market_price never becomes a discount
+const p1 = normalizeProduct({ id: 'a', name: 'A', price: 800, old_price_egp: 1000, stock: 5 });
+eq([p1.oldPrice, p1.discountPercent, p1.isOnSale], [1000, 20, true], 'genuine compare-at');
+const p2 = normalizeProduct({ id: 'b', name: 'B', price: 800, market_price: 1200, stock: 5 });
+eq([p2.oldPrice, p2.discountPercent, p2.isOnSale], [undefined, 0, false], 'market price is not a discount');
+const p3 = normalizeProduct({ id: 'c', name: 'C', price: 800, old_price_egp: 700, stock: 5 });
+eq([p3.oldPrice, p3.discountPercent], [undefined, 0], 'invalid compare-at ignored');
+const p4 = normalizeProduct({ id: 'd', name: 'D', price: 800, stock: 0, in_stock: true });
+eq(p4.inStock, false, 'authoritative stock 0 overrides stale in_stock flag');
+
+// Stock states
+eq([stockStateOf(0), stockStateOf(1), stockStateOf(2), stockStateOf(15), stockStateOf(-3)], ['sold_out', 'last_one', 'in_stock', 'in_stock', 'sold_out'], 'stock states');
+eq([stockLabel('sold_out', false), stockLabel('sold_out', true)], ['Sold Out', 'نفدت الكمية'], 'sold out labels');
+eq([stockLabel('last_one', false), stockLabel('last_one', true)], ['Only 1 left in stock', 'متبقي قطعة واحدة فقط'], 'last one labels');
+eq([stockLabel('in_stock', false), stockLabel('in_stock', true)], ['In Stock', 'متوفر'], 'in stock labels');
+eq(hasApprovedPrice({ price: 0 }), false, 'no price -> not purchasable');
+eq(hasApprovedPrice({ price: 100, needsPrice: true }), false, 'needs price -> not purchasable');
+eq(hasApprovedPrice({ price: 100, priceStrategy: 'contact' }), false, 'contact pricing -> not purchasable');
+eq(hasApprovedPrice({ price: 100, priceStrategy: 'fixed' }), true, 'priced');
+
+// Banner links and images
+eq(normalizeBannerHref('/products?q=braun'), '/products?q=braun', 'relative path');
+eq(normalizeBannerHref('https://imzoneonline.com/offers'), '/offers', 'own domain normalised');
+eq(normalizeBannerHref('//evil.com'), null, 'protocol-relative rejected');
+eq(normalizeBannerHref('javascript:alert(1)'), null, 'javascript rejected');
+eq(normalizeBannerHref('https://evil.com/x'), null, 'external rejected');
+eq(normalizeBannerHref('/a b'), null, 'whitespace rejected');
+const SUPA = 'https://x.supabase.co';
+const good = `${SUPA}/storage/v1/object/public/product-media/banners/abc-desktop.webp`;
+eq(validateBannerInput({ desktop_image: good, cta_href: '/offers', title_en: 'Hi' }, SUPA).ok, true, 'valid banner');
+eq(validateBannerInput({ desktop_image: 'https://evil.com/a.webp' }, SUPA).ok, false, 'foreign image rejected');
+eq(validateBannerInput({ desktop_image: `${SUPA}/storage/v1/object/public/product-media/homex-final/x.webp` }, SUPA).ok, false, 'non-banner path rejected');
+eq(validateBannerInput({ desktop_image: good, starts_at: '2026-12-02', ends_at: '2026-12-01' }, SUPA).ok, false, 'end before start rejected');
+eq(validateBannerInput({ desktop_image: good, title_en: 'x'.repeat(121) }, SUPA).ok, false, 'title length');
+eq(validateBannerInput({ desktop_image: good, cta_label_en: 'Shop', cta_href: '' }, SUPA).ok, false, 'button needs a link');
+
+console.log(`pricing/stock/banners: ${n} checks passed`);

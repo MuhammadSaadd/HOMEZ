@@ -28,6 +28,7 @@ import { trackAddToCart, trackViewContent } from '@/lib/analytics';
 import { HOMEPAGE_PRODUCT_SELECT } from '@/lib/homepageMerchandising';
 import { PDP_PUBLIC_PRODUCT_SELECT, VARIANT_PUBLIC_SELECT } from '@/lib/publicCatalogSelect';
 import { sanitizeProductForPublic } from '@/lib/productSanitize';
+import { discountPercentOf, hasApprovedPrice, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
 import { derivePairWellFromPool } from '@/lib/bundleSuggestions';
 import { publicBrandLabel } from '@/lib/brandDisplay';
 import { isCoffeeBeansOrCapsulesProduct, isCoffeeMachineProduct } from '@/lib/catalog/bundlePairs';
@@ -389,6 +390,14 @@ export default function ProductDetailPage({ params }: Props) {
     setGalleryIdx(0);
   }, [selectedVariantId, params.id, product?.id]);
 
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>('[data-gallery-thumb-active="true"]');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    // Only scroll the strip sideways; never move the page when the strip is off-screen.
+    if (r.top >= 0 && r.bottom <= window.innerHeight) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [galleryIdx]);
+
   const related = useMemo(() => {
     if (!product) return [];
     return relatedStrip.filter((item) => item.id !== product.id).slice(0, 4);
@@ -467,14 +476,12 @@ export default function ProductDetailPage({ params }: Props) {
   const category = language === 'ar' && product.categoryAr ? product.categoryAr : product.category;
   const shortDescription = language === 'ar' && product.shortDescriptionAr ? product.shortDescriptionAr : product.shortDescription;
   const description = language === 'ar' && product.descriptionAr ? product.descriptionAr : product.description;
-  const discountPercent = product.oldPrice ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100) : 0;
-  const comparePrice = product.marketPrice ?? product.oldPrice;
   const displayPrice = selectedVariant?.price ?? product.price;
   const displayStock = selectedVariant ? selectedVariant.stock : product.stockCount;
-  const contactForPrice =
-    product.needsPrice === true
-    || !(Number(displayPrice) > 0)
-    || /^(contact|inquiry)$/i.test(String(product.priceStrategy ?? '').trim());
+  const contactForPrice = !hasApprovedPrice({ ...product, price: displayPrice });
+  // Compare-at applies to the product's own selling price only, never to a differently priced variant.
+  const comparePrice = !contactForPrice && displayPrice === product.price ? validCompareAt(displayPrice, product.oldPrice) : null;
+  const discountPercent = comparePrice ? discountPercentOf(displayPrice, comparePrice) : 0;
   const buttonsOff = contactForPrice || !ORDERING_ENABLED;
   const galleryPoolOrdered = Array.from(
     new Set(
@@ -489,16 +496,12 @@ export default function ProductDetailPage({ params }: Props) {
   const safeGalleryIdx = thumbCount ? ((galleryIdx % thumbCount) + thumbCount) % thumbCount : 0;
   const lineImage =
     selectedVariant?.image || (galleryForNav ? galleryForNav[safeGalleryIdx] : product.imageUrl ?? undefined);
-  const isDisplayInStock = selectedVariant ? selectedVariant.stock > 0 : product.inStock;
+  const displayStockState = stockStateOf(displayStock);
+  const isDisplayInStock = displayStockState !== 'sold_out';
   const savingsEGP = comparePrice ? comparePrice - displayPrice : 0;
   const shelfBrand = publicBrandLabel(product.brand);
-  const shelfStockFew = isDisplayInStock && displayStock > 0 && displayStock <= 3;
-  const shelfStockLabel =
-    !isDisplayInStock
-      ? (language === 'ar' ? 'غير متوفر' : 'Out of stock')
-      : shelfStockFew
-        ? (language === 'ar' ? 'كمية محدودة' : 'Few pieces left')
-        : (language === 'ar' ? 'متوفر' : 'In stock');
+  const shelfStockFew = displayStockState === 'last_one';
+  const shelfStockLabel = stockLabel(displayStockState, language === 'ar');
   const hasDescription = Boolean(description?.trim());
   const shownTabs: Tab[] = hasDescription ? ['description', 'specs'] : ['specs'];
   const effectiveTab: Tab = activeTab === 'description' && !hasDescription ? 'specs' : activeTab;
@@ -546,7 +549,7 @@ export default function ProductDetailPage({ params }: Props) {
   };
 
   function handleAddToCart() {
-    if (!product || contactForPrice) return;
+    if (!product || contactForPrice || !isDisplayInStock) return;
     const cartProduct = buildCartProduct();
     addItem(cartProduct, quantity, buildCartOptions());
     trackAddToCart({
@@ -613,8 +616,10 @@ export default function ProductDetailPage({ params }: Props) {
           <span className="max-w-[220px] truncate font-semibold text-gray-950">{name}</span>
         </nav>
 
-        <div className="grid gap-4 border border-store-divider bg-white p-3.5 md:grid-cols-[1fr_1fr] md:gap-6 md:p-6 lg:gap-10">
-          <div className="md:sticky md:top-32 md:self-start">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 border border-store-divider bg-white p-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-6 md:p-6 lg:gap-10">
+          {/* minmax(0,1fr): a long thumbnail strip must scroll inside its column, not widen the grid track
+              (an auto-width track pushed the main image off-screen on phones). */}
+          <div className="min-w-0 md:sticky md:top-32 md:self-start">
             <div className="border border-store-divider bg-white">
               <div
                 key={lineImage}
@@ -665,18 +670,13 @@ export default function ProductDetailPage({ params }: Props) {
                   </>
                 )}
                 {discountPercent > 0 && (
-                  <span className="absolute start-3 top-3 bg-store-navy px-2.5 py-1 text-xs font-bold text-white">
-                    -{discountPercent}%
-                  </span>
-                )}
-                {product.isCheapest && (
-                  <span className="absolute end-3 top-3 border border-store-wood/40 bg-white/95 px-2.5 py-1 text-xs font-bold text-store-wood shadow-sm">
-                    {language === 'ar' ? 'أقل سعر' : 'Lowest price'}
+                  <span className="absolute start-3 top-3 z-[1] rounded-md bg-homex-terracotta-ink px-2.5 py-1 text-xs font-bold text-white">
+                    {language === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`}
                   </span>
                 )}
                 {!isDisplayInStock && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-white/80">
-                    <span className="bg-brand-800 px-4 py-2 text-sm font-bold text-white">{t('outOfStock')}</span>
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-white/70">
+                    <span className="bg-brand-800 px-4 py-2 text-sm font-bold text-white">{stockLabel('sold_out', language === 'ar')}</span>
                   </div>
                 )}
               </div>
@@ -691,6 +691,8 @@ export default function ProductDetailPage({ params }: Props) {
                         key={`${url}-${i}`}
                         type="button"
                         onClick={() => setGalleryIdx(i)}
+                        data-gallery-thumb-active={i === safeGalleryIdx ? 'true' : undefined}
+                        aria-current={i === safeGalleryIdx ? 'true' : undefined}
                         className={`relative h-14 w-14 shrink-0 overflow-hidden border-2 bg-white transition-colors ${
                           i === safeGalleryIdx ? 'border-store-navy' : 'border-store-divider hover:border-store-wood/50'
                         }`}
@@ -707,7 +709,7 @@ export default function ProductDetailPage({ params }: Props) {
             </div>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <p className="mb-2 text-sm font-semibold text-store-wood">{category}</p>
             {shelfBrand ? (
               <p className="mb-2 text-xs font-semibold tracking-wide text-store-muted">{shelfBrand}</p>
@@ -724,11 +726,16 @@ export default function ProductDetailPage({ params }: Props) {
                 {contactForPrice ? null : (
                   <>
                     <span className="text-3xl font-extrabold tracking-tight text-store-navy">{formatPrice(displayPrice, language)}</span>
-                    {comparePrice && comparePrice > displayPrice && (
-                      <span className="text-base font-medium text-store-muted line-through">{formatPrice(comparePrice, language)}</span>
-                    )}
+                    {comparePrice ? (
+                      <span className="text-base font-medium text-store-muted line-through">
+                        <span className="sr-only">{language === 'ar' ? 'السعر الأصلي' : 'Original price'} </span>
+                        {formatPrice(comparePrice, language)}
+                      </span>
+                    ) : null}
                     {discountPercent > 0 && (
-                      <span className="rounded bg-store-navy px-2 py-0.5 text-xs font-bold text-white">-{discountPercent}%</span>
+                      <span className="rounded bg-homex-terracotta-ink px-2 py-0.5 text-xs font-bold text-white">
+                        {language === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`}
+                      </span>
                     )}
                   </>
                 )}
@@ -740,7 +747,7 @@ export default function ProductDetailPage({ params }: Props) {
               )}
               <p
                 className={`mt-3 text-sm font-semibold ${
-                  !isDisplayInStock ? 'text-store-muted' : shelfStockFew ? 'text-store-wood' : 'text-emerald-800'
+                  !isDisplayInStock ? 'text-store-muted' : shelfStockFew ? 'text-homex-terracotta-ink' : 'text-emerald-800'
                 }`}
               >
                 {shelfStockLabel}
@@ -807,11 +814,7 @@ export default function ProductDetailPage({ params }: Props) {
                       <p className="mt-2 text-xs font-bold text-gray-700">
                         {formatPrice(variant.price ?? product.price, language)}
                         <span className="block pt-1 text-[11px] font-semibold text-store-muted md:inline md:ms-2 md:text-xs">
-                          {variant.stock <= 0
-                            ? (language === 'ar' ? 'غير متوفر' : 'Out of stock')
-                            : variant.stock <= 3
-                              ? (language === 'ar' ? 'كمية محدودة' : 'Few pieces left')
-                              : (language === 'ar' ? 'متوفر' : 'In stock')}
+                          {stockLabel(stockStateOf(variant.stock), language === 'ar')}
                         </span>
                       </p>
                     </button>
@@ -865,7 +868,7 @@ export default function ProductDetailPage({ params }: Props) {
                   </button>
                 </>
               ) : (
-                <button disabled className="btn-outline min-h-12 flex-1">{t('outOfStock')}</button>
+                <button disabled className="btn-outline min-h-12 flex-1">{stockLabel('sold_out', language === 'ar')}</button>
               )}
             </div>
             {isDisplayInStock && !buttonsOff && (
@@ -1057,6 +1060,13 @@ export default function ProductDetailPage({ params }: Props) {
         )}
       </div>
 
+      {!buttonsOff && !isDisplayInStock && (
+        <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white px-4 pb-4 pt-3 md:hidden">
+          <button type="button" disabled className="btn-outline flex min-h-12 w-full justify-center text-sm font-extrabold">
+            {stockLabel('sold_out', language === 'ar')}
+          </button>
+        </div>
+      )}
       {!buttonsOff && isDisplayInStock && (
         <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white px-4 pb-4 pt-3 shadow-[0_-6px_20px_rgba(0,0,0,0.12)] md:hidden">
           {contactForPrice ? (

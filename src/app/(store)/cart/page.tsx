@@ -16,10 +16,12 @@ import { Product } from '@/types';
 import { formatPrice } from '@/lib/format';
 import { shippingFor } from '@/lib/shipping';
 import { trackInitiateCheckout } from '@/lib/analytics';
+import { stockStateOf, stockLabel } from '@/lib/pricing';
 
 
 function CartPageInner() {
   const { items, total, itemCount, removeItem, updateQuantity, clearCart, hydrated } = useCart();
+  const blocked = items.some((i) => !i.variantId && !(Number(i.product.stockCount) > 0));
   const { language, t } = useLanguage();
 
   const shippingFee = shippingFor(total);
@@ -73,6 +75,11 @@ function CartPageInner() {
                       </div>
                       <p className="mt-1 text-xs text-gray-500">{category}</p>
                       {variantLabel && <p className="mt-1 text-xs font-semibold text-gray-700">{variantLabel}</p>}
+                      {!variantLabel && stockStateOf(product.stockCount) !== 'in_stock' && (
+                        <p className={`mt-1 text-xs font-semibold ${product.stockCount > 0 ? 'text-homex-terracotta-ink' : 'text-red-700'}`}>
+                          {stockLabel(stockStateOf(product.stockCount), language === 'ar')}
+                        </p>
+                      )}
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center overflow-hidden rounded-md border border-gray-300">
                           <button type="button" onClick={() => updateQuantity(product.id, quantity - 1, lineKey)} className="flex h-11 w-11 items-center justify-center hover:bg-gray-50" aria-label={language === 'ar' ? `تقليل كمية ${name}` : `Decrease quantity of ${name}`}><Minus size={14} aria-hidden /></button>
@@ -104,6 +111,11 @@ function CartPageInner() {
                 <span>{language === 'ar' ? 'الإجمالي' : 'Total'}</span>
                 <span>{formatPrice(grandTotal, language)}</span>
               </div>
+              {blocked ? (
+                <p role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+                  {language === 'ar' ? 'بعض المنتجات نفدت كميتها. احذفها للمتابعة.' : 'Some items are sold out. Remove them to continue.'}
+                </p>
+              ) : (
               <Link
                 href="/checkout"
                 onClick={() =>
@@ -123,6 +135,7 @@ function CartPageInner() {
               >
                 {t('checkout')} <ArrowRight size={16} className="rtl:rotate-180" />
               </Link>
+              )}
               <p className="mt-3 text-center text-xs font-semibold text-gray-500">
                 {language === 'ar'
                   ? 'الدفع عند الاستلام، مع دعم قبل الشراء وبعده.'

@@ -107,6 +107,56 @@ export const ARABIC_SYNONYMS: Record<string, string> = {
   براون: 'braun',
   تورنيدو: 'tornado',
   فريش: 'fresh',
+
+  // Brand spellings customers type in Arabic
+  'دي لونجي': 'delonghi',
+  ديلونغي: 'delonghi',
+  ديلونجى: 'delonghi',
+  فلبس: 'philips',
+  فيليبز: 'philips',
+  بروان: 'braun',
+  كنوود: 'kenwood',
+  كينود: 'kenwood',
+  بريفا: 'briva',
+  بابليس: 'babyliss',
+  'بيبي ليس': 'babyliss',
+  بيبيليس: 'babyliss',
+  'بلاك آند ديكر': 'black decker',
+  'بلاك & ديكر': 'black decker',
+  'بلاك اند دكر': 'black decker',
+  'في جي ار': 'vgr',
+
+  // Plurals and common product words
+  مكاوي: 'iron',
+  'مكاوي بخار': 'iron',
+  'مكواة بخار': 'iron',
+  خلاطات: 'blender',
+  غلايات: 'kettle',
+  كاتل: 'kettle',
+  مكانس: 'vacuum',
+  سشوار: 'hair dryer',
+  سشوارات: 'hair dryer',
+  استشوار: 'hair dryer',
+  'ماكينات حلاقة': 'trimmer',
+  'ماكينه حلاقه': 'trimmer',
+  شيفر: 'shaver',
+  تريمر: 'trimmer',
+  'ازالة الشعر': 'epilator',
+  'إزالة الشعر': 'epilator',
+  ابيليتور: 'epilator',
+  عصارة: 'juicer',
+  عصاره: 'juicer',
+  عصارات: 'juicer',
+  'محضر طعام': 'food processor',
+  'ماكينات قهوة': 'coffee machine',
+  'مطحنة قهوة': 'coffee grinder',
+  مطحنة: 'grinder',
+  'صانعة سندوتشات': 'sandwich maker',
+  سندوتش: 'sandwich',
+  'فير فراير': 'air fryer',
+  'ايرفراير': 'air fryer',
+  'مكواة فرد': 'hair straightener',
+  'فرد الشعر': 'hair straightener',
 };
 
 const ARABIC_SYNONYMS_RAW = ARABIC_SYNONYMS;
@@ -271,6 +321,31 @@ export const SEARCH_SYNONYMS: Record<string, string> = {
   illyy: 'illy',
   breva: 'briva',
   brivia: 'briva',
+  brawn: 'braun',
+  bruan: 'braun',
+  braunn: 'braun',
+  philipps: 'philips',
+  philps: 'philips',
+  filips: 'philips',
+  delonghy: 'delonghi',
+  dlonghi: 'delonghi',
+  kenwoood: 'kenwood',
+  kenwud: 'kenwood',
+  babylis: 'babyliss',
+  babiliss: 'babyliss',
+  shavers: 'shaver',
+  trimmers: 'trimmer',
+  epilators: 'epilator',
+  blenders: 'blender',
+  kettles: 'kettle',
+  irons: 'iron',
+  juicers: 'juicer',
+  grinders: 'grinder',
+  fryers: 'fryer',
+  dryers: 'dryer',
+  straighteners: 'straightener',
+  machines: 'machine',
+  processors: 'processor',
   qahwa: 'coffee',
   kahwa: 'coffee',
   ahwa: 'coffee',
@@ -722,7 +797,7 @@ function compareByTieBreakers(a: Product, b: Product): number {
   const imgBoost = (p: Product) => (!(p.imagePlaceholderType ?? '').includes('missing') && !!(p.imageUrl ?? '').trim() ? 1 : 0);
   if (imgBoost(b) !== imgBoost(a)) return imgBoost(b) - imgBoost(a);
 
-  const dealBoost = (p: Product) => ((p.marketPrice ?? 0) > p.price ? 1 : 0);
+  const dealBoost = (p: Product) => (p.discountPercent > 0 ? 1 : 0);
   if (dealBoost(b) !== dealBoost(a)) return dealBoost(b) - dealBoost(a);
 
   const brandBoost = (p: Product) => (!!publicBrandLabel(p.brand)?.trim() ? 1 : 0);
@@ -738,13 +813,62 @@ export function compareSmartSearchProducts(query: string, a: Product, b: Product
   return compareByTieBreakers(a, b);
 }
 
-/** Scores each product once; the sort only reads the cached score (re-scoring inside the comparator made large catalogues slow). */
+function brandKey(label: string): string {
+  return collapseBrandSynonymsForSearch(label).replace(/\s+/g, '');
+}
+
+/**
+ * Catalogue brands the query names explicitly (exact, alias, or a small typo of a whole token).
+ * "black" alone never means Black+Decker: multi-word brands need every word.
+ */
+export function detectQueryBrands(query: string, products: Product[]): Set<string> {
+  const brands = new Set<string>();
+  for (const p of products) {
+    const label = publicBrandLabel(p.brand);
+    if (label) brands.add(brandKey(label));
+  }
+  const hits = new Set<string>();
+  for (const v of getSearchScoringVariants(query)) {
+    const tokens = expandSearchQuery(collapseBrandSynonymsForSearch(v)).tokens;
+    const compact = tokens.join('');
+    Array.from(brands).forEach((key) => {
+      if (key.length < 2 || hits.has(key)) return;
+      if (tokens.includes(key) || (key.length >= 6 && compact.includes(key))) {
+        hits.add(key);
+        return;
+      }
+      for (const t of tokens) {
+        if (t.length < 4 || /\d/.test(t) || Math.abs(t.length - key.length) > 1) continue;
+        if (levenshtein(t, key) <= (key.length >= 7 ? 2 : 1)) {
+          hits.add(key);
+          return;
+        }
+      }
+    });
+  }
+  return hits;
+}
+
+/**
+ * Scores each product once; the sort only reads the cached score (re-scoring inside the comparator made large catalogues slow).
+ * Ranking: exact model/SKU > exact name > brand + terms > partial > controlled typo matches. When the query names a
+ * catalogue brand, only that brand's products are returned (unless none match). Weak fuzzy tails far below a strong
+ * top hit are dropped so typo matches never crowd out real results.
+ */
 export function smartSearchProducts(products: Product[], query: string): Product[] {
   const trimmed = query.trim();
   if (!trimmed) return [...products];
-  return products
+  let scored = products
     .map((p) => ({ p, s: computeSmartSearchScoreWithVariants(trimmed, p) }))
-    .filter((x) => x.s > 0)
+    .filter((x) => x.s > 0);
+  const brands = detectQueryBrands(trimmed, products);
+  if (brands.size) {
+    const inBrand = scored.filter((x) => brands.has(brandKey(publicBrandLabel(x.p.brand) || '')));
+    if (inBrand.length) scored = inBrand;
+  }
+  const top = scored.reduce((m, x) => Math.max(m, x.s), 0);
+  if (top >= 100) scored = scored.filter((x) => x.s >= 30 || x.s >= top * 0.25);
+  return scored
     .sort((x, y) => (y.s !== x.s ? y.s - x.s : compareByTieBreakers(x.p, y.p)))
     .map((x) => x.p);
 }

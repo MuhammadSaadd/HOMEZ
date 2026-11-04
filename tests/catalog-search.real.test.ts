@@ -46,6 +46,44 @@ for (const [q, model] of [['فيليبس ٥٩٢٠', 'MG5920'], ['kenwood blm45',
   const top = smartSearchProducts(catalog, q)[0];
   if (!top || !String(top.model ?? '').toUpperCase().includes(model)) failures.push(`mixed-language "${q}" -> ${top?.model ?? 'nothing'}`);
 }
+// Brand spellings (EN typos, Arabic, mixed): every result must be that brand.
+const brandQueries: [string, string][] = [
+  ['Braun', 'Braun'], ['Brawn', 'Braun'], ['براون', 'Braun'], ['braun epilator', 'Braun'], ['براون ماكينة', 'Braun'],
+  ['Philips', 'Philips'], ['Phillips', 'Philips'], ['فيليبس', 'Philips'], ['philps shaver', 'Philips'],
+  ['DeLonghi', "De'Longhi"], ['Delonghi', "De'Longhi"], ['ديلونجي', "De'Longhi"],
+  ['Black and Decker', 'Black+Decker'], ['Black+Decker', 'Black+Decker'], ['بلاك اند ديكر', 'Black+Decker'],
+  ['kenwod', 'Kenwood'], ['كينوود', 'Kenwood'], ['babylis', 'BaByliss'], ['بريفا', 'Briva'],
+];
+for (const [q, brand] of brandQueries) {
+  total++;
+  const res = smartSearchProducts(catalog, q);
+  const key = (b: string) => b.toLowerCase().replace(/[^a-z]/g, '');
+  if (!res.length || res.some((p) => key(String(p.brand)) !== key(brand))) {
+    failures.push(`brand "${q}" -> ${res.length} results, brands: ${Array.from(new Set(res.map((p) => p.brand))).join(',')}`);
+  }
+}
+// Brand + category: the matching category ranks first.
+for (const [q, re] of [['braun epilator', /epilat/i], ['ماكينة حلاقة براون', /shav|trim|groom/i], ['مجفف شعر فيليبس', /dry/i]] as const) {
+  total++;
+  const top = smartSearchProducts(catalog, q)[0];
+  if (!top || !re.test(`${top.category} ${top.subcategory ?? ''} ${top.name}`)) failures.push(`brand+category "${q}" -> ${top?.name ?? 'nothing'}`);
+}
+// "black" alone is a colour, not Black+Decker only.
+total++;
+if (smartSearchProducts(catalog, 'black').every((p) => p.brand === 'Black+Decker')) failures.push('"black" should not be restricted to Black+Decker');
+// Arabic plurals / alternate words.
+for (const [q, re] of [['مكاوي', /iron/i], ['كاتل', /kettle/i], ['غلايات', /kettle/i], ['خلاطات', /blend/i], ['سشوار', /dry/i]] as const) {
+  total++;
+  const top = smartSearchProducts(catalog, q)[0];
+  if (!top || !re.test(`${top.category} ${top.subcategory ?? ''} ${top.name}`)) failures.push(`Arabic word "${q}" -> ${top?.name ?? 'nothing'}`);
+}
+// Exact model always first, even with a partial code or Arabic numerals.
+for (const [q, model] of [['SES9341', 'SES9341'], ['9341', 'SES9341'], ['ses 9341', 'SES9341'], ['MG 5920', 'MG5920'], ['٥٩٢٠', 'MG5920'], ['ec885m', 'EC885M']] as const) {
+  total++;
+  const top = smartSearchProducts(catalog, q)[0];
+  if (!top || String(top.model ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '') !== model) failures.push(`model "${q}" -> ${top?.model ?? 'nothing'}`);
+}
+
 for (const q of ['xyzqq-zzvvk-qqpp', 'زززززز']) {
   total++;
   if (smartSearchProducts(catalog, q).length > 0) failures.push(`nonsense query "${q}" should return nothing`);

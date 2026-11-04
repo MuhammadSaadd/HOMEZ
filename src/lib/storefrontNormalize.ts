@@ -1,3 +1,4 @@
+import { discountPercentOf, validCompareAt } from '@/lib/pricing';
 import type { Category, Product } from '@/types';
 import { sanitizeBrandForStore } from '@/lib/brandDisplay';
 
@@ -226,7 +227,8 @@ export function normalizeProduct(row: CatalogRow): Product {
   const categoryAr = asString(row, 'category_ar', 'categoryAr', 'department_ar', 'departmentAr') || category;
   const categorySlug = asString(row, 'category_slug', 'categorySlug', 'slug_category') || slugify(category);
   const price = asNumber(row, 'price_egp', 'priceEGP', 'price');
-  const oldPrice = asNumber(row, 'old_price_egp', 'oldPriceEGP', 'oldPrice', 'old_price') || price;
+  // Compare-at price: only a genuine value above the selling price is kept.
+  const oldPrice = validCompareAt(price, asNumber(row, 'old_price_egp', 'oldPriceEGP', 'oldPrice', 'old_price')) ?? 0;
   const stockCount = asNumber(row, 'stock_count', 'stockCount', 'stock');
   const reviewsCount = asNumber(row, 'reviews_count', 'reviewsCount', 'reviews', 'reviewCount');
   const rating = asNumber(row, 'rating');
@@ -244,9 +246,10 @@ export function normalizeProduct(row: CatalogRow): Product {
   const updatedAt = asString(row, 'updated_at', 'updatedAt');
   const visible = !('is_active' in row) || asBoolean(row, 'is_active', 'visible');
   const explicitInStock = asBoolean(row, 'in_stock', 'inStock');
-  const inStock = stockCount > 0 || explicitInStock;
-  const discountPercent = asNumber(row, 'discount_percent', 'discountPercent', 'discount')
-    || (oldPrice > price ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0);
+  const hasStockColumn = ['stock_count', 'stockCount', 'stock'].some((k) => k in row && row[k] !== null && row[k] !== undefined);
+  // Authoritative quantity wins; the in_stock flag only matters for rows without a quantity.
+  const inStock = hasStockColumn ? stockCount > 0 : explicitInStock;
+  const discountPercent = discountPercentOf(price, oldPrice);
   const shortDescription = asString(row, 'short_description_en', 'shortDescription', 'tagline_en', 'tagline')
     || descriptionEn;
   const shortDescriptionAr = asString(row, 'short_description_ar', 'shortDescriptionAr', 'tagline_ar', 'taglineAr')
@@ -258,10 +261,7 @@ export function normalizeProduct(row: CatalogRow): Product {
     ? asBoolean(row, 'is_featured', 'isFeatured')
     : rating >= 4.5 || reviewsCount >= 120;
   const marketPrice = asNumber(row, 'market_price', 'marketPrice');
-  const hasMarketDiscount = marketPrice > 0 && price > 0 && price < marketPrice;
-  const isOnSale = 'is_on_sale' in row || 'isOnSale' in row
-    ? asBoolean(row, 'is_on_sale', 'isOnSale') || hasMarketDiscount
-    : oldPrice > price || hasMarketDiscount;
+  const isOnSale = discountPercent > 0;
   const competitorName = asString(row, 'competitor_name', 'competitorName');
   const competitorUrl = asString(row, 'competitor_url', 'competitorUrl');
   const isCheapest = 'is_cheapest' in row

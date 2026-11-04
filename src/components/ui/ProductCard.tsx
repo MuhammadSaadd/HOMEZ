@@ -10,6 +10,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import ProductImage from '@/components/ui/ProductImage';
 import { formatPrice } from '@/lib/format';
 import { publicBrandLabel } from '@/lib/brandDisplay';
+import { discountPercentOf, hasApprovedPrice, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
 
 interface ProductCardProps {
   product: Product;
@@ -20,12 +21,6 @@ interface ProductCardProps {
   imagePriority?: boolean;
 }
 
-/** Data-backed only: shown when the catalogue has a higher reference (market) price. */
-function cardContextBadges(product: Product, ar: boolean): string[] {
-  const mp = product.marketPrice ?? 0;
-  const price = product.price ?? product.priceEGP ?? 0;
-  return mp > 0 && price > 0 && mp > price ? [ar ? 'سعر مخفض' : 'Reduced price'] : [];
-}
 
 const CARD_IMAGE_SIZES = '(min-width: 1280px) 18vw, (min-width: 768px) 30vw, 50vw';
 
@@ -122,19 +117,11 @@ export default function ProductCard({
   const name = ar && product.nameAr ? product.nameAr : product.name;
   const category = ar && product.categoryAr ? product.categoryAr : product.category;
   const brandLine = publicBrandLabel(product.brand);
-  const contactForPrice =
-    product.needsPrice === true
-    || !(Number(product.price) > 0)
-    || /^(contact|inquiry)$/i.test(String(product.priceStrategy ?? '').trim());
-  const isAvail = product.inStock || product.stockCount > 0;
-
-  const n = product.stockCount;
-  const stockLabel = !isAvail
-    ? (ar ? 'غير متوفر' : 'Out of stock')
-    : (ar ? 'كمية محدودة' : 'Few pieces left');
-
-  const stockColor = !isAvail ? 'text-store-muted' : 'text-store-wood';
-  const badges = cardContextBadges(product, ar);
+  const contactForPrice = !hasApprovedPrice(product);
+  const stockState = stockStateOf(product.stockCount);
+  const isAvail = stockState !== 'sold_out';
+  const compareAt = contactForPrice ? null : validCompareAt(product.price, product.oldPrice);
+  const discount = compareAt ? discountPercentOf(product.price, compareAt) : 0;
 
 
   const toast =
@@ -174,10 +161,15 @@ export default function ProductCard({
         <Link href={`/products/${product.id}`} className="relative block overflow-hidden bg-ivory-50" tabIndex={-1} aria-hidden>
           <CardImage product={product} alt={name} compact={compact} imageLoading={imageLoading} imagePriority={imagePriority} placeholderLabel={ar ? 'الصورة قريبًا' : 'Photo coming soon'} />
 
+          {discount > 0 && (
+            <span className="absolute start-2 top-2 z-[1] rounded-md bg-homex-terracotta-ink px-1.5 py-0.5 text-[11px] font-bold text-white shadow-sm">
+              {ar ? `خصم ${discount}%` : `${discount}% OFF`}
+            </span>
+          )}
           {!isAvail && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/85">
               <span className="rounded-md bg-store-navy px-2 py-1 text-xs font-bold text-white">
-                {t('outOfStock')}
+                {stockLabel('sold_out', ar)}
               </span>
             </div>
           )}
@@ -189,21 +181,7 @@ export default function ProductCard({
               {brandLine}
             </p>
           )}
-          {badges.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              {badges.map((b) => (
-                <span
-                  key={b}
-                  className="rounded-md bg-homex-stone px-1.5 py-0.5 text-[11px] font-semibold text-store-navy"
-                >
-                  {b}
-                </span>
-              ))}
-            </div>
-          )}
-          <p
-            className={`truncate text-xs text-store-muted ${brandLine ? 'mt-0.5' : badges.length ? 'mt-1' : 'mt-0.5'}`}
-          >
+          <p className="mt-0.5 truncate text-xs text-store-muted">
             {category}
           </p>
 
@@ -215,15 +193,23 @@ export default function ProductCard({
           </Link>
 
           <div className="mt-1.5 md:mt-2">
-            <div className="flex flex-wrap items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="font-display text-[1.15rem] font-extrabold tracking-tight text-store-navy md:text-[1.35rem]">
                 {contactForPrice ? null : formatPrice(product.price, language)}
               </span>
+              {compareAt ? (
+                <span className="text-xs font-medium text-store-muted line-through md:text-[13px]">
+                  <span className="sr-only">{ar ? 'السعر الأصلي' : 'Original price'} </span>
+                  {formatPrice(compareAt, language)}
+                </span>
+              ) : null}
             </div>
 
-            {!isAvail || (n >= 1 && n <= 3) ? (
-              <p className={`mt-1.5 text-xs font-semibold ${stockColor}`}>{stockLabel}</p>
-            ) : null}
+            {stockState === 'in_stock' ? null : (
+              <p className={`mt-1.5 text-xs font-semibold ${isAvail ? 'text-homex-terracotta-ink' : 'text-store-muted'}`}>
+                {stockLabel(stockState, ar)}
+              </p>
+            )}
           </div>
 
           <div className="mt-auto flex flex-col gap-1.5 pt-3">
@@ -241,7 +227,7 @@ export default function ProductCard({
                 className={`min-h-[40px] w-full rounded-lg border border-store-petrol bg-store-petrol px-2 text-[13px] font-semibold text-white transition-colors duration-200 hover:bg-store-navy active:scale-[0.98] disabled:cursor-not-allowed disabled:border-store-divider disabled:bg-gray-100 disabled:text-store-muted disabled:active:scale-100 ${justAdded ? 'animate-atc-pop' : ''}`}
               >
                 {!isAvail
-                  ? t('outOfStock')
+                  ? stockLabel('sold_out', ar)
                   : justAdded
                     ? t('addToCartDone')
                     : t('addToCart')}

@@ -129,4 +129,5 @@ export type CartAction =
   | { type: 'REMOVE_ITEM'; productId: string; cartKey?: string }
   | { type: 'UPDATE_QUANTITY'; productId: string; quantity: number; cartKey?: string }
   | { type: 'CLEAR_CART' }
-  | { type: 'LOAD_CART'; items: CartItem[] };
+  | { type: 'LOAD_CART'; items: CartItem[] }
+  | { type: 'SYNC_LIVE'; rows: Map<string, unknown> };

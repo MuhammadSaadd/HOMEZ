@@ -9,7 +9,9 @@
     "lint": "next lint",
     "test:catalog-search": "tsx tests/catalog-search.fixture.test.ts",
     "test:footer": "tsx tests/footer-attribution.test.ts",
-    "test:search-real": "tsx tests/catalog-search.real.test.ts"
+    "test:search-real": "tsx tests/catalog-search.real.test.ts",
+    "test:catalog-import": "tsx tests/catalog-import.test.ts",
+    "test:pricing": "tsx tests/pricing-stock-banners.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.104.1",

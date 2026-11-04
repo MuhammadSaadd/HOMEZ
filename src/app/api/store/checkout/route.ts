@@ -4,6 +4,7 @@ import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { parseJsonBody, sanitizeApiError } from '@/lib/server/httpJson';
 import { guardRateLimitedApi } from '@/lib/server/rateLimit';
 import { executeTrustedCheckout, type CheckoutLineInput } from '@/lib/server/storeCheckout';
+import { revalidateStorefrontCatalog } from '@/lib/server/storefrontCacheInvalidation';
 
 function isCodOnly(method: unknown): method is 'cod' {
   return method === 'cod';
@@ -78,6 +79,8 @@ export async function POST(request: NextRequest) {
       expectedShipping: typeof body.shippingFee === 'number' ? body.shippingFee : undefined,
       expectedGrandTotal: typeof body.total === 'number' ? body.total : undefined,
     });
+    // Stock just changed: refresh cached listings so sold-out products stop showing as available.
+    revalidateStorefrontCatalog();
     return NextResponse.json({ ok: true, orderId });
   } catch (e) {
     const code = e instanceof Error ? e.message : '';

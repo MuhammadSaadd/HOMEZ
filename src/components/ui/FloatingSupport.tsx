@@ -45,7 +45,7 @@ export default function FloatingSupport() {
     <div
       ref={rootRef}
       className={`fixed z-30 flex flex-col items-end gap-3 end-4 md:bottom-6 md:end-6 ${
-        hasStickyBar ? 'bottom-[calc(6.5rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
+        hasStickyBar ? 'bottom-[calc(7.75rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
       }`}
     >
       {open ? (

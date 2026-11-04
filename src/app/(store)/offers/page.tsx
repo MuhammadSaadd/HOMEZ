@@ -11,6 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { normalizeProduct } from '@/lib/storefront';
 import { sanitizeProductForPublic } from '@/lib/productSanitize';
 import { Product } from '@/types';
+import { hasApprovedPrice } from '@/lib/pricing';
 
 export default function OffersPage() {
   const { language, t } = useLanguage();
@@ -30,10 +31,11 @@ export default function OffersPage() {
         .select(PRODUCTS_GRID_SELECT)
         .eq('is_active', true)
         .eq('client_approved', true)
+        .is('deleted_at', null)
         .not('price', 'is', null)
-        .not('image', 'is', null)
+        .not('old_price_egp', 'is', null)
         .order('id')
-        .limit(50);
+        .limit(500);
       if (!active) return;
       if (error) {
         setProducts([]);
@@ -53,16 +55,13 @@ export default function OffersPage() {
     return () => { active = false; };
   }, [attempt]);
 
+  // Only genuine discounts: a compare-at price strictly above an approved selling price.
   const offers = useMemo(
-    () => products.filter((product) => (product.marketPrice ?? 0) > product.price),
+    () => products
+      .filter((product) => product.discountPercent > 0 && hasApprovedPrice(product))
+      .sort((a, b) => Number(b.stockCount > 0) - Number(a.stockCount > 0) || b.discountPercent - a.discountPercent),
     [products],
   );
-  const featuredOffers = useMemo(() => offers.filter((product) => product.featuredHomepage || product.isFeatured).slice(0, 8), [offers]);
-  const bundleReady = useMemo(() => offers.filter((product) => {
-    const source = `${product.category} ${product.name}`.toLowerCase();
-    return ['coffee', 'capsule', 'bean', 'filter', 'grinder', 'kettle', 'machine'].some((keyword) => source.includes(keyword));
-  }).slice(0, 8), [offers]);
-  const clearanceCandidates = useMemo(() => offers.filter((product) => product.stockCount > 0 && product.stockCount <= 3).slice(0, 8), [offers]);
 
   return (
     <div className="bg-store-ivory py-8 md:py-10">
@@ -79,17 +78,9 @@ export default function OffersPage() {
           </h1>
           <p className="mt-2 max-w-3xl text-sm text-store-muted md:text-[15px]">
             {ar
-              ? 'منتجات سعرها الحالي أقل من السعر المرجعي المسجّل لها في الكتالوج.'
-              : 'Products whose current price is below the reference price recorded for them in the catalogue.'}
+              ? 'منتجات بسعر بيع أقل من سعرها الأصلي. السعر المعروض هو ما تدفعه عند الاستلام.'
+              : 'Products currently priced below their original price. The price shown is what you pay on delivery.'}
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Link href="/products?category=offers" className="btn-outline">
-              {ar ? 'عرضها مع الفلاتر' : 'View with filters'}
-            </Link>
-            <Link href="/products" className="btn-primary">
-              {ar ? 'كل المنتجات' : 'All products'}
-            </Link>
-          </div>
         </section>
 
         {loading ? (
@@ -109,44 +100,18 @@ export default function OffersPage() {
           <ServiceState
             kind="empty"
             title={ar ? 'لا توجد عروض فعالة حاليًا' : 'No active offers right now'}
-            body={ar ? 'يمكنك تصفح الكتالوج الكامل.' : 'You can keep browsing the full catalogue.'}
+            body={ar ? 'لا توجد خصومات حاليًا. تابعنا قريبًا أو تصفح الكتالوج الكامل.' : 'There are no discounts at the moment. Check back soon or browse the full catalogue.'}
             action={{ href: '/products', label: ar ? 'تصفح المنتجات' : 'Browse products' }}
           />
         ) : (
-          <div className="space-y-7">
-            {featuredOffers.length > 0 && (
-              <section>
-                <h2 className="mb-3 font-display text-xl font-semibold text-store-navy">{ar ? 'عروض مميزة' : 'Featured Offers'}</h2>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-                  {featuredOffers.map((product) => <ProductCard key={product.id} product={product} compact />)}
-                </div>
-              </section>
-            )}
-            {bundleReady.length > 0 && (
-              <section>
-                <h2 className="mb-3 font-display text-xl font-semibold text-store-navy">{ar ? 'ترشيحات لتجهيز متكامل' : 'Bundle-ready picks'}</h2>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-                  {bundleReady.map((product) => <ProductCard key={product.id} product={product} compact />)}
-                </div>
-              </section>
-            )}
-            {clearanceCandidates.length > 0 && (
-              <section>
-                <h2 className="mb-3 font-display text-xl font-semibold text-store-navy">{ar ? 'عروض بكميات محدودة' : 'Limited-stock offers'}</h2>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-                  {clearanceCandidates.map((product) => <ProductCard key={product.id} product={product} compact />)}
-                </div>
-              </section>
-            )}
-            {featuredOffers.length === 0 && bundleReady.length === 0 && clearanceCandidates.length === 0 && (
-              <section>
-                <h2 className="mb-3 font-display text-xl font-semibold text-store-navy">{ar ? 'كل العروض المتاحة' : 'All available offers'}</h2>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-                  {offers.map((product) => <ProductCard key={product.id} product={product} compact />)}
-                </div>
-              </section>
-            )}
-          </div>
+          <section aria-label={ar ? 'العروض' : 'Offers'}>
+            <p className="mb-3 text-sm font-semibold text-store-muted">
+              {ar ? `${offers.length} منتج بخصم` : `${offers.length} discounted product${offers.length === 1 ? '' : 's'}`}
+            </p>
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+              {offers.map((product) => <ProductCard key={product.id} product={product} compact />)}
+            </div>
+          </section>
         )}
       </div>
     </div>
