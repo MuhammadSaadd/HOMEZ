@@ -8,7 +8,8 @@ import {
 
 import { BRAND_NAME, SITE_URL as SITE } from '@/lib/brand';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params: paramsPromise }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const params = await paramsPromise;
   const row = await fetchProductMetaForSeo(params.id);
   if (!row) {
     return {

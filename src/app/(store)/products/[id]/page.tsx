@@ -2,6 +2,7 @@
 
 import { CONTACT_FORM_ENABLED, ORDERING_ENABLED } from '@/lib/sitePublic';
 import { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   Banknote,
@@ -37,9 +38,6 @@ import { BRAND_NAME, SITE_URL } from '@/lib/brand';
 import JsonLd from '@/components/seo/JsonLd';
 import ServiceState from '@/components/ui/ServiceState';
 
-interface Props {
-  params: { id: string };
-}
 
 /** Route segment `/products/[id]` uses UUID ids in-app; allow optional `slug` match for canonical URLs / deep links. */
 const PDP_ROUTE_SEGMENT_UUID_RE =
@@ -116,7 +114,9 @@ function pickLang(text: string, language: string): string {
   return (language === 'ar' ? text.slice(i + 1) : text.slice(0, i)).trim();
 }
 
-export default function ProductDetailPage({ params }: Props) {
+export default function ProductDetailPage() {
+  // Client page: Next 15 passes params as a Promise; read the route segment from the router instead.
+  const params = { id: String(useParams<{ id: string }>()?.id ?? '') };
   const { addItem } = useCart();
   const { language, t } = useLanguage();
   const [product, setProduct] = useState<Product | null>(null);

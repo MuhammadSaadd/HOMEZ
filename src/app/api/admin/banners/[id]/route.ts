@@ -9,9 +9,10 @@ import { revalidateStorefrontHomepage } from '@/lib/server/storefrontCacheInvali
 import { MAX_ACTIVE_BANNERS, validateBannerInput } from '@/lib/banners';
 
 export const dynamic = 'force-dynamic';
-type Ctx = { params: { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
-export async function PATCH(request: NextRequest, { params }: Ctx) {
+export async function PATCH(request: NextRequest, ctx: Ctx) {
+  const params = await ctx.params;
   const forbid = rejectAdminMutationIfInvalid(request);
   if (forbid) return forbid;
   if (!UUID_RE.test(params.id)) return NextResponse.json({ ok: false, error: 'Not found.' }, { status: 404 });
@@ -38,7 +39,8 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: Ctx) {
+export async function DELETE(request: NextRequest, ctx: Ctx) {
+  const params = await ctx.params;
   const forbid = rejectAdminMutationIfInvalid(request);
   if (forbid) return forbid;
   if (!UUID_RE.test(params.id)) return NextResponse.json({ ok: false, error: 'Not found.' }, { status: 404 });

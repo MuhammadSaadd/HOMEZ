@@ -16,7 +16,7 @@ function safeError(lastErr?: unknown) {
   return NextResponse.json({ ok: false, error: 'Could not update product.', ...extra }, { status: 400 });
 }
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, context: Ctx) {
   if (!isAdminRequestAuthorized(request)) {

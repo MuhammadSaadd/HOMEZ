@@ -7,7 +7,7 @@ import { ADMIN_JSON_BODY_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { CATEGORY_ADMIN } from '@/lib/server/adminSnapshotSelect';
 import { revalidateStorefrontCategories } from '@/lib/server/storefrontCacheInvalidation';
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: NextRequest, context: Ctx) {
   const forbid = rejectAdminMutationIfInvalid(request);
