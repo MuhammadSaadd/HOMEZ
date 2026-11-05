@@ -1,12 +1,12 @@
 /** Owner-managed storefront settings (homepage sections, announcement strip, intro). Stored in store_settings key "homepage". */
 
-export const MERCH_KEYS = ['coffee', 'offers', 'kitchen', 'personal'] as const;
+export const MERCH_KEYS = ['coffee', 'picks', 'offers', 'kitchen', 'personal', 'justadded'] as const;
 export type MerchKey = (typeof MERCH_KEYS)[number];
-export const HOMEPAGE_SECTION_KEYS = ['hero', 'brands', 'coffee', 'offers', 'kitchen', 'personal', 'featured', 'trust'] as const;
+export const HOMEPAGE_SECTION_KEYS = ['hero', 'brands', 'coffee', 'picks', 'offers', 'kitchen', 'personal', 'justadded', 'featured', 'trust'] as const;
 export type HomepageSectionKey = (typeof HOMEPAGE_SECTION_KEYS)[number];
 
 /** Bump when the default section order changes: stored settings from an older layout adopt the new order. */
-export const LAYOUT_VERSION = 2;
+export const LAYOUT_VERSION = 3;
 
 export type AnnouncementSettings = {
   enabled: boolean;
@@ -26,6 +26,8 @@ export type MerchSection = {
   product_ids: string[];
   /** Optional editorial image (this store's Supabase storage only). */
   image_url: string;
+  /** Visual layout where a section supports both. */
+  layout: 'grid' | 'rail';
 };
 
 export type HomepageSettings = {
@@ -42,16 +44,18 @@ export type HomepageSettings = {
 
 export const MAX_FEATURED = 8;
 export const MAX_SECTION_PRODUCTS = 8;
+/** Per-section product limits (November Picks shows up to 15). */
+export const SECTION_MAX: Record<MerchKey, number> = { coffee: 7, picks: 15, offers: 8, kitchen: 8, personal: 8, justadded: 8 };
 export const SETTINGS_KEY = 'homepage';
 
-const merch = (title_en: string, title_ar: string, subtitle_en: string, subtitle_ar: string, cta_href: string): MerchSection => ({
-  title_en, title_ar, subtitle_en, subtitle_ar, cta_href, product_ids: [], image_url: '',
+const merch = (title_en: string, title_ar: string, subtitle_en: string, subtitle_ar: string, cta_href: string, layout: 'grid' | 'rail' = 'grid'): MerchSection => ({
+  title_en, title_ar, subtitle_en, subtitle_ar, cta_href, product_ids: [], image_url: '', layout,
 });
 
 export const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {
   layout_version: LAYOUT_VERSION,
-  sections: { hero: true, brands: true, coffee: true, offers: true, kitchen: true, personal: true, featured: false, trust: true },
-  order: ['hero', 'brands', 'coffee', 'offers', 'kitchen', 'personal', 'featured', 'trust'],
+  sections: { hero: true, brands: true, coffee: true, picks: true, offers: true, kitchen: true, personal: true, justadded: true, featured: false, trust: true },
+  order: ['hero', 'brands', 'coffee', 'picks', 'offers', 'kitchen', 'personal', 'justadded', 'featured', 'trust'],
   announcement: {
     enabled: true,
     text_en: 'homeX — A smarter way home • Cash on delivery • Explore our collection',
@@ -65,9 +69,11 @@ export const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {
   featured_title_ar: 'منتجات مختارة',
   merch: {
     coffee: merch('Build your coffee corner', 'جهّز ركن القهوة', 'Espresso, Turkish coffee and grinders for every morning.', 'إسبريسو وقهوة تركي ومطاحن لكل صباح.', '/products?category=coffee-machines'),
-    offers: merch('Offers', 'العروض', 'Current price reductions.', 'تخفيضات الأسعار الحالية.', '/offers'),
+    picks: merch('November Picks', 'اختيارات نوفمبر', 'Coffee machines and kitchen appliances we would put in our own home.', 'ماكينات قهوة وأجهزة مطبخ نحب نشوفها في كل بيت.', '/products'),
+    offers: merch('November Offers', 'عروض نوفمبر', 'Genuine price reductions on selected items.', 'تخفيضات حقيقية على منتجات مختارة.', '/offers', 'rail'),
     kitchen: merch('Kitchen essentials', 'أساسيات المطبخ', 'Air fryers, blenders, kettles and more.', 'قلايات هوائية وخلاطات وغلايات وأكتر.', '/products?category=kitchen-appliances'),
-    personal: merch('Personal care picks', 'اختيارات العناية الشخصية', 'Hair dryers, trimmers and epilators.', 'مجففات شعر وماكينات تشذيب وإزالة شعر.', '/products?category=personal-care'),
+    personal: merch('Personal care picks', 'اختيارات العناية الشخصية', 'Hair dryers, trimmers and epilators.', 'مجففات شعر وماكينات تشذيب وإزالة شعر.', '/products?category=personal-care', 'rail'),
+    justadded: merch('Just added', 'وصل جديد', 'Recently added to the store.', 'منتجات اتضافت للمتجر مؤخرًا.', '/products'),
   },
 };
 
@@ -98,7 +104,7 @@ export function safeStorageImage(v: unknown): string {
   }
 }
 
-function normalizeMerch(raw: unknown, d: MerchSection): MerchSection {
+function normalizeMerch(raw: unknown, d: MerchSection, max: number): MerchSection {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   return {
     title_en: clean(r.title_en, 80) || d.title_en,
@@ -106,8 +112,9 @@ function normalizeMerch(raw: unknown, d: MerchSection): MerchSection {
     subtitle_en: 'subtitle_en' in r ? clean(r.subtitle_en, 160) : d.subtitle_en,
     subtitle_ar: 'subtitle_ar' in r ? clean(r.subtitle_ar, 160) : d.subtitle_ar,
     cta_href: ('cta_href' in r ? safeInternalHref(r.cta_href) : '') || d.cta_href,
-    product_ids: uuids(r.product_ids, MAX_SECTION_PRODUCTS),
+    product_ids: uuids(r.product_ids, max),
     image_url: safeStorageImage(r.image_url),
+    layout: r.layout === 'rail' || r.layout === 'grid' ? r.layout : d.layout,
   };
 }
 
@@ -141,7 +148,7 @@ export function normalizeHomepageSettings(raw: unknown): HomepageSettings {
     featured_ids: uuids(r.featured_ids, MAX_FEATURED),
     featured_title_en: clean(r.featured_title_en, 80) || d.featured_title_en,
     featured_title_ar: clean(r.featured_title_ar, 80) || d.featured_title_ar,
-    merch: Object.fromEntries(MERCH_KEYS.map((k) => [k, normalizeMerch(m[k], d.merch[k])])) as Record<MerchKey, MerchSection>,
+    merch: Object.fromEntries(MERCH_KEYS.map((k) => [k, normalizeMerch(m[k], d.merch[k], SECTION_MAX[k])])) as Record<MerchKey, MerchSection>,
   };
 }
 
@@ -162,11 +169,20 @@ export function validateHomepageSettings(raw: unknown): { ok: true; value: Homep
   for (const k of MERCH_KEYS) {
     const s = m[k];
     if (!s) continue;
-    checkIds(s.product_ids, MAX_SECTION_PRODUCTS, k);
+    checkIds(s.product_ids, SECTION_MAX[k], k);
     if (typeof s.cta_href === 'string' && s.cta_href.trim() && !safeInternalHref(s.cta_href)) errors.push(`${k}: link must be a path on this site.`);
     if (typeof s.image_url === 'string' && s.image_url.trim() && !safeStorageImage(s.image_url)) errors.push(`${k}: image must be uploaded to this store's media storage.`);
     const en = clean(s.title_en, 80), arT = clean(s.title_ar, 80);
     if ((en && !arT) || (!en && arT)) errors.push(`${k}: give the title in both English and Arabic.`);
+  }
+  const seen = new Set<string>();
+  for (const k of MERCH_KEYS) {
+    const ids = Array.isArray(m[k]?.product_ids) ? (m[k]?.product_ids as unknown[]) : [];
+    for (const id of ids) {
+      if (typeof id !== 'string') continue;
+      if (seen.has(id)) { errors.push('The same product is picked in two homepage sections.'); break; }
+      seen.add(id);
+    }
   }
   const v = normalizeHomepageSettings({ ...r, layout_version: LAYOUT_VERSION });
   if (v.announcement.enabled && !v.announcement.text_en && !v.announcement.text_ar) errors.push('Announcement text is empty.');

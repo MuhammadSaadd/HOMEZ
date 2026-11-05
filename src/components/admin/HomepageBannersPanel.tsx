@@ -302,8 +302,8 @@ export default function HomepageBannersPanel({ ar }: { ar: boolean }) {
             })}
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            {field('title_en', tx('Title (English, optional)', 'العنوان بالإنجليزية (اختياري)'), { max: 120, dir: 'ltr' })}
-            {field('title_ar', tx('Title (Arabic, optional)', 'العنوان بالعربية (اختياري)'), { max: 120, dir: 'rtl' })}
+            {field('title_en', tx('Title / image description (English). Shown on the slide only with a subtitle or button text', 'العنوان / وصف الصورة (إنجليزي). بيظهر على البانر بس مع عنوان فرعي أو نص زر'), { max: 120, dir: 'ltr' })}
+            {field('title_ar', tx('Title / image description (Arabic)', 'العنوان / وصف الصورة (عربي)'), { max: 120, dir: 'rtl' })}
             {field('subtitle_en', tx('Supporting text (English)', 'نص إضافي بالإنجليزية'), { max: 240, dir: 'ltr' })}
             {field('subtitle_ar', tx('Supporting text (Arabic)', 'نص إضافي بالعربية'), { max: 240, dir: 'rtl' })}
             {field('cta_label_en', tx('Button label (English)', 'نص الزر بالإنجليزية'), { max: 40, dir: 'ltr', placeholder: 'Shop now' })}

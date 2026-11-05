@@ -23,6 +23,7 @@ import CatalogCsvPanel from '@/components/admin/CatalogCsvPanel';
 import LowStockWidget from '@/components/admin/LowStockWidget';
 import HomepageBannersPanel from '@/components/admin/HomepageBannersPanel';
 import HomepageSettingsPanel from '@/components/admin/HomepageSettingsPanel';
+import OffersPanel from '@/components/admin/OffersPanel';
 import { normalizeHomepageSections, sortHomepageSections } from '@/lib/homepageSections';
 import { ADMIN_CATEGORY_PARENT_OPTIONS, adminChildOptionsForParent } from '@/lib/catalog/retailBrowsing';
 
@@ -4057,6 +4058,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                   <div className="space-y-6 p-4">
                     <HomepageSettingsPanel ar={adminUiLanguage === 'ar'} />
                     <HomepageBannersPanel ar={adminUiLanguage === 'ar'} />
+                    <OffersPanel ar={adminUiLanguage === 'ar'} />
                     <p className="text-sm font-semibold text-gray-600">
                       {SHOW_LEGACY_HOMEPAGE_CONTROLS ? 'Edit homepage hero slides, promo banners, and installment bar from here.' : 'Older promo / installment / custom-banner blocks below are kept for reference but are not shown on the current homepage layout. Use the hero banners above.'}
                     </p>

@@ -52,7 +52,8 @@ function slideText(banner: PublicBanner, ar: boolean) {
   const subtitle = (ar ? banner.subtitle_ar : banner.subtitle_en) || banner.subtitle_en || banner.subtitle_ar;
   const cta = (ar ? banner.cta_label_ar : banner.cta_label_en) || banner.cta_label_en || banner.cta_label_ar;
   const href = normalizeBannerHref(banner.cta_href || '') || '';
-  return { title, subtitle, cta, href, hasText: Boolean(title || subtitle || (cta && href)) };
+  // A title on its own is the slide's accessible name (artwork with baked-in text); text is overlaid only with a subtitle or button label.
+  return { title, subtitle, cta, href, hasText: Boolean(subtitle || (cta && href)) };
 }
 
 function BannerSlide({ banner, ar, priority }: { banner: PublicBanner; ar: boolean; priority: boolean }) {

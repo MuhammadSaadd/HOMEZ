@@ -6,7 +6,7 @@ import type { PublicBanner } from '@/lib/banners';
 import ThinTrustStrip from '@/components/home/ThinTrustStrip';
 import TrustedBrandsStrip from '@/components/home/TrustedBrandsStrip';
 import ProductRail from '@/components/home/ProductRail';
-import { CoffeeCorner, KitchenEssentials, OffersRail, PersonalCarePicks } from '@/components/home/MerchSections';
+import { CoffeeCorner, JustAdded, KitchenEssentials, NovemberPicks, OffersRail, PersonalCarePicks } from '@/components/home/MerchSections';
 import ServiceState from '@/components/ui/ServiceState';
 import { useLanguage } from '@/context/LanguageContext';
 import { seedDepartmentAvailability } from '@/lib/departmentAvailability';
@@ -14,7 +14,7 @@ import { getCatalogIndexRaw } from '@/lib/catalogIndexClient';
 import { Product } from '@/types';
 import { normalizeProductRows } from '@/lib/homepageMerchandising';
 import { hasApprovedPrice, validCompareAt } from '@/lib/pricing';
-import { MAX_FEATURED, MAX_SECTION_PRODUCTS, type HomepageSettings, type MerchKey } from '@/lib/storefrontSettings';
+import { MAX_FEATURED, SECTION_MAX, type HomepageSettings, type MerchKey } from '@/lib/storefrontSettings';
 
 type CatalogState = 'loading' | 'ready' | 'unavailable';
 
@@ -32,14 +32,27 @@ const hasPhoto = (p: Product) => Boolean(p.imageUrl || (p.images && p.images.len
 const purchasable = (p: Product) => hasApprovedPrice(p) && (p.stockCount ?? 0) > 0 && hasPhoto(p);
 const isOffer = (p: Product) => purchasable(p) && validCompareAt(p.price, p.oldPrice) !== null;
 
-const DEPT: Record<Exclude<MerchKey, 'offers'>, string[]> = {
+const DEPT: Record<'coffee' | 'kitchen' | 'personal', string[]> = {
   coffee: ['Coffee Machines'],
   kitchen: ['Kitchen Appliances'],
   personal: ['Personal Care'],
 };
 
+/** Interleave coffee and kitchen products so an automatic November Picks set is balanced. */
+function interleave(pool: Product[]): Product[] {
+  const coffee = pool.filter((p) => p.categoryParent === 'Coffee Machines');
+  const kitchen = pool.filter((p) => p.categoryParent === 'Kitchen Appliances');
+  const out: Product[] = [];
+  for (let i = 0; i < Math.max(coffee.length, kitchen.length); i++) {
+    if (kitchen[i]) out.push(kitchen[i]);
+    if (coffee[i]) out.push(coffee[i]);
+  }
+  return out;
+}
+const newestFirst = (pool: Product[]) => [...pool].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+
 /** Owner picks in order (still filtered for eligibility), else a brand-diverse automatic pick; skips SKUs already used above. */
-function pick(pool: Product[], ids: string[], max: number, used: Set<string>, eligible: (p: Product) => boolean): Product[] {
+function pick(pool: Product[], ids: string[], max: number, used: Set<string>, eligible: (p: Product) => boolean, keepOrder = false): Product[] {
   const byId = new Map(pool.map((p) => [String(p.id), p]));
   const out: Product[] = [];
   const take = (p: Product | undefined) => {
@@ -49,7 +62,7 @@ function pick(pool: Product[], ids: string[], max: number, used: Set<string>, el
   else {
     const candidates = pool.filter(eligible);
     const brands = new Set<string>();
-    for (const p of candidates) {
+    if (!keepOrder) for (const p of candidates) {
       const b = (p.brand || '').toLowerCase();
       if (!brands.has(b)) { brands.add(b); take(p); }
     }
@@ -99,10 +112,17 @@ export default function HomePageClient({ initialItems, banners, settings }: Home
     const res: Partial<Record<MerchKey | 'featured', Product[]>> = {};
     for (const key of settings.order) {
       if (!settings.sections[key]) continue;
-      if (key === 'offers') res.offers = pick(products, settings.merch.offers.product_ids, MAX_SECTION_PRODUCTS, used, isOffer);
-      else if (key === 'coffee' || key === 'kitchen' || key === 'personal') {
+      if (key === 'offers') res.offers = pick(products, settings.merch.offers.product_ids, SECTION_MAX.offers, used, isOffer);
+      else if (key === 'picks') {
+        const eligiblePick = (p: Product) => purchasable(p) && ['Coffee Machines', 'Kitchen Appliances'].includes(p.categoryParent ?? '');
+        // Interleave only what is still free after the sections above, so the automatic set stays balanced.
+        res.picks = pick(interleave(products.filter((p) => !used.has(String(p.id)) && eligiblePick(p))), settings.merch.picks.product_ids,
+          SECTION_MAX.picks, used, eligiblePick, true);
+      } else if (key === 'justadded') {
+        res.justadded = pick(newestFirst(products), settings.merch.justadded.product_ids, SECTION_MAX.justadded, used, purchasable, true);
+      } else if (key === 'coffee' || key === 'kitchen' || key === 'personal') {
         const depts = DEPT[key];
-        const max = key === 'coffee' ? (settings.merch.coffee.image_url ? 6 : 7) : MAX_SECTION_PRODUCTS;
+        const max = key === 'coffee' ? (settings.merch.coffee.image_url ? 6 : 7) : SECTION_MAX[key];
         res[key] = pick(products, settings.merch[key].product_ids, max, used, (p) => purchasable(p) && depts.includes(p.categoryParent ?? ''));
       } else if (key === 'featured') res.featured = pick(products, settings.featured_ids, MAX_FEATURED, used, purchasable);
     }
@@ -139,6 +159,10 @@ export default function HomePageClient({ initialItems, banners, settings }: Home
         return <TrustedBrandsStrip key="brands" products={products} maxBrands={10} />;
       case 'coffee':
         return <CoffeeCorner key="coffee" section={settings.merch.coffee} products={picks.coffee ?? []} curated={settings.merch.coffee.product_ids.length > 0} />;
+      case 'picks':
+        return <NovemberPicks key="picks" section={settings.merch.picks} products={picks.picks ?? []} curated />;
+      case 'justadded':
+        return <JustAdded key="justadded" section={settings.merch.justadded} products={picks.justadded ?? []} curated={false} />;
       case 'offers':
         return <OffersRail key="offers" section={settings.merch.offers} products={picks.offers ?? []} curated />;
       case 'kitchen':

@@ -5,6 +5,8 @@ import { ArrowRight } from 'lucide-react';
 import ProductCard from '@/components/ui/ProductCard';
 import ProductRail from '@/components/home/ProductRail';
 import SafeImage from '@/components/ui/SafeImage';
+import ProductImage from '@/components/ui/ProductImage';
+import { formatPrice } from '@/lib/format';
 import { useLanguage } from '@/context/LanguageContext';
 import { departmentChildren, useDepartmentAvailability } from '@/lib/departmentAvailability';
 import { RETAIL_CHILD_CHIPS } from '@/lib/catalog/retailBrowsing';
@@ -147,5 +149,77 @@ export function PersonalCarePicks({ section, products, curated }: Props) {
       />
       <div className="container-main pb-10 md:pb-14"><Chips dept="personal-care" ar={ar} /></div>
     </div>
+  );
+}
+
+/** November Picks: owner-curated coffee and kitchen products. Neutral seasonal label; genuine discounts show their own badge. */
+export function NovemberPicks({ section, products }: Props) {
+  const { language } = useLanguage();
+  const ar = language === 'ar';
+  if (products.length < 2) return null;
+  const label = ar ? 'اختيار نوفمبر' : 'November Pick';
+  if (section.layout === 'rail') {
+    return (
+      <ProductRail title={section.title_en} titleAr={section.title_ar} subtitle={section.subtitle_en} subtitleAr={section.subtitle_ar}
+        products={products} viewAllHref={section.cta_href} editorialLabel={label} />
+    );
+  }
+  return (
+    <section className="store-section border-y border-store-divider bg-white py-10 md:py-14" aria-label={text(ar, section.title_en, section.title_ar)}>
+      <div className="container-main">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <SectionHead section={section} ar={ar} />
+          <Link href={section.cta_href} className="inline-flex items-center gap-1 text-sm font-semibold text-store-navy hover:text-homex-terracotta-ink">
+            {ar ? 'عرض الكل' : 'View all'} <ArrowRight size={15} className="rtl:rotate-180" aria-hidden />
+          </Link>
+        </div>
+        {/* Phones and tablets: one swipeable row. Desktop: an even grid (3 rows of 5 on wide screens). */}
+        <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-cols-5">
+          {products.map((p) => (
+            <li key={p.id} className="w-[46vw] max-w-[220px] shrink-0 snap-start md:w-[30vw] lg:w-auto lg:max-w-none">
+              <ProductCard product={p} compact imageLoading="lazy" editorialLabel={label} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** Just added: compact horizontal tiles (image beside text), a lighter rhythm than the card grids above. */
+export function JustAdded({ section, products }: Props) {
+  const { language } = useLanguage();
+  const ar = language === 'ar';
+  if (products.length < 2) return null;
+  return (
+    <section className="store-section bg-ivory-50 py-10 md:py-12" aria-label={text(ar, section.title_en, section.title_ar)}>
+      <div className="container-main">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <SectionHead section={section} ar={ar} />
+          <Link href={section.cta_href} className="inline-flex items-center gap-1 text-sm font-semibold text-store-navy hover:text-homex-terracotta-ink">
+            {ar ? 'كل المنتجات' : 'All products'} <ArrowRight size={15} className="rtl:rotate-180" aria-hidden />
+          </Link>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {products.map((p) => {
+            const name = (ar ? p.nameAr : p.name) || p.name;
+            return (
+              <li key={p.id}>
+                <Link href={`/products/${p.id}`} className="flex h-full items-center gap-3 rounded-xl border border-store-divider bg-white p-3 transition-colors hover:border-store-navy/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-store-navy">
+                  <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-white">
+                    <ProductImage src={imageOf(p)} alt={name} sizes="80px" className="object-contain" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-homex-terracotta-ink">{p.brand}</span>
+                    <span className="mt-0.5 line-clamp-2 block text-sm font-semibold leading-snug text-store-navy">{name}</span>
+                    <span className="mt-1 block text-sm font-bold text-store-ink">{formatPrice(p.price, language)}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
   );
 }

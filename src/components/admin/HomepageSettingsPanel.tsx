@@ -7,7 +7,7 @@ import { adminApiJson, adminFetch } from '@/lib/adminApiClient';
 import {
   DEFAULT_HOMEPAGE_SETTINGS,
   MAX_FEATURED,
-  MAX_SECTION_PRODUCTS,
+  SECTION_MAX,
   MERCH_KEYS,
   TICKER_SECONDS,
   type HomepageSectionKey,
@@ -25,13 +25,17 @@ const LABELS: Record<HomepageSectionKey, [string, string]> = {
   hero: ['Hero banners', 'البانرات الرئيسية'],
   brands: ['Explore our brands', 'اكتشف الماركات'],
   coffee: ['Coffee corner', 'ركن القهوة'],
+  picks: ['November Picks (up to 15)', 'اختيارات نوفمبر (حتى 15)'],
+  justadded: ['Just added', 'وصل جديد'],
   offers: ['Offers (genuine discounts only)', 'العروض (خصومات حقيقية فقط)'],
   kitchen: ['Kitchen essentials', 'أساسيات المطبخ'],
   personal: ['Personal care picks', 'اختيارات العناية الشخصية'],
   featured: ['Featured products (extra rail)', 'منتجات مختارة (شريط إضافي)'],
   trust: ['Cash on delivery / support line', 'سطر الدفع عند الاستلام والدعم'],
 };
-const DEPT: Record<MerchKey, string | null> = { coffee: 'Coffee Machines', kitchen: 'Kitchen Appliances', personal: 'Personal Care', offers: null };
+const DEPT: Record<MerchKey, string[] | null> = {
+  coffee: ['Coffee Machines'], picks: ['Coffee Machines', 'Kitchen Appliances'], kitchen: ['Kitchen Appliances'], personal: ['Personal Care'], offers: null, justadded: null,
+};
 
 function move<T>(arr: T[], i: number, d: -1 | 1): T[] {
   const j = i + d;
@@ -152,8 +156,13 @@ export default function HomepageSettingsPanel({ ar }: { ar: boolean }) {
     }
   }
 
-  const candidatesFor = (k: MerchKey) =>
-    k === 'offers' ? candidates.filter((c) => Number(c.old_price_egp) > Number(c.price)) : candidates.filter((c) => c.category_parent === DEPT[k]);
+  /** Products already picked in another section are not offered again (no duplicates on the homepage). */
+  const usedElsewhere = (k: MerchKey) => new Set(MERCH_KEYS.filter((x) => x !== k).flatMap((x) => s.merch[x].product_ids));
+  const candidatesFor = (k: MerchKey) => {
+    const taken = usedElsewhere(k);
+    const depts = DEPT[k];
+    return candidates.filter((c) => !taken.has(c.id) && (k === 'offers' ? Number(c.old_price_egp) > Number(c.price) : !depts || depts.includes(c.category_parent ?? '')));
+  };
   const text = (ar ? a.text_ar : a.text_en) || a.text_en;
 
   return (
@@ -206,9 +215,18 @@ export default function HomepageSettingsPanel({ ar }: { ar: boolean }) {
               </div>
             ) : null}
             <p className="mt-3 text-xs font-semibold text-gray-700">
-              {k === 'offers' ? tx('Products (only items priced below a real compare-at price can be picked)', 'المنتجات (بس اللي سعرها أقل من سعر قبل الخصم الحقيقي)') : tx(`Products (up to ${MAX_SECTION_PRODUCTS}; priced and in stock)`, `المنتجات (حتى ${MAX_SECTION_PRODUCTS}؛ عليها سعر ومتوفرة)`)}
+              {k === 'offers' ? tx('Products (only items priced below a real compare-at price can be picked)', 'المنتجات (بس اللي سعرها أقل من سعر قبل الخصم الحقيقي)') : tx(`Products (up to ${SECTION_MAX[k]}; priced and in stock)`, `المنتجات (حتى ${SECTION_MAX[k]}؛ عليها سعر ومتوفرة)`)}
             </p>
-            <ProductPicker ids={m.product_ids} onChange={(ids) => setMerch(k, { product_ids: ids })} candidates={candidatesFor(k)} max={MAX_SECTION_PRODUCTS} ar={ar} />
+            {k === 'picks' ? (
+              <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-gray-700">
+                {tx('Layout', 'الشكل')}
+                <select className="input-field py-1" value={m.layout} onChange={(e) => setMerch(k, { layout: e.target.value as 'grid' | 'rail' })}>
+                  <option value="grid">{tx('Grid (desktop), swipe row (phone)', 'شبكة (كمبيوتر)، صف بيتسحب (موبايل)')}</option>
+                  <option value="rail">{tx('Horizontal rail', 'شريط أفقي')}</option>
+                </select>
+              </label>
+            ) : null}
+            <ProductPicker ids={m.product_ids} onChange={(ids) => setMerch(k, { product_ids: ids })} candidates={candidatesFor(k)} max={SECTION_MAX[k]} ar={ar} />
           </details>
         );
       })}
