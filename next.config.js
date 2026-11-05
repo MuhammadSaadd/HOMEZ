@@ -58,6 +58,9 @@ const nextConfig = {
   images: {
     remotePatterns: imageRemotePatterns(),
     formats: ['image/webp'],
+    // Fewer distinct widths = fewer billable image transformations (Vercel Hobby quota); covers phone to 1920px desktop.
+    deviceSizes: [384, 640, 828, 1080, 1440, 1920],
+    imageSizes: [64, 96, 128, 256],
     // Product images are re-uploaded under new file names when replaced, so cache them for a long time.
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },

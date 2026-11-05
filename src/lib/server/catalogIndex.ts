@@ -26,7 +26,7 @@ import {
  * Prices on listing cards can therefore be up to a minute old; checkout always recomputes totals from
  * the database, and product pages refresh price and stock on the client after load.
  */
-export const CATALOG_REVALIDATE_SECONDS = 60;
+export const CATALOG_REVALIDATE_SECONDS = 300;
 
 type Row = Record<string, unknown>;
 

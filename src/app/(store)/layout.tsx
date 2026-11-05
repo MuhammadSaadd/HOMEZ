@@ -9,9 +9,12 @@ import { summarizeDepartments, type DepartmentAvailability } from '@/lib/departm
 import { getCatalogIndexRows } from '@/lib/server/catalogIndex';
 import { normalizeProduct } from '@/lib/storefrontNormalize';
 import { sanitizeProductForPublic } from '@/lib/productSanitize';
+import AnnouncementTicker from '@/components/layout/AnnouncementTicker';
+import IntroSplash from '@/components/layout/IntroSplash';
+import { getHomepageSettingsServer } from '@/lib/server/storefrontSettings';
 
-/** Static pages under this layout refresh at most once a minute (the catalogue read is cached for the same period). */
-export const revalidate = 60;
+/** Static pages under this layout refresh at most every 5 minutes; admin edits invalidate the cached reads immediately. */
+export const revalidate = 300;
 
 async function readInitialAvailability(): Promise<DepartmentAvailability> {
   const rows = await getCatalogIndexRows();
@@ -20,12 +23,14 @@ async function readInitialAvailability(): Promise<DepartmentAvailability> {
 }
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
-  const initialAvailability = await readInitialAvailability();
+  const [initialAvailability, settings] = await Promise.all([readInitialAvailability(), getHomepageSettingsServer()]);
   return (
     <LanguageProvider>
       <CartProvider>
         <DepartmentAvailabilityProvider initial={initialAvailability}>
+          <IntroSplash enabled={settings.intro_enabled} />
           <a href="#main-content" className="skip-link">Skip to content</a>
+          <AnnouncementTicker settings={settings.announcement} />
           <AnalyticsProvider />
           <Header />
           <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-x-clip focus:outline-none">{children}</main>

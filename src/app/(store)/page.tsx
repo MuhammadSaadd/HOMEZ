@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import HomePageClient from '@/app/(store)/HomePageClient';
-import { getCatalogIndexRows, getHomepageBannersServer, getHomepageSectionRowsServer } from '@/lib/server/catalogIndex';
+import { getCatalogIndexRows, getHomepageBannersServer } from '@/lib/server/catalogIndex';
+import { getHomepageSettingsServer } from '@/lib/server/storefrontSettings';
 import { BRAND_NAME, BRAND_SOCIAL_IMAGE, BRAND_TAGLINE, SITE_URL as SITE } from '@/lib/brand';
 import { ORDERING_ENABLED } from '@/lib/sitePublic';
 
@@ -38,14 +39,10 @@ export const metadata: Metadata = {
   },
 };
 
-/** Static page, refreshed at most once a minute; the data behind it comes from the cached server catalogue read. */
-export const revalidate = 60;
+/** Static page, refreshed at most every 5 minutes; owner edits revalidate it immediately through cache tags. */
+export const revalidate = 300;
 
 export default async function HomePage() {
-  const [initialItems, initialSectionRows, banners] = await Promise.all([
-    getCatalogIndexRows(),
-    getHomepageSectionRowsServer(),
-    getHomepageBannersServer(),
-  ]);
-  return <HomePageClient initialItems={initialItems} initialSectionRows={initialSectionRows} banners={banners} />;
+  const [initialItems, banners, settings] = await Promise.all([getCatalogIndexRows(), getHomepageBannersServer(), getHomepageSettingsServer()]);
+  return <HomePageClient initialItems={initialItems} banners={banners} settings={settings} />;
 }

@@ -5,9 +5,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { HomexSymbol } from '@/components/brand/HomexLogo';
+import HomexLogo from '@/components/brand/HomexLogo';
 import { BRAND_TAGLINE } from '@/lib/brand';
-import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import { normalizeBannerHref, type PublicBanner } from '@/lib/banners';
 import { isOptimizableImageUrl } from '@/lib/imageHosts';
 
@@ -37,33 +36,13 @@ function BannerPicture({ banner, alt, priority }: { banner: PublicBanner; alt: s
   );
 }
 
-/** Shown when no promotional artwork is live: brand introduction, no prices or promotions. */
+/** Shown until the owner uploads campaign artwork: the brand mark and tagline with one real shopping link. No claims. */
 function BrandSlide({ ar }: { ar: boolean }) {
   return (
-    <div className="relative flex h-full min-h-[300px] w-full items-center overflow-hidden bg-store-navy text-white md:min-h-[380px]">
-      <HomexSymbol className="pointer-events-none absolute -bottom-6 h-[120%] w-auto text-homex-terracotta opacity-[0.12] ltr:-right-10 rtl:-left-10 md:opacity-20" />
-      <div className="relative z-[1] mx-auto w-full max-w-[1280px] px-6 py-8 md:px-14">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-homex-terracotta-soft md:text-sm">
-          {ar ? 'أجهزة منزلية في مصر' : 'Home appliances in Egypt'}
-        </p>
-        <p className="mt-3 max-w-xl text-2xl font-extrabold leading-tight tracking-tight md:text-4xl">
-          {ar ? 'ماكينات قهوة وأجهزة مطبخ ومنتجات عناية شخصية' : 'Coffee machines, kitchen appliances and personal care'}
-        </p>
-        <p className="mt-3 max-w-lg text-sm text-white/80 md:text-base">
-          {ORDERING_ENABLED
-            ? (ar ? 'أسعار واضحة بالجنيه المصري والدفع عند الاستلام.' : 'Clear EGP prices and cash on delivery.')
-            : (ar ? 'تفاصيل بالعربية والإنجليزية وأسعار بالجنيه المصري.' : 'Bilingual details and EGP prices.')}
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/products" className="btn-accent px-6">{ar ? 'تسوق المنتجات' : 'Shop products'}</Link>
-          <Link
-            href="/categories"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-white/30 px-6 text-sm font-semibold text-white hover:border-white/60 hover:bg-white/[0.06]"
-          >
-            {ar ? 'تصفح الأقسام' : 'Browse categories'}
-          </Link>
-        </div>
-      </div>
+    <div className="flex h-full min-h-[280px] w-full flex-col items-center justify-center bg-store-navy px-6 py-12 text-center text-white md:min-h-[400px]">
+      <HomexLogo tone="light" className="text-5xl md:text-7xl" />
+      <p className="mt-4 text-base text-white/80 md:text-lg">{ar ? BRAND_TAGLINE.ar : BRAND_TAGLINE.en}</p>
+      <Link href="/products" className="btn-accent mt-7 px-7">{ar ? 'تسوق الآن' : 'Shop now'}</Link>
     </div>
   );
 }
@@ -250,19 +229,8 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
         </div>
       ) : null}
 
-      {/* Lightweight brand introduction (also the page heading). */}
-      <div className="border-b border-store-divider bg-white">
-        <div className="container-main flex flex-col gap-1 py-4 md:flex-row md:items-baseline md:gap-4 md:py-5">
-          <h1 className="font-display text-lg font-bold tracking-tight text-store-navy md:text-xl">
-            homeX — {ar ? BRAND_TAGLINE.ar : BRAND_TAGLINE.en}
-          </h1>
-          <p className="text-sm text-store-muted">
-            {ar
-              ? 'أجهزة منزلية وماكينات قهوة ومنتجات عناية شخصية في مصر، بأسعار بالجنيه المصري.'
-              : 'Home appliances, coffee machines and personal care in Egypt, priced in EGP.'}
-          </p>
-        </div>
-      </div>
+      {/* Page heading for assistive technology and search engines (the visual hero carries the brand). */}
+      <h1 className="sr-only">homeX — {ar ? BRAND_TAGLINE.ar : BRAND_TAGLINE.en}</h1>
     </section>
   );
 }
