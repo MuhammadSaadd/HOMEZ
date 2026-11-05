@@ -22,7 +22,7 @@ req('@next/env').loadEnvConfig(ROOT);
 const DRY = process.argv.includes('--dry-run');
 const DATA_DIR = process.env.HOMEX_RUNNER_DIR || 'D:/homeX_Price_Runner_Data';
 fs.mkdirSync(DATA_DIR, { recursive: true });
-const PROGRESS = path.join(DATA_DIR, 'progress.json');
+const PROGRESS = path.join(DATA_DIR, `progress${DRY ? '-dry' : ''}.json`); // a rehearsal never marks the live queue
 const LOG = path.join(DATA_DIR, `price-log${DRY ? '-dry' : ''}.csv`);
 const TOKEN = crypto.randomBytes(24).toString('hex');
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });

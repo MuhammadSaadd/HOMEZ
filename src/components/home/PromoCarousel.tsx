@@ -3,6 +3,7 @@
 import { getImageProps } from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { preload } from 'react-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import HomexLogo from '@/components/brand/HomexLogo';
@@ -12,23 +13,39 @@ import { isOptimizableImageUrl } from '@/lib/imageHosts';
 
 const AUTOPLAY_MS = 6500;
 
+/** Keep only srcset candidates up to maxW (always keeps the smallest one). */
+function cap(srcSet: string | undefined, maxW: number) {
+  if (!srcSet) return srcSet;
+  const parts = srcSet.split(', ').filter((c, i) => i === 0 || Number(c.trim().split(' ').pop()?.replace('w', '')) <= maxW);
+  return parts.join(', ');
+}
+
 /** Art-directed banner image: dedicated mobile artwork when provided, otherwise the desktop artwork uncropped. */
 function BannerPicture({ banner, alt, priority }: { banner: PublicBanner; alt: string; priority: boolean }) {
   const optimize = isOptimizableImageUrl(banner.desktop_image);
-  const common = { alt, sizes: '100vw', quality: 80, unoptimized: !optimize, priority, loading: priority ? undefined : ('lazy' as const) };
+  const common = { alt, sizes: '100vw', quality: 70, unoptimized: !optimize, loading: priority ? undefined : ('lazy' as const) };
   const desktop = getImageProps({ ...common, src: banner.desktop_image, width: 2400, height: 900 }).props;
   const mobile = banner.mobile_image
     ? getImageProps({ ...common, src: banner.mobile_image, width: 1200, height: 1500 }).props
     : null;
+  // Phones never need more than 828 px of hero (390 px wide at ~2x); bigger candidates only slow the LCP image.
+  const mobileSet = cap(mobile?.srcSet, 828);
+  const desktopSet = cap(desktop.srcSet, 1920);
+  if (priority && optimize) {
+    if (mobile && mobileSet) preload(mobile.src, { as: 'image', imageSrcSet: mobileSet, imageSizes: '100vw', media: '(max-width: 767px)', fetchPriority: 'high' });
+    if (desktopSet) preload(desktop.src, { as: 'image', imageSrcSet: desktopSet, imageSizes: '100vw', media: mobile ? '(min-width: 768px)' : undefined, fetchPriority: 'high' });
+  }
   return (
     <picture>
-      {mobile ? <source media="(max-width: 767px)" srcSet={mobile.srcSet} sizes="100vw" /> : null}
-      <source media="(min-width: 768px)" srcSet={desktop.srcSet} sizes="100vw" />
+      {mobile ? <source media="(max-width: 767px)" srcSet={mobileSet} sizes="100vw" /> : null}
+      <source media="(min-width: 768px)" srcSet={desktopSet} sizes="100vw" />
       {/* eslint-disable-next-line jsx-a11y/alt-text, @next/next/no-img-element */}
       <img
         {...desktop}
         width={undefined}
         height={undefined}
+        srcSet={desktopSet}
+        fetchPriority={priority ? 'high' : undefined}
         className={`h-full w-full ${mobile ? 'object-cover' : 'object-contain md:object-cover'}`}
         draggable={false}
       />
