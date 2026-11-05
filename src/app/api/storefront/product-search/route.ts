@@ -172,7 +172,7 @@ export async function GET(request: NextRequest) {
       rowIsStorefrontPublicVisible(row),
     );
   } else {
-    const variants = storefrontSearchQueryVariants(rawQ).slice(0, 8);
+    const variants = storefrontSearchQueryVariants(rawQ).slice(0, 10);
     const frags = buildProductSearchOrFragments(variants, STOREFRONT_SEARCH_COLUMNS).slice(0, 100);
     if (!frags.length) {
       return NextResponse.json(

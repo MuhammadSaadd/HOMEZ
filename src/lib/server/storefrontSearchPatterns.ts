@@ -43,6 +43,30 @@ export function storefrontSearchQueryVariants(raw: string): string[] {
     const trim1 = ar.slice(0, -1);
     if (trim1.length >= 3) out.add(trim1);
   }
+  if (HAS_ARABIC.test(t) && ar) {
+    // The database prefilter is a plain substring match, so send the common spelling forms that the ranking
+    // step treats as equal: word-initial alef with hamza (أ/إ) and final ة/ى written as ه/ي (or the reverse).
+    arabicSpellingForms(ar).forEach((v) => out.add(v));
+  }
   out.delete('');
-  return Array.from(out);
+  // Spelling forms go first so they survive callers that keep only the first few variants.
+  const forms = HAS_ARABIC.test(t) && ar ? arabicSpellingForms(ar) : [];
+  return Array.from(new Set([...forms.slice(0, 3), ...Array.from(out)]));
+}
+
+/** Alternative Arabic spellings of a normalized query (bare alef, ه, ي) as commonly written in product names. */
+export function arabicSpellingForms(normalized: string): string[] {
+  const words = normalized.split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const hamza = words.map((w) => (w.startsWith('ا') && w.length > 2 && !w.startsWith('ال') ? `أ${w.slice(1)}` : w)).join(' ');
+  const kasra = words.map((w) => (w.startsWith('ا') && w.length > 2 && !w.startsWith('ال') ? `إ${w.slice(1)}` : w)).join(' ');
+  const taMarbuta = words.map((w) => (w.length > 2 && w.endsWith('ه') ? `${w.slice(0, -1)}ة` : w)).join(' ');
+  const yaa = words.map((w) => (w.length > 2 && w.endsWith('ي') ? `${w.slice(0, -1)}ى` : w)).join(' ');
+  const both = words.map((w) => {
+    let x = w;
+    if (x.startsWith('ا') && x.length > 2 && !x.startsWith('ال')) x = `أ${x.slice(1)}`;
+    if (x.length > 2 && x.endsWith('ه')) x = `${x.slice(0, -1)}ة`;
+    return x;
+  }).join(' ');
+  return Array.from(new Set([normalized, hamza, taMarbuta, both, kasra, yaa])).filter((v) => v !== normalized);
 }
