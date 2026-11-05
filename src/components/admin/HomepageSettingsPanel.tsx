@@ -3,38 +3,107 @@
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { adminApiJson } from '@/lib/adminApiClient';
+import { adminApiJson, adminFetch } from '@/lib/adminApiClient';
 import {
   DEFAULT_HOMEPAGE_SETTINGS,
   MAX_FEATURED,
+  MAX_SECTION_PRODUCTS,
+  MERCH_KEYS,
+  TICKER_SECONDS,
   type HomepageSectionKey,
   type HomepageSettings,
+  type MerchKey,
+  type MerchSection,
 } from '@/lib/storefrontSettings';
 
-type Candidate = { id: string; sku: string; brand: string; model: string; name_en: string; name_ar: string; price: number; stock_count: number; image: string | null };
-
-const LABELS: Record<HomepageSectionKey, [string, string]> = {
-  hero: ['Hero carousel (banners)', 'الشرائح الرئيسية (البانرات)'],
-  brands: ['Explore our brands', 'اكتشف الماركات'],
-  featured: ['Featured products', 'منتجات مختارة'],
-  trust: ['Cash on delivery / support line', 'سطر الدفع عند الاستلام والدعم'],
+type Candidate = {
+  id: string; sku: string; brand: string; model: string; name_en: string; name_ar: string; price: number; old_price_egp: number | null;
+  stock_count: number; image: string | null; category_parent: string | null;
 };
 
-/** Owner-only homepage controls: section toggles and order, announcement strip, intro, featured products. */
+const LABELS: Record<HomepageSectionKey, [string, string]> = {
+  hero: ['Hero banners', 'البانرات الرئيسية'],
+  brands: ['Explore our brands', 'اكتشف الماركات'],
+  coffee: ['Coffee corner', 'ركن القهوة'],
+  offers: ['Offers (genuine discounts only)', 'العروض (خصومات حقيقية فقط)'],
+  kitchen: ['Kitchen essentials', 'أساسيات المطبخ'],
+  personal: ['Personal care picks', 'اختيارات العناية الشخصية'],
+  featured: ['Featured products (extra rail)', 'منتجات مختارة (شريط إضافي)'],
+  trust: ['Cash on delivery / support line', 'سطر الدفع عند الاستلام والدعم'],
+};
+const DEPT: Record<MerchKey, string | null> = { coffee: 'Coffee Machines', kitchen: 'Kitchen Appliances', personal: 'Personal Care', offers: null };
+
+function move<T>(arr: T[], i: number, d: -1 | 1): T[] {
+  const j = i + d;
+  if (j < 0 || j >= arr.length) return arr;
+  const next = [...arr];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
+/** Searchable product picker; ids keep their order. */
+function ProductPicker({ ids, onChange, candidates, max, ar }: { ids: string[]; onChange: (ids: string[]) => void; candidates: Candidate[]; max: number; ar: boolean }) {
+  const [q, setQ] = useState('');
+  const byId = useMemo(() => new Map(candidates.map((c) => [c.id, c])), [candidates]);
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return candidates.filter((c) => !ids.includes(c.id) && (!s || `${c.brand} ${c.model} ${c.name_en} ${c.name_ar} ${c.sku}`.toLowerCase().includes(s))).slice(0, 25);
+  }, [candidates, ids, q]);
+  return (
+    <div className="space-y-1">
+      {ids.length === 0 ? <p className="text-xs text-gray-500">{ar ? 'مفيش اختيار: الموقع بيختار تلقائيًا منتجات عليها سعر ومتوفرة.' : 'Nothing picked: the site chooses priced, in-stock products automatically.'}</p> : null}
+      <ul className="space-y-1">
+        {ids.map((id, i) => {
+          const c = byId.get(id);
+          return (
+            <li key={id} className="flex items-center gap-2 rounded border border-gray-200 px-2 py-1 text-sm">
+              {c?.image ? <img src={c.image} alt="" className="h-8 w-8 rounded object-contain" /> : null}
+              <span className="flex-1">{c ? `${c.brand} ${c.model} — ${ar ? c.name_ar : c.name_en}` : ar ? '(لم يعد متاحًا — هيتخفي)' : '(no longer eligible — hidden)'}</span>
+              <button type="button" aria-label="Move up" onClick={() => onChange(move(ids, i, -1))}><ArrowUp size={14} /></button>
+              <button type="button" aria-label="Move down" onClick={() => onChange(move(ids, i, 1))}><ArrowDown size={14} /></button>
+              <button type="button" className="text-red-600" onClick={() => onChange(ids.filter((x) => x !== id))}>{ar ? 'شيل' : 'Remove'}</button>
+            </li>
+          );
+        })}
+      </ul>
+      {ids.length < max ? (
+        <>
+          <input className="input-field w-full" value={q} onChange={(e) => setQ(e.target.value)} placeholder={ar ? 'دور على منتج تضيفه…' : 'Search products to add…'} />
+          <ul className="max-h-48 space-y-0.5 overflow-auto">
+            {list.map((c) => (
+              <li key={c.id}>
+                <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1 text-start text-sm hover:bg-gray-50" onClick={() => onChange([...ids, c.id])}>
+                  {c.image ? <img src={c.image} alt="" className="h-7 w-7 rounded object-contain" /> : null}
+                  <span className="flex-1">{c.brand} {c.model} — {ar ? c.name_ar : c.name_en}</span>
+                  <span className="text-xs text-gray-500">{Number(c.price).toLocaleString()} EGP · {c.stock_count}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Owner-only homepage controls: section order/visibility, merchandising sections, announcement and intro. */
 export default function HomepageSettingsPanel({ ar }: { ar: boolean }) {
   const tx = (en: string, a: string) => (ar ? a : en);
   const [s, setS] = useState<HomepageSettings>(DEFAULT_HOMEPAGE_SETTINGS);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [query, setQuery] = useState('');
+  const [offers, setOffers] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [dirty, setDirty] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const r = await adminApiJson<{ settings: HomepageSettings; products: Candidate[] }>('/api/admin/storefront-settings');
+      const r = await adminApiJson<{ settings: HomepageSettings; products: Candidate[]; offers: number }>('/api/admin/storefront-settings');
       setS(r.settings);
       setCandidates(r.products ?? []);
+      setOffers(r.offers ?? 0);
+      setDirty(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load settings.');
     }
@@ -43,20 +112,14 @@ export default function HomepageSettingsPanel({ ar }: { ar: boolean }) {
     void load();
   }, [load]);
 
-  const byId = useMemo(() => new Map(candidates.map((c) => [c.id, c])), [candidates]);
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = q ? candidates.filter((c) => `${c.brand} ${c.model} ${c.name_en} ${c.name_ar} ${c.sku}`.toLowerCase().includes(q)) : candidates;
-    return list.filter((c) => !s.featured_ids.includes(c.id)).slice(0, 30);
-  }, [candidates, query, s.featured_ids]);
-
-  const move = (arr: string[], i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= arr.length) return arr;
-    const next = [...arr];
-    [next[i], next[j]] = [next[j], next[i]];
-    return next;
+  const update = (next: HomepageSettings) => {
+    setS(next);
+    setDirty(true);
+    setNotice('');
   };
+  const setMerch = (k: MerchKey, patch: Partial<MerchSection>) => update({ ...s, merch: { ...s.merch, [k]: { ...s.merch[k], ...patch } } });
+  const a = s.announcement;
+  const setA = (patch: Partial<HomepageSettings['announcement']>) => update({ ...s, announcement: { ...a, ...patch } });
 
   async function save() {
     setBusy(true);
@@ -65,7 +128,8 @@ export default function HomepageSettingsPanel({ ar }: { ar: boolean }) {
     try {
       const r = await adminApiJson<{ settings: HomepageSettings }>('/api/admin/storefront-settings', { method: 'PUT', body: JSON.stringify(s) });
       setS(r.settings);
-      setNotice(tx('Saved. The storefront updates within a few seconds.', 'تم الحفظ. الموقع هيتحدث خلال ثواني.'));
+      setDirty(false);
+      setNotice(tx('Saved. The homepage updates within a few seconds.', 'تم الحفظ. الصفحة الرئيسية هتتحدث خلال ثواني.'));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.');
     } finally {
@@ -73,101 +137,138 @@ export default function HomepageSettingsPanel({ ar }: { ar: boolean }) {
     }
   }
 
-  const a = s.announcement;
-  const setA = (patch: Partial<HomepageSettings['announcement']>) => setS({ ...s, announcement: { ...a, ...patch } });
+  async function uploadImage(k: MerchKey, file: File) {
+    setError('');
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('kind', 'mobile');
+    try {
+      const res = await adminFetch('/api/admin/banners/upload', { method: 'POST', body: fd });
+      const j = (await res.json()) as { ok?: boolean; url?: string; error?: string };
+      if (!res.ok || !j.url) throw new Error(j.error || 'Upload failed.');
+      setMerch(k, { image_url: j.url });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Upload failed.');
+    }
+  }
+
+  const candidatesFor = (k: MerchKey) =>
+    k === 'offers' ? candidates.filter((c) => Number(c.old_price_egp) > Number(c.price)) : candidates.filter((c) => c.category_parent === DEPT[k]);
+  const text = (ar ? a.text_ar : a.text_en) || a.text_en;
 
   return (
     <div className="space-y-5 rounded-xl border border-gray-200 bg-white p-4">
-      <h3 className="text-base font-black text-gray-950">{tx('Homepage layout', 'تخطيط الصفحة الرئيسية')}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-black text-gray-950">{tx('Homepage layout', 'تخطيط الصفحة الرئيسية')}</h3>
+        <a href="/" target="_blank" rel="noopener" className="text-sm font-semibold text-blue-700 underline">{tx('Open the live homepage', 'افتح الصفحة الرئيسية')}</a>
+      </div>
 
       <section>
         <p className="mb-2 text-sm font-bold text-gray-800">{tx('Sections (top to bottom)', 'الأقسام (من فوق لتحت)')}</p>
         <ul className="space-y-2">
           {s.order.map((key, i) => (
-            <li key={key} className="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2">
-              <input
-                id={`sec-${key}`}
-                type="checkbox"
-                checked={s.sections[key]}
-                onChange={(e) => setS({ ...s, sections: { ...s.sections, [key]: e.target.checked } })}
-              />
-              <label htmlFor={`sec-${key}`} className="flex-1 text-sm font-semibold text-gray-800">{ar ? LABELS[key][1] : LABELS[key][0]}</label>
-              <button type="button" aria-label="Move up" className="rounded p-1 hover:bg-gray-100" onClick={() => setS({ ...s, order: move(s.order, i, -1) as HomepageSectionKey[] })}><ArrowUp size={16} /></button>
-              <button type="button" aria-label="Move down" className="rounded p-1 hover:bg-gray-100" onClick={() => setS({ ...s, order: move(s.order, i, 1) as HomepageSectionKey[] })}><ArrowDown size={16} /></button>
+            <li key={key} className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${s.sections[key] ? 'border-gray-200' : 'border-dashed border-gray-300 bg-gray-50 text-gray-400'}`}>
+              <input id={`sec-${key}`} type="checkbox" checked={s.sections[key]} onChange={(e) => update({ ...s, sections: { ...s.sections, [key]: e.target.checked } })} />
+              <label htmlFor={`sec-${key}`} className="flex-1 text-sm font-semibold">{ar ? LABELS[key][1] : LABELS[key][0]}</label>
+              {key === 'offers' ? (
+                <span className={`text-xs font-semibold ${offers ? 'text-green-700' : 'text-amber-700'}`}>
+                  {offers ? tx(`${offers} genuine offers`, `${offers} عرض حقيقي`) : tx('0 genuine offers — hidden on the site', '0 عروض حقيقية — مخفي من الموقع')}
+                </span>
+              ) : null}
+              <button type="button" aria-label="Move up" className="rounded p-1 hover:bg-gray-100" onClick={() => update({ ...s, order: move(s.order, i, -1) })}><ArrowUp size={16} /></button>
+              <button type="button" aria-label="Move down" className="rounded p-1 hover:bg-gray-100" onClick={() => update({ ...s, order: move(s.order, i, 1) })}><ArrowDown size={16} /></button>
             </li>
           ))}
         </ul>
-        <p className="mt-1 text-xs text-gray-500">{tx('Hiding a section never deletes products or categories.', 'إخفاء قسم مش بيمسح أي منتجات أو أقسام.')}</p>
+        <p className="mt-1 text-xs text-gray-500">{tx('Hiding a section never deletes products or categories. A section with fewer than 2 eligible products hides itself.', 'إخفاء قسم مش بيمسح منتجات. القسم اللي فيه أقل من منتجين متاحين بيتخفي لوحده.')}</p>
       </section>
 
-      <section className="space-y-2">
+      {MERCH_KEYS.map((k) => {
+        const m = s.merch[k];
+        return (
+          <details key={k} className="rounded-lg border border-gray-200 p-3">
+            <summary className="cursor-pointer text-sm font-bold text-gray-800">{ar ? LABELS[k][1] : LABELS[k][0]} — {tx('titles, products, image', 'العناوين والمنتجات والصورة')}</summary>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <input className="input-field" maxLength={80} value={m.title_en} onChange={(e) => setMerch(k, { title_en: e.target.value })} aria-label="Title (English)" placeholder="Title (English)" />
+              <input className="input-field" maxLength={80} dir="rtl" value={m.title_ar} onChange={(e) => setMerch(k, { title_ar: e.target.value })} aria-label="العنوان" placeholder="العنوان" />
+              <input className="input-field" maxLength={160} value={m.subtitle_en} onChange={(e) => setMerch(k, { subtitle_en: e.target.value })} aria-label="Subtitle (English)" placeholder="Subtitle (English)" />
+              <input className="input-field" maxLength={160} dir="rtl" value={m.subtitle_ar} onChange={(e) => setMerch(k, { subtitle_ar: e.target.value })} aria-label="العنوان الفرعي" placeholder="العنوان الفرعي" />
+              <input className="input-field sm:col-span-2" value={m.cta_href} onChange={(e) => setMerch(k, { cta_href: e.target.value })} aria-label={tx('Button link (path on this site)', 'رابط الزر')} placeholder="/products?category=…" />
+            </div>
+            {k === 'coffee' ? (
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                {m.image_url ? <img src={m.image_url} alt="" className="h-16 w-24 rounded object-cover" /> : <span className="text-xs text-gray-500">{tx('No image: the first machine’s photo is used.', 'مفيش صورة: بتتعرض صورة أول ماكينة.')}</span>}
+                <label className="btn-outline cursor-pointer px-3 py-1.5 text-xs">
+                  {tx('Upload image', 'رفع صورة')}
+                  <input type="file" accept="image/webp,image/jpeg,image/png" className="sr-only" onChange={(e) => e.target.files?.[0] && void uploadImage(k, e.target.files[0])} />
+                </label>
+                {m.image_url ? <button type="button" className="text-xs text-red-600" onClick={() => setMerch(k, { image_url: '' })}>{tx('Remove image', 'شيل الصورة')}</button> : null}
+              </div>
+            ) : null}
+            <p className="mt-3 text-xs font-semibold text-gray-700">
+              {k === 'offers' ? tx('Products (only items priced below a real compare-at price can be picked)', 'المنتجات (بس اللي سعرها أقل من سعر قبل الخصم الحقيقي)') : tx(`Products (up to ${MAX_SECTION_PRODUCTS}; priced and in stock)`, `المنتجات (حتى ${MAX_SECTION_PRODUCTS}؛ عليها سعر ومتوفرة)`)}
+            </p>
+            <ProductPicker ids={m.product_ids} onChange={(ids) => setMerch(k, { product_ids: ids })} candidates={candidatesFor(k)} max={MAX_SECTION_PRODUCTS} ar={ar} />
+          </details>
+        );
+      })}
+
+      <details className="rounded-lg border border-gray-200 p-3">
+        <summary className="cursor-pointer text-sm font-bold text-gray-800">{ar ? LABELS.featured[1] : LABELS.featured[0]}</summary>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <input className="input-field" maxLength={80} value={s.featured_title_en} onChange={(e) => update({ ...s, featured_title_en: e.target.value })} aria-label="Section title (English)" />
+          <input className="input-field" maxLength={80} dir="rtl" value={s.featured_title_ar} onChange={(e) => update({ ...s, featured_title_ar: e.target.value })} aria-label="عنوان القسم" />
+        </div>
+        <div className="mt-2"><ProductPicker ids={s.featured_ids} onChange={(ids) => update({ ...s, featured_ids: ids })} candidates={candidates} max={MAX_FEATURED} ar={ar} /></div>
+      </details>
+
+      <section className="space-y-2 rounded-lg border border-gray-200 p-3">
         <label className="flex items-center gap-2 text-sm font-bold text-gray-800">
           <input type="checkbox" checked={a.enabled} onChange={(e) => setA({ enabled: e.target.checked })} />
-          {tx('Show moving announcement strip', 'إظهار شريط الإعلان المتحرك')}
+          {tx('Moving announcement strip', 'شريط الإعلان المتحرك')}
         </label>
         <input className="input-field w-full" maxLength={240} value={a.text_en} onChange={(e) => setA({ text_en: e.target.value })} placeholder="Announcement (English)" />
         <input className="input-field w-full" maxLength={240} dir="rtl" value={a.text_ar} onChange={(e) => setA({ text_ar: e.target.value })} placeholder="الإعلان (عربي)" />
         <div className="flex flex-wrap gap-3">
-          <input className="input-field flex-1" value={a.href} onChange={(e) => setA({ href: e.target.value })} placeholder="/products" aria-label={tx('Link (path on this site)', 'الرابط')} />
+          <input className="input-field flex-1" value={a.href} onChange={(e) => setA({ href: e.target.value })} placeholder="/products" aria-label={tx('Link (path on this site, optional)', 'الرابط (اختياري)')} />
           <select className="input-field" value={a.speed} onChange={(e) => setA({ speed: e.target.value as HomepageSettings['announcement']['speed'] })} aria-label={tx('Speed', 'السرعة')}>
             <option value="slow">{tx('Slow', 'بطيء')}</option>
             <option value="normal">{tx('Normal', 'عادي')}</option>
             <option value="fast">{tx('Fast', 'سريع')}</option>
           </select>
         </div>
+        {a.enabled && text ? (
+          <div>
+            <p className="mb-1 text-xs font-semibold text-gray-500">{tx('Preview', 'معاينة')}</p>
+            <div className="hx-ticker rounded bg-store-navy text-[13px] font-medium text-white" aria-hidden>
+              <div className="hx-ticker-track" dir={ar ? 'rtl' : 'ltr'} style={{ animationDuration: `${TICKER_SECONDS[a.speed]}s` }}>
+                {[0, 1].map((g) => (
+                  <div key={g} className="hx-ticker-group">{[0, 1, 2].map((i) => <span key={i} className="hx-ticker-item">{text}</span>)}</div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <label className="flex items-center gap-2 text-sm font-bold text-gray-800">
-        <input type="checkbox" checked={s.intro_enabled} onChange={(e) => setS({ ...s, intro_enabled: e.target.checked })} />
+        <input type="checkbox" checked={s.intro_enabled} onChange={(e) => update({ ...s, intro_enabled: e.target.checked })} />
         {tx('Show the short homeX intro once per visit', 'إظهار مقدمة homeX القصيرة مرة واحدة لكل زيارة')}
       </label>
 
-      <section className="space-y-2">
-        <p className="text-sm font-bold text-gray-800">{tx(`Featured products (up to ${MAX_FEATURED}; priced and in stock)`, `منتجات مختارة (حتى ${MAX_FEATURED}؛ عليها سعر ومتوفرة)`)}</p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <input className="input-field" maxLength={80} value={s.featured_title_en} onChange={(e) => setS({ ...s, featured_title_en: e.target.value })} aria-label="Section title (English)" />
-          <input className="input-field" maxLength={80} dir="rtl" value={s.featured_title_ar} onChange={(e) => setS({ ...s, featured_title_ar: e.target.value })} aria-label="عنوان القسم" />
-        </div>
-        {s.featured_ids.length === 0 ? (
-          <p className="text-xs text-gray-500">{tx('None picked: the site shows a mix of priced, in-stock products from different brands.', 'مفيش اختيار: الموقع هيعرض منتجات متنوعة عليها سعر ومتوفرة.')}</p>
-        ) : null}
-        <ul className="space-y-1">
-          {s.featured_ids.map((id, i) => {
-            const c = byId.get(id);
-            return (
-              <li key={id} className="flex items-center gap-2 rounded border border-gray-200 px-2 py-1 text-sm">
-                {c?.image ? <img src={c.image} alt="" className="h-8 w-8 rounded object-contain" /> : null}
-                <span className="flex-1">{c ? `${c.brand} ${c.model} — ${ar ? c.name_ar : c.name_en}` : tx('(no longer eligible)', '(لم يعد متاحًا)')}</span>
-                <button type="button" aria-label="Move up" onClick={() => setS({ ...s, featured_ids: move(s.featured_ids, i, -1) })}><ArrowUp size={14} /></button>
-                <button type="button" aria-label="Move down" onClick={() => setS({ ...s, featured_ids: move(s.featured_ids, i, 1) })}><ArrowDown size={14} /></button>
-                <button type="button" className="text-red-600" onClick={() => setS({ ...s, featured_ids: s.featured_ids.filter((x) => x !== id) })}>{tx('Remove', 'شيل')}</button>
-              </li>
-            );
-          })}
-        </ul>
-        {s.featured_ids.length < MAX_FEATURED ? (
-          <>
-            <input className="input-field w-full" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx('Search products to add…', 'دور على منتج تضيفه…')} />
-            <ul className="max-h-60 space-y-1 overflow-auto">
-              {filtered.map((c) => (
-                <li key={c.id}>
-                  <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1 text-start text-sm hover:bg-gray-50" onClick={() => setS({ ...s, featured_ids: [...s.featured_ids, c.id] })}>
-                    {c.image ? <img src={c.image} alt="" className="h-8 w-8 rounded object-contain" /> : null}
-                    <span className="flex-1">{c.brand} {c.model} — {ar ? c.name_ar : c.name_en}</span>
-                    <span className="text-xs text-gray-500">{Number(c.price).toLocaleString()} EGP · {c.stock_count}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </section>
-
       {error ? <p className="text-sm font-semibold text-red-600" role="alert">{error}</p> : null}
       {notice ? <p className="text-sm font-semibold text-green-700" role="status">{notice}</p> : null}
-      <button type="button" className="btn-primary" disabled={busy} onClick={() => void save()}>
-        {busy ? tx('Saving…', 'جاري الحفظ…') : tx('Save homepage settings', 'حفظ إعدادات الصفحة الرئيسية')}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="btn-primary" disabled={busy || !dirty} onClick={() => void save()}>
+          {busy ? tx('Saving…', 'جاري الحفظ…') : tx('Save homepage settings', 'حفظ إعدادات الصفحة الرئيسية')}
+        </button>
+        {dirty ? (
+          <button type="button" className="text-sm text-gray-600 underline" onClick={() => { if (window.confirm(tx('Discard unsaved changes?', 'تلغي التغييرات اللي متحفظتش؟'))) void load(); }}>
+            {tx('Discard changes', 'إلغاء التغييرات')}
+          </button>
+        ) : null}
+        {dirty ? <span className="text-xs font-semibold text-amber-700">{tx('Unsaved changes', 'تغييرات لم تُحفظ')}</span> : null}
+      </div>
     </div>
   );
 }

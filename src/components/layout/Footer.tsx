@@ -8,7 +8,7 @@ import { RETAIL_DEPARTMENTS } from '@/lib/retailNav';
 import { useDepartmentAvailability, visibleDepartments } from '@/lib/departmentAvailability';
 import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
 import IvoriCredit from '@/components/layout/IvoriCredit';
-import HomexLogo, { HomexSymbol } from '@/components/brand/HomexLogo';
+import HomexLogo from '@/components/brand/HomexLogo';
 import { STORE_ADDRESS_AR, STORE_ADDRESS_EN, STORE_EMAIL_DISPLAY } from '@/lib/sitePublic';
 
 export default function Footer() {
@@ -38,9 +38,8 @@ export default function Footer() {
   const showDepartments = availability.status !== 'ready' || departments.length > 0;
 
   return (
-    <footer className="relative overflow-hidden bg-store-navy text-white/80">
-      <HomexSymbol className="pointer-events-none absolute -bottom-16 h-72 w-auto text-white/[0.035] ltr:-right-10 rtl:-left-10" />
-      <div className="container-main relative py-10 md:py-14">
+    <footer className="bg-store-navy text-white/80">
+      <div className="container-main py-10 md:py-12">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-12 lg:gap-x-8">
           <div className="col-span-2 lg:col-span-4">
             <HomexLogo tone="light" className="text-[2rem]" />

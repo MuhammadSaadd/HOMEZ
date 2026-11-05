@@ -20,6 +20,8 @@ interface ProductRailProps {
   emptyHintAr?: string;
   /** First rail above the fold can eager-load hero images; below-fold rails stay lazy. */
   imageLoading?: 'eager' | 'lazy';
+  /** Neutral tag for curated, undiscounted cards (genuine discounts always show their own badge instead). */
+  editorialLabel?: string;
 }
 
 const SCROLL_AMOUNT = 280;
@@ -36,6 +38,7 @@ export default function ProductRail({
   emptyHintEn,
   emptyHintAr,
   imageLoading = 'lazy',
+  editorialLabel,
 }: ProductRailProps) {
   const { language } = useLanguage();
   const ar = language === 'ar';
@@ -119,7 +122,7 @@ export default function ProductRail({
                   key={product.id}
                   className="w-[min(calc(100vw-4.5rem),268px)] shrink-0 snap-start sm:w-[248px] md:w-[260px]"
                 >
-                  <ProductCard product={product} railContext imageLoading={imageLoading} />
+                  <ProductCard product={product} railContext imageLoading={imageLoading} editorialLabel={editorialLabel} />
                 </div>
               ))}
             </div>

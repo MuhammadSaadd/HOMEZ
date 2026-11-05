@@ -19,6 +19,8 @@ interface ProductCardProps {
   imageLoading?: 'eager' | 'lazy';
   /** Preload this card's image (first row above the fold only). */
   imagePriority?: boolean;
+  /** Neutral editorial tag (e.g. "Selected") shown only when there is no genuine discount badge. Never a sale claim. */
+  editorialLabel?: string;
 }
 
 
@@ -95,6 +97,7 @@ export default function ProductCard({
   railContext = false,
   imageLoading,
   imagePriority = false,
+  editorialLabel,
 }: ProductCardProps) {
   const { addItem } = useCart();
   const { language, t } = useLanguage();
@@ -161,11 +164,15 @@ export default function ProductCard({
         <Link href={`/products/${product.id}`} className="relative block overflow-hidden bg-ivory-50" tabIndex={-1} aria-hidden>
           <CardImage product={product} alt={name} compact={compact} imageLoading={imageLoading} imagePriority={imagePriority} placeholderLabel={ar ? 'الصورة قريبًا' : 'Photo coming soon'} />
 
-          {discount > 0 && (
+          {discount > 0 ? (
             <span className="absolute start-2 top-2 z-[1] rounded-md bg-homex-terracotta-ink px-1.5 py-0.5 text-[11px] font-bold text-white shadow-sm">
               {ar ? `خصم ${discount}%` : `${discount}% OFF`}
             </span>
-          )}
+          ) : editorialLabel ? (
+            <span className="absolute start-2 top-2 z-[1] rounded-md border border-store-navy/15 bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-store-navy">
+              {editorialLabel}
+            </span>
+          ) : null}
           {!isAvail && !contactForPrice && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/85">
               <span className="rounded-md bg-store-navy px-2 py-1 text-xs font-bold text-white">

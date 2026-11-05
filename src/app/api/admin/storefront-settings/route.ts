@@ -7,7 +7,7 @@ import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_JSON_BODY_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { revalidateStorefrontHomepage } from '@/lib/server/storefrontCacheInvalidation';
 import { UUID_RE } from '@/lib/adminSessionTokenShared';
-import { SETTINGS_KEY, normalizeHomepageSettings, validateHomepageSettings } from '@/lib/storefrontSettings';
+import { SETTINGS_KEY, normalizeHomepageSettings, referencedProductIds, validateHomepageSettings } from '@/lib/storefrontSettings';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       admin.from('store_settings').select('value,updated_at').eq('key', SETTINGS_KEY).maybeSingle(),
       admin
         .from('products')
-        .select('id,sku,brand,model,name_en,name_ar,price,stock_count,image,needs_price,price_strategy')
+        .select('id,sku,brand,model,name_en,name_ar,price,old_price_egp,stock_count,image,needs_price,price_strategy,category_parent')
         .eq('is_active', true)
         .eq('client_approved', true)
         .is('deleted_at', null)
@@ -35,7 +35,9 @@ export async function GET(request: NextRequest) {
     const eligible = (products ?? []).filter(
       (p) => !p.needs_price && !['pending', 'contact', 'inquiry'].includes(String(p.price_strategy ?? '')) && Number(p.stock_count ?? 0) > 0,
     );
-    return NextResponse.json({ ok: true, settings: normalizeHomepageSettings(row?.value ?? null), updated_at: row?.updated_at ?? null, products: eligible });
+    // Genuine offers = selling price below a real compare-at price (same rule as the storefront cards).
+    const offers = eligible.filter((p) => Number(p.old_price_egp) > Number(p.price)).length;
+    return NextResponse.json({ ok: true, settings: normalizeHomepageSettings(row?.value ?? null), updated_at: row?.updated_at ?? null, products: eligible, offers });
   } catch {
     return NextResponse.json({ ok: false, error: 'Server configuration error.' }, { status: 500 });
   }
@@ -52,17 +54,18 @@ export async function PUT(request: NextRequest) {
   if (!v.ok) return NextResponse.json({ ok: false, error: v.errors.join(' ') }, { status: 400 });
   try {
     const admin = getAdminServiceSupabase();
-    if (v.value.featured_ids.length) {
+    const ids = referencedProductIds(v.value);
+    if (ids.length) {
       const { data: found } = await admin
         .from('products')
         .select('id')
-        .in('id', v.value.featured_ids)
+        .in('id', ids)
         .eq('is_active', true)
         .eq('client_approved', true)
         .is('deleted_at', null);
       const ok = new Set((found ?? []).map((p) => p.id));
-      if (v.value.featured_ids.some((id) => !ok.has(id))) {
-        return NextResponse.json({ ok: false, error: 'A featured product is not published.' }, { status: 400 });
+      if (ids.some((id) => !ok.has(id))) {
+        return NextResponse.json({ ok: false, error: 'A selected product is not published.' }, { status: 400 });
       }
     }
     const { error } = await admin

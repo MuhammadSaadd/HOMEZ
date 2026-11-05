@@ -352,17 +352,20 @@
   .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 }
 
-/* Announcement ticker: CSS-only marquee, pauses on hover/focus, static for reduced motion. */
-.hx-ticker { overflow: hidden; white-space: nowrap; }
-.hx-ticker-track { display: inline-flex; min-width: 100%; animation: hx-ticker-ltr linear infinite; padding-block: 0.45rem; }
+/* Announcement ticker: two identical groups (each >= viewport width); the track slides exactly one group width. */
+.hx-ticker { overflow: hidden; white-space: nowrap; contain: paint; }
+.hx-ticker-track { display: flex; width: max-content; animation: hx-ticker-ltr linear infinite; will-change: transform; }
 .hx-ticker-track[dir='rtl'] { animation-name: hx-ticker-rtl; }
-.hx-ticker-item { flex: none; padding-inline: 3rem; }
+.hx-ticker-group { display: flex; flex: none; min-width: 100vw; justify-content: space-around; }
+.hx-ticker-item { flex: none; padding: 0.5rem 2.5rem; }
 .hx-ticker:hover .hx-ticker-track, .hx-ticker:focus-within .hx-ticker-track { animation-play-state: paused; }
-@keyframes hx-ticker-ltr { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes hx-ticker-rtl { from { transform: translateX(0); } to { transform: translateX(50%); } }
+@keyframes hx-ticker-ltr { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+@keyframes hx-ticker-rtl { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(50%, 0, 0); } }
 @media (prefers-reduced-motion: reduce) {
-  .hx-ticker-track { animation: none; justify-content: center; }
-  .hx-ticker-item[aria-hidden='true'] { display: none; }
+  .hx-ticker-track { animation: none; width: 100%; }
+  .hx-ticker-group { min-width: 100%; justify-content: center; }
+  .hx-ticker-group[aria-hidden='true'], .hx-ticker-item[aria-hidden='true'] { display: none; }
+  .hx-ticker-item { white-space: normal; text-align: center; padding-inline: 1rem; }
 }
 
 /* One-time intro: hidden unless the inline script sets html.hx-intro before first paint. */

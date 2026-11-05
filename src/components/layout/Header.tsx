@@ -14,6 +14,7 @@ import { normalizeCategory } from '@/lib/storefrontNormalize';
 import { formatPrice } from '@/lib/format';
 import { getActiveCategoryRows } from '@/lib/catalogIndexClient';
 import { STOREFRONT_RETAIL_DEPARTMENTS } from '@/lib/retailNav';
+import { RETAIL_CHILD_CHIPS } from '@/lib/catalog/retailBrowsing';
 import { departmentChildren, useDepartmentAvailability, visibleDepartments } from '@/lib/departmentAvailability';
 import { Category, Product } from '@/types';
 import {
@@ -39,6 +40,7 @@ export default function Header() {
   const [megaOpen, setMegaOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const megaRef = useRef<HTMLDivElement>(null);
+  const megaButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const router = useRouter();
   const ar = language === 'ar';
@@ -68,6 +70,7 @@ export default function Header() {
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
+        if (megaRef.current?.contains(document.activeElement)) megaButtonRef.current?.focus();
         setMegaOpen(false);
         setMobileOpen(false);
       }
@@ -353,6 +356,7 @@ export default function Header() {
 
           <div ref={megaRef} className="relative flex items-stretch">
             <button
+              ref={megaButtonRef}
               type="button"
               onClick={() => setMegaOpen((o) => !o)}
               className={`relative flex items-center gap-2 border-e border-white/10 px-4 py-3.5 text-[12px] font-semibold transition-colors duration-200 lg:px-5 lg:text-[13px] ${
@@ -368,56 +372,73 @@ export default function Header() {
               <ChevronDown size={14} aria-hidden className={megaOpen ? 'rotate-180 transition-transform duration-200' : 'transition-transform duration-200'} />
             </button>
             {megaOpen && (
-              <div id="mega-menu" className="absolute start-0 top-full z-50 min-w-[min(100vw-1.5rem,820px)] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-b-lg border border-store-divider bg-white text-store-ink shadow-[0_20px_38px_rgba(0,0,0,0.12)]">
-                <div className="max-h-[min(68vh,520px)] min-w-0 overflow-y-auto p-4">
-                  <p className="border-b border-store-divider pb-2 text-xs font-semibold text-store-muted">
-                    {ar ? 'الأقسام الرئيسية' : 'Main departments'}
+              <div
+                id="mega-menu"
+                ref={(el) => {
+                  if (el && !el.contains(document.activeElement)) el.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true });
+                }}
+                className="absolute end-0 top-full z-50 w-[min(600px,calc(100vw-2rem))] rounded-b-lg border border-t-0 border-store-divider bg-white text-store-ink shadow-[0_18px_32px_rgba(24,43,45,0.14)]"
+              >
+                {availability.status === 'loading' ? (
+                  <div className="grid gap-2 p-4" aria-busy="true">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="h-9 rounded skeleton-shimmer" />
+                    ))}
+                  </div>
+                ) : navDepartments.length === 0 ? (
+                  <p className="p-4 text-sm text-store-muted">
+                    {ar ? 'لا توجد أقسام بها منتجات حاليًا.' : 'No departments have products yet.'}{' '}
+                    <Link href="/products" onClick={() => setMegaOpen(false)} className="font-semibold text-store-navy underline">
+                      {ar ? 'كل المنتجات' : 'All products'}
+                    </Link>
                   </p>
-                  {availability.status === 'loading' ? (
-                    <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3" aria-busy="true">
-                      {Array.from({ length: 3 }).map((_, i) => (
-                        <div key={i} className="h-16 rounded-lg skeleton-shimmer" />
-                      ))}
-                    </div>
-                  ) : navDepartments.length === 0 ? (
-                    <p className="mt-3 text-sm text-store-muted">
-                      {ar ? 'لا توجد أقسام بها منتجات حاليًا.' : 'No departments have products yet.'}{' '}
-                      <Link href="/products" onClick={() => setMegaOpen(false)} className="font-semibold text-store-navy underline">
-                        {ar ? 'كل المنتجات' : 'All products'}
-                      </Link>
-                    </p>
-                  ) : (
-                    <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3">
-                      {navDepartments.map((d) => {
-                        const kids = departmentChildren(availability, d.slug);
-                        return (
+                ) : (
+                  <ul className="max-h-[min(70vh,480px)] divide-y divide-store-divider overflow-y-auto px-4 py-1">
+                    {[...navDepartments]
+                      .sort((x, y) => (availability.status === 'ready' ? (availability.bySlug[y.slug]?.count ?? 0) - (availability.bySlug[x.slug]?.count ?? 0) : 0))
+                      .map((d) => {
+                      const kids = departmentChildren(availability, d.slug);
+                      const count = availability.status === 'ready' ? availability.bySlug[d.slug]?.count ?? 0 : 0;
+                      const chips = RETAIL_CHILD_CHIPS[d.slug] ?? [];
+                      return (
+                        <li key={d.slug} className="py-3">
                           <Link
-                            key={d.slug}
                             href={`/products?category=${d.slug}`}
                             onClick={() => setMegaOpen(false)}
-                            className="group rounded-lg border border-store-divider bg-white p-3 transition-colors hover:border-homex-terracotta/60 hover:bg-ivory-50"
+                            className="flex items-baseline justify-between gap-3 rounded font-display text-[14px] font-semibold text-store-navy hover:text-homex-terracotta-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-store-navy"
                           >
-                            <span className="font-display text-[13px] font-semibold text-store-navy group-hover:text-store-wood">
-                              {ar ? d.ar : d.en}
-                            </span>
-                            {kids.length > 0 ? (
-                              <span className="mt-1 line-clamp-2 block text-xs leading-snug text-store-muted">
-                                {kids.map((k) => (ar ? k.ar : k.en)).join(ar ? '، ' : ', ')}
-                              </span>
-                            ) : null}
+                            <span>{ar ? d.ar : d.en}</span>
+                            <span className="text-xs font-medium text-store-muted">{count}</span>
                           </Link>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-store-divider pt-3">
-                    <Link href="/contact" onClick={() => setMegaOpen(false)} className="text-xs font-semibold text-store-navy hover:text-store-wood hover:underline">
-                      {ar ? 'دعم قبل الشراء' : 'Support before buying'}
-                    </Link>
-                    <Link href="/categories" onClick={() => setMegaOpen(false)} className="text-xs font-bold text-store-wood hover:underline">
-                      {ar ? 'فهرس الأقسام الكامل' : 'Full category index'}
-                    </Link>
-                  </div>
+                          {kids.length > 0 ? (
+                            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                              {kids.map((k) => {
+                                const chip = chips.find((c) => c.labelEn === k.en);
+                                return (
+                                  <Link
+                                    key={k.en}
+                                    href={chip ? `/products?category=${d.slug}&child=${chip.slug}` : `/products?category=${d.slug}`}
+                                    onClick={() => setMegaOpen(false)}
+                                    className="rounded text-[13px] text-store-muted hover:text-store-navy hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-store-navy"
+                                  >
+                                    {ar ? k.ar : k.en}
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <div className="flex items-center justify-between gap-2 border-t border-store-divider px-4 py-2.5">
+                  <Link href="/products" onClick={() => setMegaOpen(false)} className="text-xs font-bold text-store-navy hover:underline">
+                    {ar ? 'كل المنتجات' : 'All products'}
+                  </Link>
+                  <Link href="/categories" onClick={() => setMegaOpen(false)} className="text-xs font-semibold text-homex-terracotta-ink hover:underline">
+                    {ar ? 'كل الأقسام' : 'All categories'}
+                  </Link>
                 </div>
               </div>
             )}

@@ -68,10 +68,12 @@ export default function HomepageBannersPanel({ ar }: { ar: boolean }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const [offers, setOffers] = useState<number | null>(null);
   const load = useCallback(async () => {
     try {
       const r = await adminApiJson<{ banners: AdminBanner[] }>('/api/admin/banners');
       setBanners(r.banners ?? []);
+      adminApiJson<{ offers: number }>('/api/admin/storefront-settings').then((x) => setOffers(x.offers ?? 0)).catch(() => setOffers(null));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load banners.');
     }
@@ -246,6 +248,11 @@ export default function HomepageBannersPanel({ ar }: { ar: boolean }) {
                   </span>
                   {b.cta_href ? <span dir="ltr">{b.cta_href}</span> : null}
                 </p>
+                {offers === 0 && /offer|friday|sale|deal|عرض|عروض|خصم/i.test(`${b.title_en} ${b.title_ar} ${b.cta_href} ${b.desktop_image}`) ? (
+                  <p className="mt-1 text-xs font-semibold text-amber-700" role="note">
+                    {tx('This slide advertises offers, but no product has a genuine discount yet. Keep it disabled until offer prices are set.', 'البانر ده بيعلن عن عروض، لكن مفيش منتج عليه خصم حقيقي لسه. خليه معطل لحد ما أسعار العروض تتحدد.')}
+                  </p>
+                ) : null}
               </div>
               <div className="flex items-center gap-1">
                 <button type="button" className="btn-outline px-2 py-1" disabled={!!busy || i === 0} onClick={() => void move(i, -1)} aria-label={tx('Move up', 'تحريك لأعلى')}><ArrowUp size={14} /></button>

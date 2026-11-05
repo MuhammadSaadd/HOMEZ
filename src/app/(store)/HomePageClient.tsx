@@ -6,14 +6,15 @@ import type { PublicBanner } from '@/lib/banners';
 import ThinTrustStrip from '@/components/home/ThinTrustStrip';
 import TrustedBrandsStrip from '@/components/home/TrustedBrandsStrip';
 import ProductRail from '@/components/home/ProductRail';
+import { CoffeeCorner, KitchenEssentials, OffersRail, PersonalCarePicks } from '@/components/home/MerchSections';
 import ServiceState from '@/components/ui/ServiceState';
 import { useLanguage } from '@/context/LanguageContext';
 import { seedDepartmentAvailability } from '@/lib/departmentAvailability';
 import { getCatalogIndexRaw } from '@/lib/catalogIndexClient';
 import { Product } from '@/types';
 import { normalizeProductRows } from '@/lib/homepageMerchandising';
-import { hasApprovedPrice } from '@/lib/pricing';
-import { MAX_FEATURED, type HomepageSettings } from '@/lib/storefrontSettings';
+import { hasApprovedPrice, validCompareAt } from '@/lib/pricing';
+import { MAX_FEATURED, MAX_SECTION_PRODUCTS, type HomepageSettings, type MerchKey } from '@/lib/storefrontSettings';
 
 type CatalogState = 'loading' | 'ready' | 'unavailable';
 
@@ -27,28 +28,34 @@ async function loadCatalog(): Promise<{ products: Product[]; ok: boolean }> {
 }
 
 const hasPhoto = (p: Product) => Boolean(p.imageUrl || (p.images && p.images.length));
+/** Shoppable = approved price, in stock, real photo. Price-pending products never appear in these sections. */
 const purchasable = (p: Product) => hasApprovedPrice(p) && (p.stockCount ?? 0) > 0 && hasPhoto(p);
+const isOffer = (p: Product) => purchasable(p) && validCompareAt(p.price, p.oldPrice) !== null;
 
-/** Owner-picked products (in the chosen order); otherwise a brand-diverse set of priced, in-stock products with photos. */
-function pickFeatured(products: Product[], ids: string[]): Product[] {
-  if (ids.length) {
-    const byId = new Map(products.map((p) => [String(p.id), p]));
-    return ids.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p && purchasable(p))).slice(0, MAX_FEATURED);
-  }
-  const pool = products.filter(purchasable);
-  const seen = new Set<string>();
+const DEPT: Record<Exclude<MerchKey, 'offers'>, string[]> = {
+  coffee: ['Coffee Machines'],
+  kitchen: ['Kitchen Appliances'],
+  personal: ['Personal Care'],
+};
+
+/** Owner picks in order (still filtered for eligibility), else a brand-diverse automatic pick; skips SKUs already used above. */
+function pick(pool: Product[], ids: string[], max: number, used: Set<string>, eligible: (p: Product) => boolean): Product[] {
+  const byId = new Map(pool.map((p) => [String(p.id), p]));
   const out: Product[] = [];
-  for (const p of pool) {
-    const b = (p.brand || '').toLowerCase();
-    if (seen.has(b)) continue;
-    seen.add(b);
-    out.push(p);
-    if (out.length >= MAX_FEATURED) return out;
+  const take = (p: Product | undefined) => {
+    if (p && eligible(p) && !used.has(String(p.id)) && !out.includes(p) && out.length < max) out.push(p);
+  };
+  if (ids.length) ids.forEach((id) => take(byId.get(id)));
+  else {
+    const candidates = pool.filter(eligible);
+    const brands = new Set<string>();
+    for (const p of candidates) {
+      const b = (p.brand || '').toLowerCase();
+      if (!brands.has(b)) { brands.add(b); take(p); }
+    }
+    candidates.forEach(take);
   }
-  for (const p of pool) {
-    if (out.length >= MAX_FEATURED) break;
-    if (!out.includes(p)) out.push(p);
-  }
+  out.forEach((p) => used.add(String(p.id)));
   return out;
 }
 
@@ -57,11 +64,11 @@ export interface HomeInitialData {
   initialItems: Record<string, unknown>[] | null;
   /** Live promotional banners (owner-managed). */
   banners: PublicBanner[];
-  /** Owner-managed section toggles/order and featured products. */
+  /** Owner-managed section toggles/order and curated products. */
   settings: HomepageSettings;
 }
 
-/** Focused storefront homepage: hero carousel, brands, one curated product rail and a factual trust line. */
+/** Storefront homepage: hero, brands and owner-curated merchandising sections, each with its own layout. */
 export default function HomePageClient({ initialItems, banners, settings }: HomeInitialData) {
   const { language } = useLanguage();
   const ar = language === 'ar';
@@ -85,49 +92,63 @@ export default function HomePageClient({ initialItems, banners, settings }: Home
   }, [attempt, initialItems]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  const featured = useMemo(() => pickFeatured(products, settings.featured_ids), [products, settings.featured_ids]);
+
+  /** Sections are filled in display order so a product is shown once on the page. */
+  const picks = useMemo(() => {
+    const used = new Set<string>();
+    const res: Partial<Record<MerchKey | 'featured', Product[]>> = {};
+    for (const key of settings.order) {
+      if (!settings.sections[key]) continue;
+      if (key === 'offers') res.offers = pick(products, settings.merch.offers.product_ids, MAX_SECTION_PRODUCTS, used, isOffer);
+      else if (key === 'coffee' || key === 'kitchen' || key === 'personal') {
+        const depts = DEPT[key];
+        const max = key === 'coffee' ? (settings.merch.coffee.image_url ? 6 : 7) : MAX_SECTION_PRODUCTS;
+        res[key] = pick(products, settings.merch[key].product_ids, max, used, (p) => purchasable(p) && depts.includes(p.categoryParent ?? ''));
+      } else if (key === 'featured') res.featured = pick(products, settings.featured_ids, MAX_FEATURED, used, purchasable);
+    }
+    return res;
+  }, [products, settings]);
 
   const render = (key: HomepageSettings['order'][number]) => {
     if (!settings.sections[key]) return null;
-    switch (key) {
-      case 'hero':
-        return <PromoCarousel key="hero" banners={banners} />;
-      case 'brands':
-        return catalogState === 'ready' ? <TrustedBrandsStrip key="brands" products={products} maxBrands={10} /> : null;
-      case 'featured':
-        if (catalogState === 'loading') {
-          return (
-            <section key="featured" className="container-main py-10" aria-busy="true" aria-label={ar ? 'جاري تحميل المنتجات' : 'Loading products'}>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="rounded-xl border border-store-divider bg-white p-3">
-                    <div className="aspect-square rounded-lg skeleton-shimmer" />
-                    <div className="mt-3 h-3 w-2/3 rounded skeleton-shimmer" />
-                  </div>
-                ))}
+    if (key === 'hero') return <PromoCarousel key="hero" banners={banners} />;
+    if (key === 'trust') return <ThinTrustStrip key="trust" />;
+    if (catalogState === 'loading') {
+      return key === 'brands' ? (
+        <section key="loading" className="container-main py-10" aria-busy="true" aria-label={ar ? 'جاري تحميل المنتجات' : 'Loading products'}>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-xl border border-store-divider bg-white p-3">
+                <div className="aspect-square rounded-lg skeleton-shimmer" />
+                <div className="mt-3 h-3 w-2/3 rounded skeleton-shimmer" />
               </div>
-            </section>
-          );
-        }
-        if (catalogState === 'unavailable') {
-          return (
-            <section key="featured" className="container-main py-12">
-              <ServiceState kind="unavailable" onRetry={retry} />
-            </section>
-          );
-        }
-        return featured.length ? (
-          <ProductRail
-            key="featured"
-            title={settings.featured_title_en}
-            titleAr={settings.featured_title_ar}
-            products={featured}
-            viewAllHref="/products"
-            imageLoading="lazy"
-          />
+            ))}
+          </div>
+        </section>
+      ) : null;
+    }
+    if (catalogState === 'unavailable') {
+      return key === 'brands' ? (
+        <section key="unavailable" className="container-main py-12">
+          <ServiceState kind="unavailable" onRetry={retry} />
+        </section>
+      ) : null;
+    }
+    switch (key) {
+      case 'brands':
+        return <TrustedBrandsStrip key="brands" products={products} maxBrands={10} />;
+      case 'coffee':
+        return <CoffeeCorner key="coffee" section={settings.merch.coffee} products={picks.coffee ?? []} curated={settings.merch.coffee.product_ids.length > 0} />;
+      case 'offers':
+        return <OffersRail key="offers" section={settings.merch.offers} products={picks.offers ?? []} curated />;
+      case 'kitchen':
+        return <KitchenEssentials key="kitchen" section={settings.merch.kitchen} products={picks.kitchen ?? []} curated={settings.merch.kitchen.product_ids.length > 0} />;
+      case 'personal':
+        return <PersonalCarePicks key="personal" section={settings.merch.personal} products={picks.personal ?? []} curated={settings.merch.personal.product_ids.length > 0} />;
+      case 'featured':
+        return (picks.featured ?? []).length ? (
+          <ProductRail key="featured" title={settings.featured_title_en} titleAr={settings.featured_title_ar} products={picks.featured ?? []} viewAllHref="/products" />
         ) : null;
-      case 'trust':
-        return <ThinTrustStrip key="trust" />;
       default:
         return null;
     }

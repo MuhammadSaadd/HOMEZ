@@ -7,7 +7,7 @@ import {
   STOREFRONT_DB_HAS_IMAGE_OR_EXTENDED,
   STOREFRONT_DB_HAS_IMAGE_OR_PRIMARY,
 } from '@/lib/server/storefrontPublicVisibility';
-import { PUBLIC_CATEGORY_SELECT, PUBLIC_HOMEPAGE_SECTION_SELECT } from '@/lib/publicCatalogSelect';
+import { PUBLIC_CATEGORY_SELECT } from '@/lib/publicCatalogSelect';
 import { MAX_ACTIVE_BANNERS, PUBLIC_BANNER_SELECT, type PublicBanner } from '@/lib/banners';
 import {
   STOREFRONT_CATALOG_TAG,
@@ -60,21 +60,6 @@ async function readActiveCategories(): Promise<Row[]> {
   return (data ?? []) as unknown as Row[];
 }
 
-async function readHomepageSections(): Promise<Row[]> {
-  const { data, error } = await anonClient()
-    .from('homepage_sections')
-    .select(PUBLIC_HOMEPAGE_SECTION_SELECT)
-    .order('sort_order', { ascending: true })
-    .limit(50);
-  if (error) throw new Error(`homepage sections unavailable: ${error.message}`);
-  return (data ?? []) as unknown as Row[];
-}
-
-const cachedHomepageSections = unstable_cache(readHomepageSections, ['storefront-homepage-sections-v1'], {
-  revalidate: CATALOG_REVALIDATE_SECONDS,
-  tags: [STOREFRONT_HOMEPAGE_TAG],
-});
-
 async function readHomepageBanners(): Promise<PublicBanner[]> {
   const { data, error } = await anonClient()
     .from('homepage_banners')
@@ -116,16 +101,6 @@ export async function getCatalogIndexRows(): Promise<Row[] | null> {
     return await cachedIndex();
   } catch (e) {
     console.error('[catalogIndex] read failed:', e instanceof Error ? e.message : e);
-    return null;
-  }
-}
-
-/** Public homepage CMS rows (promo, installment bar, custom banners). Null when unreadable: the page then shows no banners. */
-export async function getHomepageSectionRowsServer(): Promise<Row[] | null> {
-  try {
-    return await cachedHomepageSections();
-  } catch (e) {
-    console.error('[catalogIndex] homepage sections read failed:', e instanceof Error ? e.message : e);
     return null;
   }
 }

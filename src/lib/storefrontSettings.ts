@@ -1,7 +1,12 @@
 /** Owner-managed storefront settings (homepage sections, announcement strip, intro). Stored in store_settings key "homepage". */
 
-export const HOMEPAGE_SECTION_KEYS = ['hero', 'brands', 'featured', 'trust'] as const;
+export const MERCH_KEYS = ['coffee', 'offers', 'kitchen', 'personal'] as const;
+export type MerchKey = (typeof MERCH_KEYS)[number];
+export const HOMEPAGE_SECTION_KEYS = ['hero', 'brands', 'coffee', 'offers', 'kitchen', 'personal', 'featured', 'trust'] as const;
 export type HomepageSectionKey = (typeof HOMEPAGE_SECTION_KEYS)[number];
+
+/** Bump when the default section order changes: stored settings from an older layout adopt the new order. */
+export const LAYOUT_VERSION = 2;
 
 export type AnnouncementSettings = {
   enabled: boolean;
@@ -11,7 +16,20 @@ export type AnnouncementSettings = {
   speed: 'slow' | 'normal' | 'fast';
 };
 
+export type MerchSection = {
+  title_en: string;
+  title_ar: string;
+  subtitle_en: string;
+  subtitle_ar: string;
+  cta_href: string;
+  /** Owner-picked products in display order; empty = automatic selection from the section's department. */
+  product_ids: string[];
+  /** Optional editorial image (this store's Supabase storage only). */
+  image_url: string;
+};
+
 export type HomepageSettings = {
+  layout_version: number;
   sections: Record<HomepageSectionKey, boolean>;
   order: HomepageSectionKey[];
   announcement: AnnouncementSettings;
@@ -19,14 +37,21 @@ export type HomepageSettings = {
   featured_ids: string[];
   featured_title_en: string;
   featured_title_ar: string;
+  merch: Record<MerchKey, MerchSection>;
 };
 
 export const MAX_FEATURED = 8;
+export const MAX_SECTION_PRODUCTS = 8;
 export const SETTINGS_KEY = 'homepage';
 
+const merch = (title_en: string, title_ar: string, subtitle_en: string, subtitle_ar: string, cta_href: string): MerchSection => ({
+  title_en, title_ar, subtitle_en, subtitle_ar, cta_href, product_ids: [], image_url: '',
+});
+
 export const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {
-  sections: { hero: true, brands: true, featured: true, trust: true },
-  order: ['hero', 'brands', 'featured', 'trust'],
+  layout_version: LAYOUT_VERSION,
+  sections: { hero: true, brands: true, coffee: true, offers: true, kitchen: true, personal: true, featured: false, trust: true },
+  order: ['hero', 'brands', 'coffee', 'offers', 'kitchen', 'personal', 'featured', 'trust'],
   announcement: {
     enabled: true,
     text_en: 'homeX — A smarter way home • Cash on delivery • Explore our collection',
@@ -38,10 +63,20 @@ export const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {
   featured_ids: [],
   featured_title_en: 'Featured products',
   featured_title_ar: 'منتجات مختارة',
+  merch: {
+    coffee: merch('Build your coffee corner', 'جهّز ركن القهوة', 'Espresso, Turkish coffee and grinders for every morning.', 'إسبريسو وقهوة تركي ومطاحن لكل صباح.', '/products?category=coffee-machines'),
+    offers: merch('Offers', 'العروض', 'Current price reductions.', 'تخفيضات الأسعار الحالية.', '/offers'),
+    kitchen: merch('Kitchen essentials', 'أساسيات المطبخ', 'Air fryers, blenders, kettles and more.', 'قلايات هوائية وخلاطات وغلايات وأكتر.', '/products?category=kitchen-appliances'),
+    personal: merch('Personal care picks', 'اختيارات العناية الشخصية', 'Hair dryers, trimmers and epilators.', 'مجففات شعر وماكينات تشذيب وإزالة شعر.', '/products?category=personal-care'),
+  },
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max) : '');
+const uuids = (v: unknown, max: number) => {
+  const ids = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && UUID.test(x)) : [];
+  return ids.filter((x, i) => ids.indexOf(x) === i).slice(0, max);
+};
 
 /** Same-site relative paths only (no protocol-relative, javascript:, or external hosts). */
 export function safeInternalHref(v: unknown): string {
@@ -50,15 +85,42 @@ export function safeInternalHref(v: unknown): string {
   return s.startsWith('/') && !s.startsWith('//') && !/[\s"'`\\]/.test(s) ? s : '';
 }
 
+/** Editorial images must be public objects in this project's product-media bucket. */
+export function safeStorageImage(v: unknown): string {
+  const s = clean(v, 500);
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && u.hostname.endsWith('.supabase.co') && u.pathname.startsWith('/storage/v1/object/public/product-media/')
+      && !u.pathname.includes('..') && /\.(webp|jpe?g|png)$/i.test(u.pathname) ? s : '';
+  } catch {
+    return '';
+  }
+}
+
+function normalizeMerch(raw: unknown, d: MerchSection): MerchSection {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    title_en: clean(r.title_en, 80) || d.title_en,
+    title_ar: clean(r.title_ar, 80) || d.title_ar,
+    subtitle_en: 'subtitle_en' in r ? clean(r.subtitle_en, 160) : d.subtitle_en,
+    subtitle_ar: 'subtitle_ar' in r ? clean(r.subtitle_ar, 160) : d.subtitle_ar,
+    cta_href: ('cta_href' in r ? safeInternalHref(r.cta_href) : '') || d.cta_href,
+    product_ids: uuids(r.product_ids, MAX_SECTION_PRODUCTS),
+    image_url: safeStorageImage(r.image_url),
+  };
+}
+
 /** Merge stored JSON over the defaults, keeping only known, valid values. Never throws. */
 export function normalizeHomepageSettings(raw: unknown): HomepageSettings {
   const d = DEFAULT_HOMEPAGE_SETTINGS;
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const sec = r.sections && typeof r.sections === 'object' ? (r.sections as Record<string, unknown>) : {};
+  const current = r.layout_version === LAYOUT_VERSION;
+  const sec = current && r.sections && typeof r.sections === 'object' ? (r.sections as Record<string, unknown>) : {};
   const sections = Object.fromEntries(
     HOMEPAGE_SECTION_KEYS.map((k) => [k, typeof sec[k] === 'boolean' ? (sec[k] as boolean) : d.sections[k]]),
   ) as Record<HomepageSectionKey, boolean>;
-  const orderIn = Array.isArray(r.order) ? r.order.filter((k): k is HomepageSectionKey => HOMEPAGE_SECTION_KEYS.includes(k as HomepageSectionKey)) : [];
+  const orderIn = current && Array.isArray(r.order) ? r.order.filter((k): k is HomepageSectionKey => HOMEPAGE_SECTION_KEYS.includes(k as HomepageSectionKey)) : [];
   const order = [...orderIn, ...d.order].filter((k, i, all) => all.indexOf(k) === i);
   const a = r.announcement && typeof r.announcement === 'object' ? (r.announcement as Record<string, unknown>) : {};
   const speed = a.speed === 'slow' || a.speed === 'fast' || a.speed === 'normal' ? a.speed : d.announcement.speed;
@@ -69,15 +131,17 @@ export function normalizeHomepageSettings(raw: unknown): HomepageSettings {
     href: 'href' in a ? safeInternalHref(a.href) : d.announcement.href,
     speed,
   };
-  const ids = Array.isArray(r.featured_ids) ? r.featured_ids.filter((x): x is string => typeof x === 'string' && UUID.test(x)) : [];
+  const m = r.merch && typeof r.merch === 'object' ? (r.merch as Record<string, unknown>) : {};
   return {
+    layout_version: LAYOUT_VERSION,
     sections,
     order,
     announcement,
     intro_enabled: typeof r.intro_enabled === 'boolean' ? r.intro_enabled : d.intro_enabled,
-    featured_ids: ids.filter((x, i) => ids.indexOf(x) === i).slice(0, MAX_FEATURED),
+    featured_ids: uuids(r.featured_ids, MAX_FEATURED),
     featured_title_en: clean(r.featured_title_en, 80) || d.featured_title_en,
     featured_title_ar: clean(r.featured_title_ar, 80) || d.featured_title_ar,
+    merch: Object.fromEntries(MERCH_KEYS.map((k) => [k, normalizeMerch(m[k], d.merch[k])])) as Record<MerchKey, MerchSection>,
   };
 }
 
@@ -88,11 +152,32 @@ export function validateHomepageSettings(raw: unknown): { ok: true; value: Homep
   if (!r) return { ok: false, errors: ['Invalid settings.'] };
   const a = (r.announcement ?? {}) as Record<string, unknown>;
   if (typeof a.href === 'string' && a.href.trim() && !safeInternalHref(a.href)) errors.push('Announcement link must be a path on this site, e.g. /products.');
-  if (Array.isArray(r.featured_ids) && r.featured_ids.length > MAX_FEATURED) errors.push(`Up to ${MAX_FEATURED} featured products.`);
-  if (Array.isArray(r.featured_ids) && r.featured_ids.some((x) => typeof x !== 'string' || !UUID.test(x))) errors.push('Invalid featured product id.');
-  const v = normalizeHomepageSettings(r);
+  const checkIds = (v: unknown, max: number, label: string) => {
+    if (!Array.isArray(v)) return;
+    if (v.length > max) errors.push(`${label}: up to ${max} products.`);
+    if (v.some((x) => typeof x !== 'string' || !UUID.test(x))) errors.push(`${label}: invalid product id.`);
+  };
+  checkIds(r.featured_ids, MAX_FEATURED, 'Featured products');
+  const m = (r.merch ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  for (const k of MERCH_KEYS) {
+    const s = m[k];
+    if (!s) continue;
+    checkIds(s.product_ids, MAX_SECTION_PRODUCTS, k);
+    if (typeof s.cta_href === 'string' && s.cta_href.trim() && !safeInternalHref(s.cta_href)) errors.push(`${k}: link must be a path on this site.`);
+    if (typeof s.image_url === 'string' && s.image_url.trim() && !safeStorageImage(s.image_url)) errors.push(`${k}: image must be uploaded to this store's media storage.`);
+    const en = clean(s.title_en, 80), arT = clean(s.title_ar, 80);
+    if ((en && !arT) || (!en && arT)) errors.push(`${k}: give the title in both English and Arabic.`);
+  }
+  const v = normalizeHomepageSettings({ ...r, layout_version: LAYOUT_VERSION });
   if (v.announcement.enabled && !v.announcement.text_en && !v.announcement.text_ar) errors.push('Announcement text is empty.');
+  if (v.announcement.enabled && (!v.announcement.text_en || !v.announcement.text_ar)) errors.push('Give the announcement in both English and Arabic.');
   return errors.length ? { ok: false, errors } : { ok: true, value: v };
+}
+
+/** All product ids referenced by the settings (for server-side existence checks). */
+export function referencedProductIds(s: HomepageSettings): string[] {
+  const all = [...s.featured_ids, ...MERCH_KEYS.flatMap((k) => s.merch[k].product_ids)];
+  return all.filter((x, i) => all.indexOf(x) === i);
 }
 
 export const TICKER_SECONDS: Record<AnnouncementSettings['speed'], number> = { slow: 40, normal: 28, fast: 18 };
