@@ -1,7 +1,7 @@
 /**
  * Expanded search variants for storefront product-search API (server-only).
  */
-import { expandSearchQuery } from '@/lib/catalog/smartSearch';
+import { expandSearchQuery, getSearchScoringVariants } from '@/lib/catalog/smartSearch';
 import {
   adminSearchQueryVariants,
   collapseAdjacentDupLetters,
@@ -51,7 +51,12 @@ export function storefrontSearchQueryVariants(raw: string): string[] {
   out.delete('');
   // Spelling forms go first so they survive callers that keep only the first few variants.
   const forms = HAS_ARABIC.test(t) && ar ? arabicSpellingForms(ar) : [];
-  return Array.from(new Set([...forms.slice(0, 3), ...Array.from(out)]));
+  // English equivalents of Arabic phrases (e.g. "إزالة الشعر" -> epilator) are what the ranking step scores, so the
+  // prefilter must fetch them too; otherwise names written without the article ("إزالة شعر") are never candidates.
+  const english = HAS_ARABIC.test(t)
+    ? getSearchScoringVariants(t).slice(1).map((v) => normalizeEnglishSearch(v)).filter((v) => v.length >= 3)
+    : [];
+  return Array.from(new Set([...forms.slice(0, 3), ...english, ...Array.from(out)])).filter(Boolean);
 }
 
 /** Alternative Arabic spellings of a normalized query (bare alef, ه, ي) as commonly written in product names. */
