@@ -31,6 +31,7 @@ const BRAND_LOGOS: Record<string, string> = {
   philips: 'Philips.svg', braun: 'Braun.svg', delonghi: 'De-Longhi.png',
   kenwood: 'Kenwood.png', blackdecker: 'Black-Decker.svg',
   babyliss: 'BaByliss.svg', briva: 'Briva.png', vgr: 'VGR.png',
+  arzum: 'Arzum.png', panasonic: 'Panasonic.svg',
 };
 const logoForBrand = (brand: string) => BRAND_LOGOS[brand.toLowerCase().replace(/[^a-z0-9]/g, '').replace('blackanddecker', 'blackdecker')];
 
@@ -118,14 +119,13 @@ export default function TrustedBrandsStrip({
           </h2>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-          {visible.map(({ display, href, count }) => (
+          {visible.map(({ display, href }) => (
             <Link
               key={display}
               href={href}
               className="flex min-h-[112px] flex-col items-center justify-center gap-3 rounded-xl border border-store-divider bg-white p-4 text-sm font-semibold text-store-navy transition-colors hover:border-store-navy/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-store-navy"
             >
               <BrandLogo src={logoForBrand(display) ? `/brand/partners/${logoForBrand(display)}` : undefined} name={display} className="h-12 w-36 object-contain" />
-              <span className="text-xs font-medium text-store-muted">{count} {ar ? 'منتج' : 'products'}</span>
             </Link>
           ))}
         </div>
