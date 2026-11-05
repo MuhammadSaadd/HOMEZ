@@ -16,3 +16,5 @@ tsconfig.tsbuildinfo
 supabase/.temp/
 
 homex final/
+homeX_Client_Sources_For_Claude/
+client_sources/

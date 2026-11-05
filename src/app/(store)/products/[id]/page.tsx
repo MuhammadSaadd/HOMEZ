@@ -29,7 +29,7 @@ import { trackAddToCart, trackViewContent } from '@/lib/analytics';
 import { HOMEPAGE_PRODUCT_SELECT } from '@/lib/homepageMerchandising';
 import { PDP_PUBLIC_PRODUCT_SELECT, VARIANT_PUBLIC_SELECT } from '@/lib/publicCatalogSelect';
 import { sanitizeProductForPublic } from '@/lib/productSanitize';
-import { discountPercentOf, hasApprovedPrice, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
+import { discountPercentOf, hasApprovedPrice, priceComingSoon, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
 import { derivePairWellFromPool } from '@/lib/bundleSuggestions';
 import { publicBrandLabel } from '@/lib/brandDisplay';
 import { isCoffeeBeansOrCapsulesProduct, isCoffeeMachineProduct } from '@/lib/catalog/bundlePairs';
@@ -674,7 +674,7 @@ export default function ProductDetailPage() {
                     {language === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`}
                   </span>
                 )}
-                {!isDisplayInStock && (
+                {!isDisplayInStock && !contactForPrice && (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-white/70">
                     <span className="bg-brand-800 px-4 py-2 text-sm font-bold text-white">{stockLabel('sold_out', language === 'ar')}</span>
                   </div>
@@ -723,7 +723,9 @@ export default function ProductDetailPage() {
 
             <div className="my-5 rounded-xl border border-store-divider bg-ivory-50 p-4">
               <div className="flex flex-wrap items-baseline gap-3">
-                {contactForPrice ? null : (
+                {contactForPrice ? (
+                  <span className="text-2xl font-bold tracking-tight text-store-navy">{priceComingSoon(language === 'ar')}</span>
+                ) : (
                   <>
                     <span className="text-3xl font-extrabold tracking-tight text-store-navy">{formatPrice(displayPrice, language)}</span>
                     {comparePrice ? (
@@ -745,13 +747,19 @@ export default function ProductDetailPage() {
                   {language === 'ar' ? `وفر ${formatPrice(savingsEGP, language)}` : `Save ${formatPrice(savingsEGP, language)}`}
                 </p>
               )}
-              <p
-                className={`mt-3 text-sm font-semibold ${
-                  !isDisplayInStock ? 'text-store-muted' : shelfStockFew ? 'text-homex-terracotta-ink' : 'text-emerald-800'
-                }`}
-              >
-                {shelfStockLabel}
-              </p>
+              {contactForPrice ? (
+                <p className="mt-3 text-sm font-semibold text-store-muted">
+                  {language === 'ar' ? 'غير متاح للطلب حاليًا' : 'Not available to order yet'}
+                </p>
+              ) : (
+                <p
+                  className={`mt-3 text-sm font-semibold ${
+                    !isDisplayInStock ? 'text-store-muted' : shelfStockFew ? 'text-homex-terracotta-ink' : 'text-emerald-800'
+                  }`}
+                >
+                  {shelfStockLabel}
+                </p>
+              )}
               <div className="mt-4 space-y-2 border-t border-store-divider/80 pt-3 text-xs font-medium text-store-ink md:text-sm">
                 {!buttonsOff && (
                   <p className="flex items-center gap-2">

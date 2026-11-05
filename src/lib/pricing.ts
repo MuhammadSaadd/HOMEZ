@@ -32,6 +32,11 @@ export function stockLabel(state: StockState, ar: boolean): string {
   return ar ? 'متوفر' : 'In Stock';
 }
 
+/** Shown instead of a price (and instead of any stock claim) for listed products that cannot be ordered yet. */
+export function priceComingSoon(ar: boolean): string {
+  return ar ? 'السعر قريبًا' : 'Price coming soon';
+}
+
 export function hasApprovedPrice(p: { price?: number; needsPrice?: boolean; priceStrategy?: string }): boolean {
   return p.needsPrice !== true
     && Number(p.price) > 0

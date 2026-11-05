@@ -10,7 +10,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import ProductImage from '@/components/ui/ProductImage';
 import { formatPrice } from '@/lib/format';
 import { publicBrandLabel } from '@/lib/brandDisplay';
-import { discountPercentOf, hasApprovedPrice, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
+import { discountPercentOf, hasApprovedPrice, priceComingSoon, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
 
 interface ProductCardProps {
   product: Product;
@@ -166,7 +166,7 @@ export default function ProductCard({
               {ar ? `خصم ${discount}%` : `${discount}% OFF`}
             </span>
           )}
-          {!isAvail && (
+          {!isAvail && !contactForPrice && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/85">
               <span className="rounded-md bg-store-navy px-2 py-1 text-xs font-bold text-white">
                 {stockLabel('sold_out', ar)}
@@ -194,9 +194,13 @@ export default function ProductCard({
 
           <div className="mt-1.5 md:mt-2">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-display text-[1.15rem] font-extrabold tracking-tight text-store-navy md:text-[1.35rem]">
-                {contactForPrice ? null : formatPrice(product.price, language)}
-              </span>
+              {contactForPrice ? (
+                <span className="text-sm font-semibold text-store-muted">{priceComingSoon(ar)}</span>
+              ) : (
+                <span className="font-display text-[1.15rem] font-extrabold tracking-tight text-store-navy md:text-[1.35rem]">
+                  {formatPrice(product.price, language)}
+                </span>
+              )}
               {compareAt ? (
                 <span className="text-xs font-medium text-store-muted line-through md:text-[13px]">
                   <span className="sr-only">{ar ? 'السعر الأصلي' : 'Original price'} </span>
@@ -205,7 +209,7 @@ export default function ProductCard({
               ) : null}
             </div>
 
-            {stockState === 'in_stock' ? null : (
+            {stockState === 'in_stock' || contactForPrice ? null : (
               <p className={`mt-1.5 text-xs font-semibold ${isAvail ? 'text-homex-terracotta-ink' : 'text-store-muted'}`}>
                 {stockLabel(stockState, ar)}
               </p>
