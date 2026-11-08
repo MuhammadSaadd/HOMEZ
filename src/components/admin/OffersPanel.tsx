@@ -3,8 +3,9 @@
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminApiJson } from '@/lib/adminApiClient';
+import RegularPriceReview from '@/components/admin/RegularPriceReview';
 
-type Row = { id: string; sku: string; brand: string; model: string; name_en: string; name_ar: string; price: number; old_price_egp: number | null; stock_count: number; image: string | null };
+type Row = { id: string; sku: string; brand: string; model: string; name_en: string; name_ar: string; price: number; old_price_egp: number | null; stock_count: number; image: string | null; kind?: 'offer' | 'reference' };
 type PreviewRow = { id: string; sku: string; name: string; previous_price: number; sale_price: number; saving: number; percent: number; stock: number; problems: string[]; margin_note: string };
 
 /**
@@ -101,7 +102,11 @@ export default function OffersPanel({ ar }: { ar: boolean }) {
                 <span className="flex-1">{p.brand} {p.model}</span>
                 <span className="text-gray-500 line-through">{Number(p.old_price_egp).toLocaleString()}</span>
                 <span className="font-bold">{Number(p.price).toLocaleString()} EGP</span>
-                <button type="button" className="text-xs text-red-600" disabled={busy} onClick={() => void end(p.id)}>{tx('End offer', 'إنهاء العرض')}</button>
+                {p.kind === 'reference' ? (
+                  <span className="text-xs text-gray-500">{tx('Regular-price comparison', 'مقارنة بالسعر المعتاد')}</span>
+                ) : (
+                  <button type="button" className="text-xs text-red-600" disabled={busy} onClick={() => void end(p.id)}>{tx('End offer', 'إنهاء العرض')}</button>
+                )}
               </li>
             ))}
           </ul>
@@ -180,6 +185,8 @@ export default function OffersPanel({ ar }: { ar: boolean }) {
       ) : null}
 
       {msg ? <p className={`text-sm font-semibold ${msg.ok ? 'text-green-700' : 'text-red-600'}`} role="status">{msg.text}</p> : null}
+
+      <RegularPriceReview ar={ar} onChanged={() => void load()} />
     </div>
   );
 }

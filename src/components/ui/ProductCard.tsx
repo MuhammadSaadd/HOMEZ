@@ -10,7 +10,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import ProductImage from '@/components/ui/ProductImage';
 import { formatPrice } from '@/lib/format';
 import { publicBrandLabel } from '@/lib/brandDisplay';
-import { discountPercentOf, hasApprovedPrice, priceComingSoon, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
+import { discountPercentOf, hasApprovedPrice, priceComingSoon, referencePriceLabel, savingOf, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
 
 interface ProductCardProps {
   product: Product;
@@ -209,12 +209,17 @@ export default function ProductCard({
                 </span>
               )}
               {compareAt ? (
-                <span className="text-xs font-medium text-store-muted line-through md:text-[13px]">
-                  <span className="sr-only">{ar ? 'السعر الأصلي' : 'Original price'} </span>
-                  {formatPrice(compareAt, language)}
+                <span className="text-[11px] text-store-muted md:text-xs">
+                  {referencePriceLabel(ar)}{' '}
+                  <span className="font-medium line-through">{formatPrice(compareAt, language)}</span>
                 </span>
               ) : null}
             </div>
+            {compareAt ? (
+              <p className="mt-0.5 text-[11px] font-semibold text-homex-terracotta-ink md:text-xs">
+                {ar ? `وفر ${formatPrice(savingOf(product.price, compareAt), language)}` : `Save ${formatPrice(savingOf(product.price, compareAt), language)}`}
+              </p>
+            ) : null}
 
             {stockState === 'in_stock' || contactForPrice ? null : (
               <p className={`mt-1.5 text-xs font-semibold ${isAvail ? 'text-homex-terracotta-ink' : 'text-store-muted'}`}>

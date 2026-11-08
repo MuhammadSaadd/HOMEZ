@@ -1,6 +1,6 @@
 // Compare-at discounts, public stock states and banner link/image validation.
 import assert from 'node:assert/strict';
-import { discountPercentOf, hasApprovedPrice, stockLabel, stockStateOf, validCompareAt } from '../src/lib/pricing';
+import { discountPercentOf, hasApprovedPrice, proposeRegularPrice, regularPriceTier, stockLabel, stockStateOf, validCompareAt } from '../src/lib/pricing';
 import { normalizeProduct } from '../src/lib/storefrontNormalize';
 import { normalizeBannerHref, validateBannerInput } from '../src/lib/banners';
 
@@ -58,3 +58,23 @@ eq(validateBannerInput({ desktop_image: good, title_en: 'x'.repeat(121) }, SUPA)
 eq(validateBannerInput({ desktop_image: good, cta_label_en: 'Shop', cta_href: '' }, SUPA).ok, false, 'button needs a link');
 
 console.log(`pricing/stock/banners: ${n} checks passed`);
+
+// Regular-price proposals (tier policy)
+{
+  eq(regularPriceTier(999).tier, 1, 'tier 1 below 1000');
+  eq(regularPriceTier(1000).tier, 2, '1000 is middle tier');
+  eq(regularPriceTier(15000).tier, 2, '15000 is middle tier');
+  eq(regularPriceTier(15001).tier, 3, 'above 15000 is final tier');
+  for (let p = 50; p <= 70000; p += p < 2000 ? 7 : 113) {
+    const r = proposeRegularPrice(p, `SKU-${p}`);
+    const t = regularPriceTier(p);
+    if (!r.ok) { assert.ok(t.minIncrease / (p + t.minIncrease) > 0.3, `excluded only when min breaks 30% (${p})`); continue; }
+    assert.ok(r.increase >= t.minIncrease && r.increase <= t.maxIncrease, `increase in range for ${p}: ${r.increase}`);
+    assert.ok(r.percent <= 30, `<=30% for ${p}`);
+    assert.equal(r.regular, Math.round(r.regular), 'whole EGP');
+    assert.deepEqual(proposeRegularPrice(p, `SKU-${p}`), r, 'stable');
+  }
+  const ex = proposeRegularPrice(620, 'X');
+  assert.ok(ex.ok && ex.increase >= 50 && ex.increase <= 250);
+  console.log('regular-price proposals ok');
+}

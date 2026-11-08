@@ -29,7 +29,7 @@ import { trackAddToCart, trackViewContent } from '@/lib/analytics';
 import { HOMEPAGE_PRODUCT_SELECT } from '@/lib/homepageMerchandising';
 import { PDP_PUBLIC_PRODUCT_SELECT, VARIANT_PUBLIC_SELECT } from '@/lib/publicCatalogSelect';
 import { sanitizeProductForPublic } from '@/lib/productSanitize';
-import { discountPercentOf, hasApprovedPrice, priceComingSoon, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
+import { discountPercentOf, hasApprovedPrice, priceComingSoon, referencePriceLabel, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
 import { derivePairWellFromPool } from '@/lib/bundleSuggestions';
 import { publicBrandLabel } from '@/lib/brandDisplay';
 import { isCoffeeBeansOrCapsulesProduct, isCoffeeMachineProduct } from '@/lib/catalog/bundlePairs';
@@ -729,9 +729,9 @@ export default function ProductDetailPage() {
                   <>
                     <span className="text-3xl font-extrabold tracking-tight text-store-navy">{formatPrice(displayPrice, language)}</span>
                     {comparePrice ? (
-                      <span className="text-base font-medium text-store-muted line-through">
-                        <span className="sr-only">{language === 'ar' ? 'السعر الأصلي' : 'Original price'} </span>
-                        {formatPrice(comparePrice, language)}
+                      <span className="text-sm text-store-muted">
+                        {referencePriceLabel(language === 'ar')}{' '}
+                        <span className="text-base font-medium line-through">{formatPrice(comparePrice, language)}</span>
                       </span>
                     ) : null}
                     {discountPercent > 0 && (

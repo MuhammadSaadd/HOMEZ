@@ -42,3 +42,84 @@ export function hasApprovedPrice(p: { price?: number; needsPrice?: boolean; pric
     && Number(p.price) > 0
     && !/^(contact|inquiry|pending)$/i.test(String(p.priceStrategy ?? '').trim());
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * Regular-price proposals (owner policy, Nov 2026). A proposal is only a calculation: it never becomes a
+ * displayed "regular"/"was" price until the owner approves it as a genuinely established price.
+ * ---------------------------------------------------------------------------------------------- */
+
+export const MAX_REFERENCE_DISCOUNT_PERCENT = 30;
+const TARGET_PERCENTS = [10, 15, 20, 25] as const;
+
+export type RegularPriceTier = { tier: 1 | 2 | 3; minIncrease: number; maxIncrease: number; from: number; to: number; step: number };
+
+/** Below 1,000 → +50–250; 1,000–15,000 (inclusive) → +150–550; above 15,000 → +500–1,500. */
+export function regularPriceTier(price: number): RegularPriceTier {
+  if (price < 1000) return { tier: 1, minIncrease: 50, maxIncrease: 250, from: 0, to: 1000, step: 10 };
+  if (price <= 15000) return { tier: 2, minIncrease: 150, maxIncrease: 550, from: 1000, to: 15000, step: 50 };
+  return { tier: 3, minIncrease: 500, maxIncrease: 1500, from: 15000, to: 70000, step: 100 };
+}
+
+export type RegularPriceProposal =
+  | { ok: true; price: number; regular: number; increase: number; percent: number; tier: 1 | 2 | 3; rule: string }
+  | { ok: false; price: number; tier: 1 | 2 | 3; reason: string };
+
+function skuBit(sku: string): number {
+  let h = 0;
+  for (let i = 0; i < sku.length; i += 1) h = (h * 31 + sku.charCodeAt(i)) >>> 0;
+  return h & 1;
+}
+
+/** Exact share of the regular price, one decimal: (regular - price) / regular * 100. */
+export function referencePercent(price: number, regular: number): number {
+  return Math.round(((regular - price) / regular) * 1000) / 10;
+}
+
+/**
+ * Deterministic proposal for one product (same price + SKU → same answer on every run).
+ * 1. Interpolate a base increase inside the tier range by where the price sits in the tier (cheaper → smaller).
+ * 2. If a 10/15/20/25% difference fits the EGP range, use the one closest to that base.
+ * 3. Round the regular price to a tidy step (10 / 50 / 100 EGP), staying inside the EGP range.
+ * 4. Never above a 30% difference; if even the minimum increase breaks 30%, the product is excluded.
+ */
+export function proposeRegularPrice(priceInput: number, sku: string): RegularPriceProposal {
+  const price = Math.round(Number(priceInput));
+  const t = regularPriceTier(price);
+  if (!(price > 0)) return { ok: false, price, tier: t.tier, reason: 'no selling price' };
+  const maxRegular = Math.floor(price / (1 - MAX_REFERENCE_DISCOUNT_PERCENT / 100));
+  if (price + t.minIncrease > maxRegular) {
+    return { ok: false, price, tier: t.tier, reason: `minimum increase of ${t.minIncrease} EGP would exceed a ${MAX_REFERENCE_DISCOUNT_PERCENT}% difference` };
+  }
+  const frac = Math.min(1, Math.max(0, (price - t.from) / (t.to - t.from)));
+  const base = t.minIncrease + (t.maxIncrease - t.minIncrease) * frac;
+  const fits = TARGET_PERCENTS
+    .map((pct) => ({ pct, inc: (price * pct) / (100 - pct) }))
+    .filter((c) => c.inc >= t.minIncrease && c.inc <= t.maxIncrease);
+  const pick = fits.sort((a, b) => Math.abs(a.inc - base) - Math.abs(b.inc - base))[0];
+  const wanted = price + (pick ? pick.inc : base);
+  const lo = price + t.minIncrease;
+  const hi = Math.min(price + t.maxIncrease, maxRegular);
+  const down = Math.floor(wanted / t.step) * t.step;
+  const up = Math.ceil(wanted / t.step) * t.step;
+  const inRange = [down, up].filter((v) => v >= lo && v <= hi);
+  let regular: number;
+  if (inRange.length === 2 && down !== up) {
+    const dd = wanted - down;
+    const du = up - wanted;
+    regular = dd < du ? down : du < dd ? up : (skuBit(sku) ? up : down);
+  } else if (inRange.length) regular = inRange[0];
+  else regular = Math.round(Math.min(hi, Math.max(lo, wanted)));
+  const rule = pick ? `~${pick.pct}% target within tier ${t.tier}, rounded to ${t.step}` : `tier ${t.tier} scaled increase (no 10–25% target fits), rounded to ${t.step}`;
+  return { ok: true, price, regular, increase: regular - price, percent: referencePercent(price, regular), tier: t.tier, rule };
+}
+
+/** Visible label for a struck-through comparison price (offers and approved regular-price references). */
+export function referencePriceLabel(ar: boolean): string {
+  return ar ? 'السعر المعتاد' : 'Regular price';
+}
+
+/** Actual EGP difference between an approved comparison price and the selling price (0 when none). */
+export function savingOf(price: number | null | undefined, compareAt: number | null | undefined): number {
+  const c = validCompareAt(price, compareAt);
+  return c == null ? 0 : Math.round(c - Number(price));
+}
