@@ -9,6 +9,8 @@ import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
 import ProductImage from '@/components/ui/ProductImage';
 import { formatPrice } from '@/lib/format';
+import { useMarketComparison } from '@/components/ui/MarketComparison';
+import { marketLabels } from '@/lib/pricing';
 import { publicBrandLabel } from '@/lib/brandDisplay';
 import { discountPercentOf, hasApprovedPrice, priceComingSoon, referencePriceLabel, savingOf, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
 
@@ -125,6 +127,9 @@ export default function ProductCard({
   const isAvail = stockState !== 'sold_out';
   const compareAt = contactForPrice ? null : validCompareAt(product.price, product.oldPrice);
   const discount = compareAt ? discountPercentOf(product.price, compareAt) : 0;
+  // A verified retailer price is shown only when there is no homeX offer on the product.
+  const market = useMarketComparison(product.id, contactForPrice || compareAt ? undefined : product.price);
+  const marketText = market ? marketLabels(ar, market) : null;
 
 
   const toast =
@@ -167,6 +172,10 @@ export default function ProductCard({
           {discount > 0 ? (
             <span className="absolute start-2 top-2 z-[1] rounded-md bg-homex-terracotta-ink px-1.5 py-0.5 text-[11px] font-bold text-white shadow-sm">
               {ar ? `خصم ${discount}%` : `${discount}% OFF`}
+            </span>
+          ) : marketText ? (
+            <span className="absolute start-2 top-2 z-[1] rounded-md border border-store-navy/15 bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-store-navy">
+              {marketText.badge}
             </span>
           ) : editorialLabel ? (
             <span className="absolute start-2 top-2 z-[1] rounded-md border border-store-navy/15 bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-store-navy">
@@ -215,6 +224,13 @@ export default function ProductCard({
                 </span>
               ) : null}
             </div>
+            {market && marketText ? (
+              <p className="mt-0.5 text-[11px] text-store-muted md:text-xs">
+                {marketText.at} <span className="line-through">{formatPrice(market.retailerPrice, language)}</span>
+                <span className="block font-semibold text-store-navy">{marketText.less(formatPrice(market.difference, language))}</span>
+                <span className="sr-only">{marketText.checked(new Date(market.observedAt).toLocaleDateString(ar ? 'ar-EG' : 'en-GB'))}</span>
+              </p>
+            ) : null}
             {compareAt ? (
               <p className="mt-0.5 text-[11px] font-semibold text-homex-terracotta-ink md:text-xs">
                 {ar ? `وفر ${formatPrice(savingOf(product.price, compareAt), language)}` : `Save ${formatPrice(savingOf(product.price, compareAt), language)}`}

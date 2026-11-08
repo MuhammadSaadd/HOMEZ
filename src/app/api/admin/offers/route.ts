@@ -7,7 +7,8 @@ import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_JSON_BODY_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { revalidateStorefrontCatalog, revalidateStorefrontHomepage } from '@/lib/server/storefrontCacheInvalidation';
 import { UUID_RE } from '@/lib/adminSessionTokenShared';
-import { MAX_REFERENCE_DISCOUNT_PERCENT, proposeRegularPrice, referencePercent } from '@/lib/pricing';
+import { MARKET_MAX_AGE_DAYS, MAX_REFERENCE_DISCOUNT_PERCENT, marketComparisonOf, marketRetailerOf, proposeRegularPrice, referencePercent } from '@/lib/pricing';
+import { loadMarketStore, saveMarketStore } from '@/lib/server/marketComparisons';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +63,18 @@ export async function GET(request: NextRequest) {
   if (error) return NextResponse.json({ ok: false, error: 'Could not load products.' }, { status: 400 });
   const rows = (data ?? []).filter((p) => !p.needs_price && !['pending', 'contact', 'inquiry'].includes(String(p.price_strategy ?? '')));
   const review = await loadReview(getAdminServiceSupabase());
+  if (request.nextUrl.searchParams.get('view') === 'market') {
+    const store = await loadMarketStore(getAdminServiceSupabase());
+    const byId = new Map(rows.map((p) => [p.id, p]));
+    const market = Object.entries(store.items).map(([id, m]) => {
+      const p = byId.get(id);
+      const cmp = p ? marketComparisonOf(Number(p.price), { retailer: m.retailer, url: m.url, price: m.price, observedAt: m.observed_at }) : null;
+      return { id, ...m, brand: p?.brand ?? '', model: p?.model ?? '', homex_price: p ? Number(p.price) : null, has_offer: p ? Number(p.old_price_egp) > Number(p.price) : false,
+        difference: cmp?.difference ?? null, percent: cmp?.percent ?? null,
+        displayable: Boolean(cmp) && !(p && Number(p.old_price_egp) > Number(p.price)) };
+    });
+    return NextResponse.json({ ok: true, market, max_age_days: MARKET_MAX_AGE_DAYS });
+  }
   if (request.nextUrl.searchParams.get('view') === 'references') {
     const references = rows.map((p) => ({
       id: p.id, sku: p.sku, brand: p.brand, model: p.model, price: Number(p.price), old_price_egp: p.old_price_egp,
@@ -108,6 +121,14 @@ export async function POST(request: NextRequest) {
     revalidateStorefrontCatalog();
     revalidateStorefrontHomepage();
     return NextResponse.json({ ok: true, results });
+  }
+
+  if (action === 'market_approve' || action === 'market_reject' || action === 'market_disable') {
+    try {
+      return NextResponse.json(await handleMarket(admin, uid, action, body));
+    } catch (e) {
+      return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : 'Failed.' }, { status: 400 });
+    }
   }
 
   if (action === 'reference_approve' || action === 'reference_reject' || action === 'reference_disable') {
@@ -237,5 +258,71 @@ async function handleReference(admin: Admin, uid: string, action: string, body: 
   await saveReview(admin, review, uid);
   revalidateStorefrontCatalog();
   revalidateStorefrontHomepage();
+  return { ok: true, results };
+}
+
+/**
+ * Market comparisons (external retailer prices). Kept apart from homeX prices: nothing here writes price or
+ * old_price_egp. market_approve may carry owner corrections (price / url / observed_at) of the evidence.
+ */
+async function handleMarket(admin: Admin, uid: string, action: string, body: Record<string, unknown>) {
+  const raw = Array.isArray(body.items) ? (body.items as Record<string, unknown>[]).slice(0, 251) : [];
+  if (!raw.length || raw.length > 250) throw new Error('Choose 1 to 250 products.');
+  if (action === 'market_approve' && body.confirm !== true) {
+    throw new Error('Confirm you checked each listing: same model and variant, new, in stock, current cash price.');
+  }
+  const store = await loadMarketStore(admin);
+  const ids = raw.map((r) => String(r?.id ?? ''));
+  if (ids.some((id) => !UUID_RE.test(id))) throw new Error('Invalid product.');
+  const { data: prods } = await admin.from('products').select('id,sku,price,old_price_egp,is_active,client_approved,deleted_at').in('id', ids);
+  const byId = new Map((prods ?? []).map((p) => [p.id, p]));
+  const now = new Date().toISOString();
+  const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : '';
+  const results: { id: string; sku: string; ok: boolean; error?: string }[] = [];
+  for (const r of raw) {
+    const id = String(r.id);
+    const m = store.items[id];
+    const p = byId.get(id);
+    if (!m || !p) { results.push({ id, sku: p?.sku ?? '', ok: false, error: 'No evidence record.' }); continue; }
+    if (action === 'market_approve') {
+      const next = { ...m };
+      const edits: Record<string, unknown> = {};
+      if (r.price !== undefined && Number(r.price) !== m.price) { next.price = Math.round(Number(r.price)); edits.price = [m.price, next.price]; }
+      if (typeof r.url === 'string' && r.url.trim() && r.url.trim() !== m.url) { next.url = r.url.trim(); edits.url = [m.url, next.url]; }
+      if (typeof r.observed_at === 'string' && r.observed_at.trim() && r.observed_at !== m.observed_at) {
+        const d = r.observed_at.trim();
+        next.observed_at = /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T12:00:00.000Z` : d;
+        edits.observed_at = [m.observed_at, next.observed_at];
+      }
+      const retailer = marketRetailerOf(next.url);
+      const problems: string[] = [];
+      if (!retailer) problems.push('URL is not one of 2B, B.TECH, Amazon.eg, Noon or Cairo Sales');
+      else next.retailer = retailer;
+      if (!(Number.isInteger(next.price) && next.price > 0)) problems.push('retailer price must be a whole EGP amount');
+      if (Number(p.old_price_egp) > Number(p.price)) problems.push('a homeX offer is active on this product');
+      if (!p.is_active || !p.client_approved || p.deleted_at) problems.push('not published');
+      const cmp = marketComparisonOf(Number(p.price), { retailer: next.retailer, url: next.url, price: next.price, observedAt: next.observed_at });
+      if (!cmp && !problems.length) {
+        problems.push(Number(next.price) <= Number(p.price) ? 'homeX is not cheaper'
+          : (Date.now() - Date.parse(next.observed_at)) / 86400000 > MARKET_MAX_AGE_DAYS ? `observation older than ${MARKET_MAX_AGE_DAYS} days; re-check the listing`
+            : `difference above ${MAX_REFERENCE_DISCOUNT_PERCENT}%; review the listing for errors`);
+      }
+      if (problems.length) { results.push({ id, sku: p.sku, ok: false, error: problems.join('; ') }); continue; }
+      store.items[id] = { ...next, approval: 'approved', enabled: true, decided_by: uid, decided_at: now, ...(Object.keys(edits).length ? { flags: Array.from(new Set([...(m.flags ?? []), 'edited_by_owner'])) } : {}) };
+      await admin.from('admin_audit_log').insert({ actor: uid, action: 'market.approve', record_table: 'products', record_id: id,
+        detail: { sku: p.sku, homex_price: Number(p.price), retailer: next.retailer, retailer_price: next.price, url: next.url, observed_at: next.observed_at,
+          difference: cmp?.difference, percent: cmp?.percent, edits: Object.keys(edits).length ? edits : undefined } });
+      results.push({ id, sku: p.sku, ok: true });
+      continue;
+    }
+    store.items[id] = action === 'market_reject'
+      ? { ...m, approval: 'rejected', enabled: false, decided_by: uid, decided_at: now, note: note || m.note }
+      : { ...m, enabled: false, decided_by: uid, decided_at: now };
+    await admin.from('admin_audit_log').insert({ actor: uid, action: action === 'market_reject' ? 'market.reject' : 'market.disable', record_table: 'products',
+      record_id: id, detail: { sku: p.sku, retailer: m.retailer, retailer_price: m.price, note: note || null } });
+    results.push({ id, sku: p.sku, ok: true });
+  }
+  await saveMarketStore(admin, store, uid);
+  revalidateStorefrontCatalog();
   return { ok: true, results };
 }

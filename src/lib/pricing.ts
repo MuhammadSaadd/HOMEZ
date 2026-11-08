@@ -123,3 +123,62 @@ export function savingOf(price: number | null | undefined, compareAt: number | n
   const c = validCompareAt(price, compareAt);
   return c == null ? 0 : Math.round(c - Number(price));
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * External market comparisons (a verified retailer's current price). Kept separate from homeX's own
+ * compare-at/offer prices: never a former homeX price, never written to old_price_egp or structured data.
+ * ---------------------------------------------------------------------------------------------- */
+
+export const MARKET_RETAILERS = {
+  '2b.com.eg': '2B Egypt',
+  'btech.com': 'B.TECH',
+  'amazon.eg': 'Amazon.eg',
+  'noon.com': 'Noon Egypt',
+  'cairosales.com': 'Cairo Sales',
+} as const;
+/** Observations older than this are not shown (the listing must be re-checked). */
+export const MARKET_MAX_AGE_DAYS = 14;
+
+export type MarketReference = { retailer: string; url: string; price: number; observedAt: string };
+
+/** Retailer name for an allowed retailer URL, else null. */
+export function marketRetailerOf(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:') return null;
+    const host = u.hostname.replace(/^www\./, '');
+    const hit = Object.entries(MARKET_RETAILERS).find(([h]) => host === h || host.endsWith(`.${h}`));
+    return hit ? hit[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * difference = retailer - homeX; percent = difference / retailer * 100 (floored, so it is never overstated).
+ * Returns null when homeX is not cheaper, the observation is stale, or the difference exceeds the review cap.
+ */
+export function marketComparisonOf(
+  homexPrice: number | null | undefined,
+  ref: MarketReference | null | undefined,
+  now: number = Date.now(),
+): { difference: number; percent: number; retailer: string; url: string; retailerPrice: number; observedAt: string } | null {
+  const p = Number(homexPrice);
+  if (!ref || !(p > 0) || !(Number(ref.price) > p)) return null;
+  const age = (now - Date.parse(ref.observedAt)) / 86400000;
+  if (!Number.isFinite(age) || age < -1 || age > MARKET_MAX_AGE_DAYS) return null;
+  const retailerPrice = Math.round(Number(ref.price));
+  const difference = retailerPrice - Math.round(p);
+  const exact = (difference / retailerPrice) * 100;
+  if (difference <= 0 || exact > MAX_REFERENCE_DISCOUNT_PERCENT) return null;
+  return { difference, percent: Math.floor(exact), retailer: ref.retailer, url: ref.url, retailerPrice, observedAt: ref.observedAt };
+}
+
+export function marketLabels(ar: boolean, c: { retailer: string; percent: number; difference: number }) {
+  return {
+    at: ar ? `في ${c.retailer}` : `At ${c.retailer}`,
+    badge: ar ? `أقل ${c.percent}%` : `${c.percent}% less`,
+    less: (amount: string) => (ar ? `أقل بـ ${amount} (${c.percent}%)` : `${amount} less (${c.percent}%)`),
+    checked: (date: string) => (ar ? `السعر في ${c.retailer} وقت المراجعة ${date}` : `${c.retailer} price checked ${date}`),
+  };
+}

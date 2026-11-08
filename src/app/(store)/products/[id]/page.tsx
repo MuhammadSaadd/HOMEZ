@@ -36,6 +36,7 @@ import { isCoffeeBeansOrCapsulesProduct, isCoffeeMachineProduct } from '@/lib/ca
 import { rowIsStorefrontPublicVisible } from '@/lib/server/storefrontPublicVisibility';
 import { BRAND_NAME, SITE_URL } from '@/lib/brand';
 import JsonLd from '@/components/seo/JsonLd';
+import MarketComparison from '@/components/ui/MarketComparison';
 import ServiceState from '@/components/ui/ServiceState';
 
 
@@ -747,6 +748,9 @@ export default function ProductDetailPage() {
                   {language === 'ar' ? `وفر ${formatPrice(savingsEGP, language)}` : `Save ${formatPrice(savingsEGP, language)}`}
                 </p>
               )}
+              {!contactForPrice && !comparePrice && displayPrice === product.price ? (
+                <MarketComparison productId={product.id} price={displayPrice} />
+              ) : null}
               {contactForPrice ? (
                 <p className="mt-3 text-sm font-semibold text-store-muted">
                   {language === 'ar' ? 'غير متاح للطلب حاليًا' : 'Not available to order yet'}

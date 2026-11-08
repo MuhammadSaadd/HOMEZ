@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminApiJson } from '@/lib/adminApiClient';
 import RegularPriceReview from '@/components/admin/RegularPriceReview';
+import MarketComparisonReview from '@/components/admin/MarketComparisonReview';
 
 type Row = { id: string; sku: string; brand: string; model: string; name_en: string; name_ar: string; price: number; old_price_egp: number | null; stock_count: number; image: string | null; kind?: 'offer' | 'reference' };
 type PreviewRow = { id: string; sku: string; name: string; previous_price: number; sale_price: number; saving: number; percent: number; stock: number; problems: string[]; margin_note: string };
@@ -186,6 +187,7 @@ export default function OffersPanel({ ar }: { ar: boolean }) {
 
       {msg ? <p className={`text-sm font-semibold ${msg.ok ? 'text-green-700' : 'text-red-600'}`} role="status">{msg.text}</p> : null}
 
+      <MarketComparisonReview ar={ar} />
       <RegularPriceReview ar={ar} onChanged={() => void load()} />
     </div>
   );

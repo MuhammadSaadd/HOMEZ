@@ -1,6 +1,6 @@
 // Compare-at discounts, public stock states and banner link/image validation.
 import assert from 'node:assert/strict';
-import { discountPercentOf, hasApprovedPrice, proposeRegularPrice, regularPriceTier, stockLabel, stockStateOf, validCompareAt } from '../src/lib/pricing';
+import { discountPercentOf, hasApprovedPrice, marketComparisonOf, marketRetailerOf, proposeRegularPrice, regularPriceTier, stockLabel, stockStateOf, validCompareAt } from '../src/lib/pricing';
 import { normalizeProduct } from '../src/lib/storefrontNormalize';
 import { normalizeBannerHref, validateBannerInput } from '../src/lib/banners';
 
@@ -77,4 +77,21 @@ console.log(`pricing/stock/banners: ${n} checks passed`);
   const ex = proposeRegularPrice(620, 'X');
   assert.ok(ex.ok && ex.increase >= 50 && ex.increase <= 250);
   console.log('regular-price proposals ok');
+}
+
+// Market comparisons
+{
+  const now = Date.parse('2026-11-08T12:00:00Z');
+  const ref = { retailer: 'B.TECH', url: 'https://btech.com/en/p/x', price: 550, observedAt: '2026-11-08T10:00:00Z' };
+  const c = marketComparisonOf(429, ref, now);
+  assert.ok(c && c.difference === 121 && c.percent === 22, 'example 429 vs 550 = 121 EGP, 22%');
+  assert.equal(marketComparisonOf(600, ref, now), null, 'no claim when homeX is not cheaper');
+  assert.equal(marketComparisonOf(550, ref, now), null, 'no claim when equal');
+  assert.equal(marketComparisonOf(429, { ...ref, observedAt: '2026-10-01T00:00:00Z' }, now), null, 'stale observation hidden');
+  assert.equal(marketComparisonOf(300, ref, now), null, 'over 30% needs review, not shown');
+  assert.equal(marketComparisonOf(500, { ...ref, price: 549.6 }, now)?.difference, 50, 'rounded to whole EGP only');
+  assert.equal(marketRetailerOf('https://www.amazon.eg/dp/B0'), 'Amazon.eg');
+  assert.equal(marketRetailerOf('https://evil.example/btech.com'), null);
+  assert.equal(marketRetailerOf('http://btech.com/x'), null);
+  console.log('market comparisons ok');
 }
