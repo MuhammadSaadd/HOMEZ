@@ -20,7 +20,7 @@ const arabic = Readex_Pro({
 
 const DEFAULT_TITLE = `${BRAND_NAME} | ${BRAND_TAGLINE.en}`;
 const DEFAULT_DESCRIPTION =
-  'Shop home appliances, coffee machines, personal care and spare parts in Egypt with clear EGP prices.';
+  "Shop coffee machines, kitchen appliances and personal care from Braun, Philips, Kenwood, De'Longhi and more in Egypt. Clear EGP prices and cash on delivery.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   },
   description: DEFAULT_DESCRIPTION,
   applicationName: BRAND_NAME,
-  keywords: [BRAND_NAME, 'home appliances Egypt', 'coffee machines Egypt', 'kitchen appliances', 'EGP'],
+  keywords: [BRAND_NAME, 'home appliances Egypt', 'coffee machines Egypt', 'kitchen appliances Egypt', 'personal care Egypt', 'أجهزة منزلية مصر', 'ماكينات قهوة', 'أجهزة مطبخ'],
   alternates: {
     canonical: SITE_URL,
   },
@@ -72,8 +72,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: BRAND_NAME,
+    slogan: BRAND_TAGLINE.en,
     url: SITE_URL,
     logo: `${SITE_URL}/brand/homex-icon-512.png`,
+    areaServed: 'EG',
   };
   const websiteJsonLd = {
     '@context': 'https://schema.org',

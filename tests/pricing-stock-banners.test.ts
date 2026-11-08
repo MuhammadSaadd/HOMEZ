@@ -43,6 +43,7 @@ eq(hasApprovedPrice({ price: 100, priceStrategy: 'fixed' }), true, 'priced');
 // Banner links and images
 eq(normalizeBannerHref('/products?q=braun'), '/products?q=braun', 'relative path');
 eq(normalizeBannerHref('https://imzoneonline.com/offers'), '/offers', 'own domain normalised');
+eq(normalizeBannerHref('https://www.homex-eg.com/offers'), '/offers', 'homeX domain normalised');
 eq(normalizeBannerHref('//evil.com'), null, 'protocol-relative rejected');
 eq(normalizeBannerHref('javascript:alert(1)'), null, 'javascript rejected');
 eq(normalizeBannerHref('https://evil.com/x'), null, 'external rejected');

@@ -1,4 +1,5 @@
 /** Homepage promotional banners: shared types and validation (admin API + storefront). */
+import { SITE_HOSTS } from '@/lib/brand';
 
 export type PublicBanner = {
   id: string;
@@ -27,7 +28,6 @@ export const PUBLIC_BANNER_SELECT =
 export const MAX_ACTIVE_BANNERS = 5;
 export const MAX_BANNERS = 12;
 
-const SITE_HOSTS = new Set(['imzoneonline.com', 'www.imzoneonline.com']);
 
 /**
  * CTA destinations: same-site paths ("/products?q=braun") or https links to this store's own domain.

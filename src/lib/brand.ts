@@ -12,15 +12,19 @@ export const BRAND_TAGLINE = {
 
 /**
  * Canonical public origin for metadata, sitemap and structured data.
- * No homeX domain has been approved yet: set NEXT_PUBLIC_SITE_URL once it is. Until then this
- * falls back to the legacy production domain so existing canonical URLs stay valid.
+ * NEXT_PUBLIC_SITE_URL overrides it; the default is the live homeX domain.
  */
-const LEGACY_SITE_URL = 'https://imzoneonline.com';
+const DEFAULT_SITE_URL = 'https://www.homex-eg.com';
+
+/** Hosts that belong to this store (current domain plus the legacy IM ZONE domain kept for redirects). */
+export const SITE_HOSTS: ReadonlySet<string> = new Set([
+  'www.homex-eg.com', 'homex-eg.com', 'imzoneonline.com', 'www.imzoneonline.com',
+]);
 
 function resolveSiteUrl(): string {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (raw && /^https:\/\/[^\s/]+$/i.test(raw.replace(/\/+$/, ''))) return raw.replace(/\/+$/, '');
-  return LEGACY_SITE_URL;
+  return DEFAULT_SITE_URL;
 }
 
 export const SITE_URL = resolveSiteUrl();

@@ -2,5 +2,19 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": false
-  }
+  },
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "imzoneonline.com" }],
+      "destination": "https://www.homex-eg.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.imzoneonline.com" }],
+      "destination": "https://www.homex-eg.com/:path*",
+      "permanent": true
+    }
+  ]
 }
