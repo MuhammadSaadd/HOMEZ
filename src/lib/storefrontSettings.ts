@@ -36,6 +36,8 @@ export type HomepageSettings = {
   order: HomepageSectionKey[];
   announcement: AnnouncementSettings;
   intro_enabled: boolean;
+  /** November Picks countdown (hidden automatically after the campaign end in src/lib/campaign.ts). */
+  countdown_enabled: boolean;
   featured_ids: string[];
   featured_title_en: string;
   featured_title_ar: string;
@@ -64,6 +66,7 @@ export const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {
     speed: 'normal',
   },
   intro_enabled: true,
+  countdown_enabled: true,
   featured_ids: [],
   featured_title_en: 'Featured products',
   featured_title_ar: 'منتجات مختارة',
@@ -145,6 +148,7 @@ export function normalizeHomepageSettings(raw: unknown): HomepageSettings {
     order,
     announcement,
     intro_enabled: typeof r.intro_enabled === 'boolean' ? r.intro_enabled : d.intro_enabled,
+    countdown_enabled: typeof r.countdown_enabled === 'boolean' ? r.countdown_enabled : d.countdown_enabled,
     featured_ids: uuids(r.featured_ids, MAX_FEATURED),
     featured_title_en: clean(r.featured_title_en, 80) || d.featured_title_en,
     featured_title_ar: clean(r.featured_title_ar, 80) || d.featured_title_ar,

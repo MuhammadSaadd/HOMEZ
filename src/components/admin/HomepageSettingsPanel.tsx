@@ -274,6 +274,12 @@ export default function HomepageSettingsPanel({ ar }: { ar: boolean }) {
         {tx('Show the short homeX intro once per visit', 'إظهار مقدمة homeX القصيرة مرة واحدة لكل زيارة')}
       </label>
 
+      <label className="flex items-center gap-2 text-sm font-bold text-gray-800">
+        <input type="checkbox" checked={s.countdown_enabled} onChange={(e) => update({ ...s, countdown_enabled: e.target.checked })} />
+        {tx('Show the November Picks countdown (ends 30 Nov 2026, 11:59 PM Cairo; hides itself afterwards)',
+          'إظهار العد التنازلي لاختيارات نوفمبر (بينتهي 30 نوفمبر 2026 الساعة 11:59 مساءً بتوقيت القاهرة وبيختفي بعدها)')}
+      </label>
+
       {error ? <p className="text-sm font-semibold text-red-600" role="alert">{error}</p> : null}
       {notice ? <p className="text-sm font-semibold text-green-700" role="status">{notice}</p> : null}
       <div className="flex flex-wrap items-center gap-3">

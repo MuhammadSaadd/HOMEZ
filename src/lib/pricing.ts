@@ -135,6 +135,11 @@ export const MARKET_RETAILERS = {
   'amazon.eg': 'Amazon.eg',
   'noon.com': 'Noon Egypt',
   'cairosales.com': 'Cairo Sales',
+  'vgrofficial-eg.com': 'VGR Official Egypt',
+  'martegypt.com': 'Mart Egypt',
+  'elalfyeg.com': 'El Alfy',
+  'fictioneg.com': 'Fiction',
+  'elogailonlineshop.com': 'Elogail',
 } as const;
 /** Observations older than this are not shown (the listing must be re-checked). */
 export const MARKET_MAX_AGE_DAYS = 14;

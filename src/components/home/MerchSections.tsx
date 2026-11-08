@@ -1,5 +1,6 @@
 'use client';
 
+import NovemberCountdown from '@/components/home/NovemberCountdown';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import ProductCard from '@/components/ui/ProductCard';
@@ -153,15 +154,19 @@ export function PersonalCarePicks({ section, products, curated }: Props) {
 }
 
 /** November Picks: owner-curated coffee and kitchen products. Neutral seasonal label; genuine discounts show their own badge. */
-export function NovemberPicks({ section, products }: Props) {
+export function NovemberPicks({ section, products, countdown = false, onCampaignEnd }: Props & { countdown?: boolean; onCampaignEnd?: () => void }) {
   const { language } = useLanguage();
   const ar = language === 'ar';
   if (products.length < 2) return null;
   const label = ar ? 'اختيار نوفمبر' : 'November Pick';
+  const timer = countdown ? <NovemberCountdown onExpire={onCampaignEnd} /> : null;
   if (section.layout === 'rail') {
     return (
-      <ProductRail title={section.title_en} titleAr={section.title_ar} subtitle={section.subtitle_en} subtitleAr={section.subtitle_ar}
-        products={products} viewAllHref={section.cta_href} editorialLabel={label} />
+      <>
+        {timer ? <div className="container-main pt-6">{timer}</div> : null}
+        <ProductRail title={section.title_en} titleAr={section.title_ar} subtitle={section.subtitle_en} subtitleAr={section.subtitle_ar}
+          products={products} viewAllHref={section.cta_href} editorialLabel={label} />
+      </>
     );
   }
   return (
@@ -173,6 +178,7 @@ export function NovemberPicks({ section, products }: Props) {
             {ar ? 'عرض الكل' : 'View all'} <ArrowRight size={15} className="rtl:rotate-180" aria-hidden />
           </Link>
         </div>
+        {timer ? <div className="mb-5">{timer}</div> : null}
         {/* Phones and tablets: one swipeable row. Desktop: an even grid (3 rows of 5 on wide screens). */}
         <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-cols-5">
           {products.map((p) => (

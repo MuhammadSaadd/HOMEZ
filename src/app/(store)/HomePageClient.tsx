@@ -15,6 +15,7 @@ import { Product } from '@/types';
 import { normalizeProductRows } from '@/lib/homepageMerchandising';
 import { hasApprovedPrice, validCompareAt } from '@/lib/pricing';
 import { MAX_FEATURED, SECTION_MAX, type HomepageSettings, type MerchKey } from '@/lib/storefrontSettings';
+import { NOVEMBER_CAMPAIGN_END_MS, isNovemberCampaignLive } from '@/lib/campaign';
 
 type CatalogState = 'loading' | 'ready' | 'unavailable';
 
@@ -79,12 +80,24 @@ export interface HomeInitialData {
   banners: PublicBanner[];
   /** Owner-managed section toggles/order and curated products. */
   settings: HomepageSettings;
+  /** Server's view of the November campaign window at render time (keeps hydration consistent). */
+  campaignLive?: boolean;
 }
 
 /** Storefront homepage: hero, brands and owner-curated merchandising sections, each with its own layout. */
-export default function HomePageClient({ initialItems, banners, settings }: HomeInitialData) {
+export default function HomePageClient({ initialItems, banners, settings, campaignLive = true }: HomeInitialData) {
   const { language } = useLanguage();
   const ar = language === 'ar';
+  // November campaign: starts from the server's value, re-checked on the client and switched off exactly at the deadline.
+  const [novemberLive, setNovemberLive] = useState(campaignLive);
+  useEffect(() => {
+    if (!isNovemberCampaignLive()) { setNovemberLive(false); return; }
+    const ms = NOVEMBER_CAMPAIGN_END_MS - Date.now();
+    if (ms > 2_000_000_000) return; // beyond setTimeout range; a later visit picks it up
+    const id = window.setTimeout(() => setNovemberLive(false), ms + 50);
+    return () => window.clearTimeout(id);
+  }, []);
+  const endNovember = useCallback(() => setNovemberLive(false), []);
   const [products, setProducts] = useState<Product[]>(() => (initialItems ? normalizeProductRows(initialItems) : []));
   const [catalogState, setCatalogState] = useState<CatalogState>(initialItems ? 'ready' : 'loading');
   const [attempt, setAttempt] = useState(0);
@@ -160,11 +173,18 @@ export default function HomePageClient({ initialItems, banners, settings }: Home
       case 'coffee':
         return <CoffeeCorner key="coffee" section={settings.merch.coffee} products={picks.coffee ?? []} curated={settings.merch.coffee.product_ids.length > 0} />;
       case 'picks':
-        return <NovemberPicks key="picks" section={settings.merch.picks} products={picks.picks ?? []} curated />;
+        return novemberLive ? (
+          <NovemberPicks key="picks" section={settings.merch.picks} products={picks.picks ?? []} curated countdown={settings.countdown_enabled} onCampaignEnd={endNovember} />
+        ) : null;
       case 'justadded':
         return <JustAdded key="justadded" section={settings.merch.justadded} products={picks.justadded ?? []} curated={false} />;
       case 'offers':
-        return <OffersRail key="offers" section={settings.merch.offers} products={picks.offers ?? []} curated />;
+        return (
+          <OffersRail key="offers" products={picks.offers ?? []} curated
+            section={novemberLive || !/november|نوفمبر/i.test(settings.merch.offers.title_en + settings.merch.offers.title_ar)
+              ? settings.merch.offers
+              : { ...settings.merch.offers, title_en: 'Offers', title_ar: 'العروض' }} />
+        );
       case 'kitchen':
         return <KitchenEssentials key="kitchen" section={settings.merch.kitchen} products={picks.kitchen ?? []} curated={settings.merch.kitchen.product_ids.length > 0} />;
       case 'personal':

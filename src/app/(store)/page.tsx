@@ -1,3 +1,4 @@
+import { isNovemberCampaignLive } from '@/lib/campaign';
 import type { Metadata } from 'next';
 import HomePageClient from '@/app/(store)/HomePageClient';
 import { getCatalogIndexRows, getHomepageBannersServer } from '@/lib/server/catalogIndex';
@@ -44,5 +45,5 @@ export const revalidate = 300;
 
 export default async function HomePage() {
   const [initialItems, banners, settings] = await Promise.all([getCatalogIndexRows(), getHomepageBannersServer(), getHomepageSettingsServer()]);
-  return <HomePageClient initialItems={initialItems} banners={banners} settings={settings} />;
+  return <HomePageClient initialItems={initialItems} banners={banners} settings={settings} campaignLive={isNovemberCampaignLive()} />;
 }

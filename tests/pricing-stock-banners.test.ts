@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { discountPercentOf, hasApprovedPrice, marketComparisonOf, marketRetailerOf, proposeRegularPrice, regularPriceTier, stockLabel, stockStateOf, validCompareAt } from '../src/lib/pricing';
 import { normalizeProduct } from '../src/lib/storefrontNormalize';
 import { normalizeBannerHref, validateBannerInput } from '../src/lib/banners';
+import { NOVEMBER_CAMPAIGN_END_MS, countdownParts, isNovemberCampaignLive } from '../src/lib/campaign';
 
 let n = 0;
 const eq = (a: unknown, b: unknown, m: string) => {
@@ -94,4 +95,16 @@ console.log(`pricing/stock/banners: ${n} checks passed`);
   assert.equal(marketRetailerOf('https://evil.example/btech.com'), null);
   assert.equal(marketRetailerOf('http://btech.com/x'), null);
   console.log('market comparisons ok');
+}
+
+// November campaign boundary (Africa/Cairo, UTC+2 in November)
+{
+  assert.equal(new Date(NOVEMBER_CAMPAIGN_END_MS).toISOString(), '2026-11-30T22:00:00.000Z', 'ends at 1 Dec 00:00 Cairo');
+  assert.equal(isNovemberCampaignLive(Date.parse('2026-11-30T23:59:59+02:00')), true, 'live at 23:59:59 Cairo');
+  assert.equal(isNovemberCampaignLive(Date.parse('2026-12-01T00:00:00+02:00')), false, 'over at 00:00 Cairo');
+  assert.deepEqual(countdownParts(Date.parse('2026-11-30T23:59:59+02:00')), { total: 1, days: 0, hours: 0, minutes: 0, seconds: 1 });
+  assert.equal(countdownParts(Date.parse('2026-12-02T00:00:00Z')).total, 0, 'never negative');
+  const c = countdownParts(Date.parse('2026-11-08T22:00:00+02:00'));
+  assert.ok(c.days === 22 && c.hours === 2 && c.minutes === 0 && c.seconds === 0, 'days/hours split');
+  console.log('campaign countdown ok');
 }
