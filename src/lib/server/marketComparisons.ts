@@ -53,13 +53,13 @@ async function readPublic(): Promise<Record<string, MarketReference>> {
   const price = new Map((data ?? []).filter((p) => p.is_active && p.client_approved && !p.deleted_at).map((p) => [p.id, Number(p.price)]));
   const out: Record<string, MarketReference> = {};
   for (const [id, i] of live) {
-    const ref = { retailer: i.retailer, url: i.url, price: i.price, observedAt: i.observed_at };
-    if (marketComparisonOf(price.get(id), ref)) out[id] = ref;
+    const ref = { price: i.price, observedAt: i.observed_at };
+    if (marketComparisonOf(price.get(id), ref)) out[id] = ref; // retailer + URL are never sent to the storefront
   }
   return out;
 }
 
-const cached = unstable_cache(readPublic, ['storefront-market-comparisons-v1'], { revalidate: 300, tags: [STOREFRONT_CATALOG_TAG] });
+const cached = unstable_cache(readPublic, ['storefront-market-comparisons-v2'], { revalidate: 300, tags: [STOREFRONT_CATALOG_TAG] });
 
 /** Approved comparisons that are still valid against the live selling price. Empty on any failure. */
 export async function getPublicMarketReferences(): Promise<Record<string, MarketReference>> {

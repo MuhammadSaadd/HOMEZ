@@ -139,7 +139,8 @@ export const MARKET_RETAILERS = {
 /** Observations older than this are not shown (the listing must be re-checked). */
 export const MARKET_MAX_AGE_DAYS = 14;
 
-export type MarketReference = { retailer: string; url: string; price: number; observedAt: string };
+/** Public shape carries only price + date; retailer and URL stay in the owner-only records. */
+export type MarketReference = { price: number; observedAt: string; retailer?: string; url?: string };
 
 /** Retailer name for an allowed retailer URL, else null. */
 export function marketRetailerOf(url: string): string | null {
@@ -162,7 +163,7 @@ export function marketComparisonOf(
   homexPrice: number | null | undefined,
   ref: MarketReference | null | undefined,
   now: number = Date.now(),
-): { difference: number; percent: number; retailer: string; url: string; retailerPrice: number; observedAt: string } | null {
+): { difference: number; percent: number; retailerPrice: number; observedAt: string } | null {
   const p = Number(homexPrice);
   if (!ref || !(p > 0) || !(Number(ref.price) > p)) return null;
   const age = (now - Date.parse(ref.observedAt)) / 86400000;
@@ -171,14 +172,22 @@ export function marketComparisonOf(
   const difference = retailerPrice - Math.round(p);
   const exact = (difference / retailerPrice) * 100;
   if (difference <= 0 || exact > MAX_REFERENCE_DISCOUNT_PERCENT) return null;
-  return { difference, percent: Math.floor(exact), retailer: ref.retailer, url: ref.url, retailerPrice, observedAt: ref.observedAt };
+  return { difference, percent: Math.floor(exact), retailerPrice, observedAt: ref.observedAt };
 }
 
-export function marketLabels(ar: boolean, c: { retailer: string; percent: number; difference: number }) {
+/** Public wording: no retailer names. The reference is one observed listing for the same model, not a past homeX price. */
+export function marketLabels(ar: boolean, c: { percent: number }) {
   return {
-    at: ar ? `في ${c.retailer}` : `At ${c.retailer}`,
+    market: ar ? 'السعر في السوق' : 'Market price',
     badge: ar ? `أقل ${c.percent}%` : `${c.percent}% less`,
-    less: (amount: string) => (ar ? `وفر ${amount}` : `Save ${amount}`),
-    checked: (date: string) => (ar ? `السعر في ${c.retailer} وقت المراجعة ${date}` : `${c.retailer} price checked ${date}`),
+    save: (amount: string) => (ar ? `أوفر ${amount} مقارنة بالسعر المرجعي في السوق` : `Save ${amount} vs market price`),
+    explain: (date: string) => (ar
+      ? `مقارنة بسعر نفس الموديل المعروض عند أحد متاجر الأجهزة في مصر بتاريخ ${date}. ده مش سعر سابق لـ homeX.`
+      : `Compared with a listing for the same model observed at an Egyptian electronics retailer on ${date}. This is not a previous homeX price.`),
   };
+}
+
+/** Neutral, non-quantified label for priced products without a verified comparison or offer. */
+export function pickLabel(ar: boolean): string {
+  return ar ? 'اختيار homeX' : 'homeX Pick';
 }

@@ -28,8 +28,8 @@ export function useMarketComparison(productId: string | undefined, price: number
 type Props = { productId: string; price: number };
 
 /**
- * A verified competitor price: "At B.TECH 550 EGP (struck) · 121 EGP less (22%)". It is an external price at the
- * date shown, never a former homeX price, so it is labelled with the retailer and the check date.
+ * Product-page comparison against one verified market listing for the same model. No retailer is named publicly;
+ * the explanation and check date make clear it is not a previous homeX price.
  */
 export default function MarketComparison({ productId, price }: Props) {
   const { language } = useLanguage();
@@ -39,15 +39,13 @@ export default function MarketComparison({ productId, price }: Props) {
   const L = marketLabels(ar, c);
   const date = new Date(c.observedAt).toLocaleDateString(ar ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   return (
-    <div className="mt-2 rounded-lg border border-store-divider bg-ivory-50 px-3 py-2 text-sm">
-      <p className="text-store-muted">
-        {L.at} <span className="line-through">{formatPrice(c.retailerPrice, language)}</span>{' '}
-        <span className="font-semibold text-store-navy">· {L.less(formatPrice(c.difference, language))}</span>{' '}
-        <span className="ms-1 rounded border border-store-navy/15 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-store-navy">{L.badge}</span>
+    <div className="mt-2 rounded-lg border border-homex-terracotta-ink/25 bg-ivory-50 px-3 py-2 text-sm">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="rounded-md bg-homex-terracotta-ink px-1.5 py-0.5 text-xs font-bold text-white">{L.badge}</span>
+        <span className="text-store-muted">{L.market} <span className="line-through">{formatPrice(c.retailerPrice, language)}</span></span>
       </p>
-      <a href={c.url} target="_blank" rel="nofollow noopener noreferrer" className="text-xs text-store-muted underline underline-offset-2">
-        {L.checked(date)}
-      </a>
+      <p className="mt-1 font-semibold text-homex-terracotta-ink">{L.save(formatPrice(c.difference, language))}</p>
+      <p className="mt-1 text-xs text-store-muted">{L.explain(date)}</p>
     </div>
   );
 }
