@@ -178,7 +178,7 @@ export function marketLabels(ar: boolean, c: { retailer: string; percent: number
   return {
     at: ar ? `في ${c.retailer}` : `At ${c.retailer}`,
     badge: ar ? `أقل ${c.percent}%` : `${c.percent}% less`,
-    less: (amount: string) => (ar ? `أقل بـ ${amount} (${c.percent}%)` : `${amount} less (${c.percent}%)`),
+    less: (amount: string) => (ar ? `وفر ${amount}` : `Save ${amount}`),
     checked: (date: string) => (ar ? `السعر في ${c.retailer} وقت المراجعة ${date}` : `${c.retailer} price checked ${date}`),
   };
 }

@@ -42,7 +42,8 @@ export default function MarketComparison({ productId, price }: Props) {
     <div className="mt-2 rounded-lg border border-store-divider bg-ivory-50 px-3 py-2 text-sm">
       <p className="text-store-muted">
         {L.at} <span className="line-through">{formatPrice(c.retailerPrice, language)}</span>{' '}
-        <span className="font-semibold text-store-navy">· {L.less(formatPrice(c.difference, language))}</span>
+        <span className="font-semibold text-store-navy">· {L.less(formatPrice(c.difference, language))}</span>{' '}
+        <span className="ms-1 rounded border border-store-navy/15 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-store-navy">{L.badge}</span>
       </p>
       <a href={c.url} target="_blank" rel="nofollow noopener noreferrer" className="text-xs text-store-muted underline underline-offset-2">
         {L.checked(date)}
