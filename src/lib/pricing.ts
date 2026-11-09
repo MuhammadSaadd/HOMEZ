@@ -148,6 +148,11 @@ export const MARKET_RETAILERS = {
   'dream2000.com': 'Dream 2000',
   'elarabygroup.com': 'ELARABY',
   'carrefouregypt.com': 'Carrefour Egypt',
+  'elshennawy.com': 'Elshennawy Stores',
+  'kimostore.net': 'Kimo Store',
+  'coffeetix.com': 'Coffeetix',
+  'eastasiaeg.com': 'East Asia',
+  'electronichouseegypt.com': 'Electronic House',
 } as const;
 /**
  * Owner-entered evidence must have been checked within this many days when it is saved. Saved comparisons are
