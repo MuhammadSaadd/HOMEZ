@@ -6,15 +6,31 @@
   "redirects": [
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "imzoneonline.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "imzoneonline.com"
+        }
+      ],
       "destination": "https://www.homex-eg.com/:path*",
       "permanent": true
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "www.imzoneonline.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.imzoneonline.com"
+        }
+      ],
       "destination": "https://www.homex-eg.com/:path*",
       "permanent": true
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/price-research",
+      "schedule": "0 3 * * *"
     }
   ]
 }
