@@ -48,7 +48,7 @@ type AdminCatalogStatusFilter =
   | 'missing_price'
   | 'archived_hidden';
 
-type Section = 'Dashboard' | 'Orders' | 'Products' | 'Import' | 'Categories' | 'Bundles' | 'Inventory' | 'Customers' | 'Contacts' | 'Offers' | 'Price Intelligence' | 'Reviews' | 'Homepage' | 'Settings';
+type Section = 'Dashboard' | 'Orders' | 'Products' | 'Import' | 'Categories' | 'Bundles' | 'Inventory' | 'Customers' | 'Contacts' | 'Offers' | 'Static Price Comparisons' | 'Reviews' | 'Homepage' | 'Settings';
 
 /** Dev-only and preview-only sections fall back to the dashboard when their flag is off. */
 function allowedSection(section: Section): Section {
@@ -503,7 +503,7 @@ const navItems: { label: Section; labelAr: string; icon: typeof LayoutDashboard 
   { label: 'Customers', labelAr: 'العملاء', icon: Users },
   { label: 'Contacts', labelAr: 'رسائل التواصل', icon: Bell },
   { label: 'Offers', labelAr: 'العروض', icon: Tag },
-  { label: 'Price Intelligence', labelAr: 'ذكاء الأسعار', icon: TrendingUp },
+  { label: 'Static Price Comparisons', labelAr: 'مقارنات الأسعار الثابتة', icon: TrendingUp },
   { label: 'Reviews', labelAr: 'التقييمات', icon: Star },
   { label: 'Homepage', labelAr: 'الصفحة الرئيسية', icon: LayoutDashboard },
   { label: 'Settings', labelAr: 'الإعدادات', icon: Settings },
@@ -2646,7 +2646,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
         {([
           { group: adminUiLanguage === 'ar' ? 'الرئيسية' : 'Overview', items: navItems.filter((item) => item.label === 'Dashboard') },
           { group: adminUiLanguage === 'ar' ? 'العمليات' : 'Operations', items: navItems.filter((item) => ['Orders', 'Products', 'Categories', 'Bundles', 'Inventory', 'Customers', 'Contacts'].includes(item.label)) },
-          { group: adminUiLanguage === 'ar' ? 'الكتالوج' : 'Catalog Ops', items: navItems.filter((item) => (SHOW_DEV_IMPORT_META && item.label === 'Import') || ['Offers', 'Price Intelligence', 'Reviews'].includes(item.label)) },
+          { group: adminUiLanguage === 'ar' ? 'الكتالوج' : 'Catalog Ops', items: navItems.filter((item) => (SHOW_DEV_IMPORT_META && item.label === 'Import') || ['Offers', 'Static Price Comparisons', 'Reviews'].includes(item.label)) },
           { group: adminUiLanguage === 'ar' ? 'المحتوى' : 'Content', items: navItems.filter((item) => ['Homepage'].includes(item.label)) },
           { group: adminUiLanguage === 'ar' ? 'النظام' : 'System', items: SHOW_ADMIN_SETTINGS_PREVIEW ? navItems.filter((item) => ['Settings'].includes(item.label)) : [] },
         ] as { group: string; items: typeof navItems }[]).filter(({ items }) => items.length > 0).map(({ group, items }) => (
@@ -4055,8 +4055,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 </div>
               )}
 
-              {active === 'Price Intelligence' && (
-                <ControlPanel title="Price Intelligence">
+              {active === 'Static Price Comparisons' && (
+                <ControlPanel title="Static Price Comparisons">
                   <div className="p-4">
                     <PriceIntelligencePanel ar={adminUiLanguage === 'ar'} />
                   </div>

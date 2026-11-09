@@ -19,7 +19,12 @@ export const tokens = (s: unknown) => String(s ?? '').toLowerCase().replace(/&am
 const modelish = (t: string) => /^[a-z]{1,5}\d{2,6}[a-z]{0,4}$/.test(t) && !UNIT.test(t);
 export const litres = (s: string) => new Set((s.match(/(\d+(?:\.\d+)?)\s*(?:l\b|liter|litre)/gi) || []).map((m) => parseFloat(m)));
 const watts = (s: string) => new Set((s.match(/(\d{3,4})\s*(?:w\b|watt)/gi) || []).map((m) => parseInt(m, 10)));
-export const colours = (s: string) => new Set(tokens(s).map((t) => (t === 'gray' ? 'grey' : t)).filter((t) => COLOURS.includes(t)));
+const AR_COLOURS: Record<string, string> = { 'أسود': 'black', 'اسود': 'black', 'أبيض': 'white', 'ابيض': 'white', 'أحمر': 'red', 'احمر': 'red', 'أزرق': 'blue', 'ازرق': 'blue', 'أخضر': 'green', 'اخضر': 'green', 'رمادي': 'grey', 'فضي': 'silver', 'وردي': 'pink', 'ذهبي': 'gold', 'بنفسجي': 'purple', 'بيج': 'beige', 'نحاسي': 'copper' };
+export const colours = (s: string) => {
+  const out = new Set(tokens(s).map((t) => (t === 'gray' ? 'grey' : t)).filter((t) => COLOURS.includes(t)));
+  for (const [a, e] of Object.entries(AR_COLOURS)) if (s.includes(a)) out.add(e);
+  return out;
+};
 const cleanBrandPlus = (s: string) => s.replace(/black\s*\+\s*decker/gi, 'blackdecker');
 
 /** Token span of the exact model inside a title (joins up to 4 tokens: "V-633", "V633", "EC685.BK", "MC-CG711"). */
@@ -50,6 +55,7 @@ export function matchReasons(p: ProductRef, o: Observation): string[] {
   if (others.length) r.push(`another model code in title (bundle or different model): ${others.join(',')}`);
   if (/\+|\bbundle\b|\bgift\b|\bcombo\b|\bset of\b/i.test(title)) r.push('bundle wording');
   if (/refurb|renewed|open box|\bused\b/i.test(title)) r.push('not new');
+  if (/international\s*warranty|\(\s*international|[-_]int[-_]/i.test(`${o.title} ${o.url}`)) r.push('international-warranty listing (not comparable with a locally warranted product)');
   const brandKeys = BRAND_ALIASES[norm(p.brand)] || [norm(p.brand)];
   if (!brandKeys.some((b) => norm(`${o.title} ${o.vendor || ''} ${o.source}`).includes(b))) r.push('brand not confirmed');
   const hl = litres(p.name_en), rl = litres(o.title);

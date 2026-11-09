@@ -18,8 +18,9 @@ export async function GET(request: NextRequest) {
   const ok = !!secret && secret.length >= 24 && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
   if (!ok) return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   try {
+    // Static-snapshot mode: the schedule is removed from vercel.json and the engine refuses to run while frozen.
     const r = await runWorker({ by: 'cron', budgetMs: 250_000 });
-    return NextResponse.json({ ok: true, jobs: r.jobs, verified: r.verified, requests: r.requests });
+    return NextResponse.json({ ok: true, jobs: r.jobs, verified: r.verified, requests: r.requests, note: r.log[0] ?? '' });
   } catch (e) {
     console.error('[price-research] worker failed:', e instanceof Error ? e.message : e);
     return NextResponse.json({ ok: false, error: 'Worker failed' }, { status: 500 });

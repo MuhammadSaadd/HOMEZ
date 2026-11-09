@@ -9,10 +9,12 @@ type Admin = ReturnType<typeof getAdminServiceSupabase>;
 export const SETTINGS_KEY = 'price_intelligence';
 export type PiSettings = {
   paused: boolean; auto_approve: boolean; auto_refresh: boolean;
+  /** Static-snapshot mode (owner decision 2026-11-10): no research, enrolment, refresh, approval or expiry runs. */
+  frozen?: boolean;
   last_run?: { at: string; by: string; jobs: number; verified: number; requests: number; failures: Record<string, number>; log: string[] };
   last_discovery_at?: string;
 };
-const DEFAULTS: PiSettings = { paused: false, auto_approve: true, auto_refresh: true };
+const DEFAULTS: PiSettings = { paused: true, auto_approve: false, auto_refresh: false, frozen: true };
 const REFRESH_AFTER_DAYS = 10; // re-check live comparisons 4 days before the 14-day expiry
 const RETRY_UNRESOLVED_DAYS = 7;
 const DAY = 86_400_000;
@@ -71,27 +73,8 @@ export async function maintenance(admin: Admin, settings: PiSettings, log: (m: s
     await admin.from('price_research_items').upsert(fresh.map((p) => ({ product_id: p.id, sku: p.sku, status: 'queued', reason: 'newly published' })), { onConflict: 'product_id', ignoreDuplicates: true });
     log(`enrolled ${fresh.length} new product(s): ${await enqueue(admin, fresh.map((p) => p.id), 2, 'new product')} job(s)`);
   }
-  // Expire and refresh live comparisons.
+  // Static snapshots never expire; nothing is hidden or refreshed automatically.
   const now = Date.now();
-  let expired = 0;
-  const refresh: string[] = [];
-  const expiredIds: string[] = [];
-  await updateMarketStore(admin, (s) => {
-    let c = 0;
-    for (const [id, m] of Object.entries(s.items)) {
-      if (m.approval !== 'approved' || !m.enabled) continue;
-      const age = (now - Date.parse(m.observed_at)) / DAY;
-      if (age > MARKET_MAX_AGE_DAYS) { s.items[id] = { ...m, enabled: false, note: `expired ${new Date().toISOString().slice(0, 10)} (no re-verification within ${MARKET_MAX_AGE_DAYS} days)` }; c++; expired++; expiredIds.push(id); }
-      else if (age >= REFRESH_AFTER_DAYS) refresh.push(id);
-    }
-    return c;
-  });
-  if (expired) {
-    // Mark expired and queue an immediate re-check (otherwise a 'verified' item would never be retried).
-    await admin.from('price_research_items').update({ status: 'expired', reason: `comparison older than ${MARKET_MAX_AGE_DAYS} days; hidden until re-verified`, updated_at: new Date().toISOString() }).in('product_id', expiredIds);
-    log(`hid ${expired} expired comparison(s); re-check queued: ${await enqueue(admin, expiredIds, 1, 'expired comparison re-check')}`);
-  }
-  if (settings.auto_refresh && refresh.length) log(`refresh queued: ${await enqueue(admin, refresh, 1, 'expiring comparison')}`);
   // Weekly retry of unresolved products.
   const due = (items ?? []).filter((i) => !['verified', 'in_progress', 'queued'].includes(i.status) && i.next_research_at && Date.parse(i.next_research_at) <= now).map((i) => i.product_id);
   if (settings.auto_refresh && due.length) log(`retry queued: ${await enqueue(admin, due, 3, 'scheduled retry of unresolved product')}`);
@@ -107,7 +90,7 @@ let feedCache: { at: number; items: FeedItem[] } | null = null;
 async function researchProduct(admin: Admin, s: SourceSession, p: ProductRef, settings: PiSettings, log: (m: string) => void) {
   if (!feedCache || Date.now() - feedCache.at > 6 * 3600_000) feedCache = { at: Date.now(), items: await loadFeeds(s, log) };
   const obs: Observation[] = feedCache.items.filter((f) => modelSpan(f.title, p.model)).map((f) => ({ ...f, official: !!f.officialBrand && p.brand.toLowerCase().includes(f.officialBrand) }));
-  const { data: cands } = await admin.from('price_research_candidates').select('url').eq('product_id', p.id).limit(6);
+  const { data: cands } = await admin.from('price_research_candidates').select('url').eq('product_id', p.id).limit(10);
   let blocked = 0;
   for (const c of cands ?? []) {
     const o = await observePage(s, c.url);
@@ -178,12 +161,13 @@ async function researchProduct(admin: Admin, s: SourceSession, p: ProductRef, se
 }
 
 /** Lease and process jobs until the time or request budget is used. Safe to run concurrently (leases). */
-export async function runWorker(opts: { by: string; budgetMs?: number; maxJobs?: number }) {
+export async function runWorker(opts: { by: string; budgetMs?: number; maxJobs?: number; maxRequests?: number }) {
   const admin = getAdminServiceSupabase();
   const settings = await loadSettings(admin);
   const logLines: string[] = [];
   const log = (m: string) => { logLines.push(m); if (logLines.length > 60) logLines.shift(); };
-  const s = new SourceSession(500, Date.now() + (opts.budgetMs ?? 240_000));
+  if (settings.frozen !== false) return { jobs: 0, verified: 0, requests: 0, log: ['frozen: comparisons are static snapshots; automatic research is disabled'] };
+  const s = new SourceSession(opts.maxRequests ?? 500, Date.now() + (opts.budgetMs ?? 240_000));
   await maintenance(admin, settings, log);
   let jobs = 0; let verified = 0;
   if (settings.paused) log('research is paused; maintenance only');
@@ -228,8 +212,10 @@ export async function runWorker(opts: { by: string; budgetMs?: number; maxJobs?:
   await saveSettings(admin, { ...fresh, last_discovery_at: settings.last_discovery_at ?? fresh.last_discovery_at,
     last_run: { at: new Date().toISOString(), by: opts.by, jobs, verified, requests: s.requests, failures: s.failures, log: logLines.slice(-40) } }, null);
   if (verified) {
-    const { revalidateStorefrontCatalog } = await import('@/lib/server/storefrontCacheInvalidation');
-    revalidateStorefrontCatalog();
+    try {
+      const { revalidateStorefrontCatalog } = await import('@/lib/server/storefrontCacheInvalidation');
+      revalidateStorefrontCatalog();
+    } catch { /* outside a Next.js request (one-time local run): the public cache expires within 5 minutes */ }
   }
   return { jobs, verified, requests: s.requests, log: logLines };
 }

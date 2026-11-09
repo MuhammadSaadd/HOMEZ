@@ -1,4 +1,5 @@
 import { parsePrice, modelSpan, type Observation } from '@/lib/priceIntel/match';
+import { marketRetailerOf } from '@/lib/pricing';
 
 /**
  * Source adapters for Price Intelligence. Only permitted, public access methods: Shopify /products.json feeds,
@@ -66,6 +67,7 @@ type FeedSource = { name: string; kind: 'shopify'; base: string; path: string; o
 export const FEED_SOURCES: FeedSource[] = [
   { name: 'VGR Official Egypt', kind: 'shopify', base: 'https://www.vgrofficial-eg.com', path: '/products.json', officialBrand: 'vgr' },
   { name: 'Mart Egypt', kind: 'shopify', base: 'https://martegypt.com', path: '/products.json' },
+  { name: 'Dream 2000', kind: 'shopify', base: 'https://dream2000.com', path: '/products.json' },
   { name: 'Arzum Egypt', kind: 'woo', base: 'https://arzumegypt.com', search: [''] },
   { name: 'El Alfy', kind: 'woo', base: 'https://elalfyeg.com', search: ['briva'] },
   { name: 'Elogail', kind: 'woo', base: 'https://elogailonlineshop.com', search: ['vgr'] },
@@ -120,7 +122,7 @@ export async function loadFeeds(s: SourceSession, log: (m: string) => void): Pro
 
 export function retailerFromUrl(url: string): string {
   const h = new URL(url).hostname.replace(/^www\./, '');
-  return ({ 'btech.com': 'B.TECH', '2b.com.eg': '2B Egypt', 'cairosales.com': 'Cairo Sales' } as Record<string, string>)[h] ?? h;
+  return ({ 'btech.com': 'B.TECH', '2b.com.eg': '2B Egypt', 'cairosales.com': 'Cairo Sales' } as Record<string, string>)[h] ?? marketRetailerOf(url) ?? h;
 }
 
 /** Current price from structured data only (2B's JSON-LD price is its final price; crossed-out prices are not read). */
@@ -162,19 +164,39 @@ export const SITEMAPS: { source: string; url: string; keep: (u: string) => strin
   { source: 'B.TECH', url: 'https://btech.com/sitemap.xml', keep: (u) => (u.includes('/ar/p/') ? u.replace('/ar/p/', '/en/p/') : null) },
   { source: '2B Egypt', url: 'https://2b.com.eg/en_sitemap-1-1.xml', keep: (u) => (u.includes('/en/') && u.endsWith('.html') ? u : null) },
   { source: 'Cairo Sales', url: 'https://cairosales.com/sitemap-with-images.xml', keep: (u) => (u.includes('/en/') && u.endsWith('.html') ? u : null) },
+  { source: 'Sharaf DG', url: 'https://egypt.sharafdg.com/egypt-sitemap.xml', keep: (u) => (u.includes('/product/') ? u : null) },
+  { source: 'Raneen', url: 'https://www.raneen.com/sitemap/sitemap_en.xml', keep: (u) => (/\/en\/[^/]+$/.test(u) ? u : null) },
+  { source: 'ELARABY', url: 'https://www.elarabygroup.com/sitemap.xml', keep: (u) => (/\/(ar|en)\/[^/]+$/.test(u) ? u : null) },
+  { source: 'Raya Shop', url: 'https://www.rayashop.com/sitemap.xml', keep: (u) => (u.includes('/en/') ? u : null) },
 ];
+
+/** Sitemap URLs, following one level of <sitemapindex> (child sitemaps fetched in order, capped). */
+async function sitemapUrls(s: SourceSession, url: string): Promise<{ ok: boolean; urls: string[]; error?: string }> {
+  const r = await s.get(url, 'application/xml,text/xml', 60_000);
+  if (!r.ok) return { ok: false, urls: [], error: r.error };
+  const locs = (r.text.match(/<loc>[^<]+/g) || []).map((l) => l.slice(5).trim());
+  if (!/<sitemapindex/i.test(r.text)) return { ok: true, urls: locs };
+  const urls: string[] = [];
+  for (const child of locs.slice(0, 12)) {
+    const c = await s.get(child, 'application/xml,text/xml', 60_000);
+    if (c.ok) urls.push(...(c.text.match(/<loc>[^<]+/g) || []).map((l) => l.slice(5).trim()));
+  }
+  return { ok: true, urls };
+}
 
 export async function discoverFromSitemaps(s: SourceSession, products: { id: string; brand: string; model: string }[], log: (m: string) => void) {
   const found: { product_id: string; url: string; source: string }[] = [];
   for (const sm of SITEMAPS) {
-    const r = await s.get(sm.url, 'application/xml,text/xml', 60_000);
-    if (!r.ok) { log(`${sm.source} sitemap: ${r.error}`); continue; }
-    const urls = (r.text.match(/<loc>[^<]+/g) || []).map((l) => sm.keep(l.slice(5))).filter((u): u is string => !!u);
+    const sm0 = await sitemapUrls(s, sm.url);
+    if (!sm0.ok) { log(`${sm.source} sitemap: ${sm0.error}`); continue; }
+    const urls = sm0.urls.map((u) => sm.keep(u)).filter((u): u is string => !!u);
     for (const p of products) {
       const brand = p.brand.toLowerCase().replace(/[^a-z]/g, '');
       for (const u of urls) {
-        const slug = u.split('/').pop() ?? '';
-        if (modelSpan(slug.replace(/\.html$/, '').replace(/[-_]/g, ' '), p.model) && slug.toLowerCase().replace(/[^a-z]/g, '').includes(brand.slice(0, 5))) {
+        const slug = decodeURIComponent(u.replace(/\/+$/, '').split('/').pop() ?? '');
+        const brandInSlug = slug.toLowerCase().replace(/[^a-z]/g, '').includes(brand.slice(0, 5));
+        // Long, distinctive model codes are accepted without the brand in the slug (some slugs are Arabic).
+        if (modelSpan(slug.replace(/\.html$/, '').replace(/[-_]/g, ' '), p.model) && (brandInSlug || p.model.replace(/[^a-z0-9]/gi, '').length >= 6)) {
           found.push({ product_id: p.id, url: u, source: sm.source });
         }
       }

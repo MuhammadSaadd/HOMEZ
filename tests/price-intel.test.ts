@@ -60,4 +60,8 @@ assert.equal(retryDelayMs(20), 86_400_000);
   assert.equal(parseProductPage('<meta property="og:title" content="x" />'), null);
 }
 
+// International-warranty grey imports and Arabic colour words
+assert.ok(matchReasons(P({}), O({ title: 'VGR V-633 Shaver ( International Warranty )' })).some((x) => x.includes('international')));
+assert.ok(matchReasons(P({ sku: 'ARZUM-AR1147-RED', brand: 'Arzum', model: 'AR1147', name_en: 'Arzum Personal Blender AR1147, Red' }), O({ title: 'خلاط ارزوم AR1147 - أسود', vendor: 'Arzum' })).includes('colour differs'));
+
 console.log('price intelligence: matching, selection, parsing, backoff ok');

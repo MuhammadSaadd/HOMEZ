@@ -145,8 +145,14 @@ export const MARKET_RETAILERS = {
   'raneen.com': 'Raneen',
   'sharafdg.com': 'Sharaf DG',
   'jumia.com.eg': 'Jumia Egypt',
+  'dream2000.com': 'Dream 2000',
+  'elarabygroup.com': 'ELARABY',
+  'carrefouregypt.com': 'Carrefour Egypt',
 } as const;
-/** Observations older than this are not shown (the listing must be re-checked). */
+/**
+ * Owner-entered evidence must have been checked within this many days when it is saved. Saved comparisons are
+ * static snapshots (owner decision 2026-11-10): they keep their true observation date and never expire on their own.
+ */
 export const MARKET_MAX_AGE_DAYS = 14;
 
 /** Public shape carries only price + date; retailer and URL stay in the owner-only records. */
@@ -167,7 +173,8 @@ export function marketRetailerOf(url: string): string | null {
 
 /**
  * difference = retailer - homeX; percent = difference / retailer * 100 (floored, so it is never overstated).
- * Returns null when homeX is not cheaper or the observation is stale.
+ * Returns null when homeX is not cheaper or the observation date is invalid / in the future.
+ * Static snapshot: no automatic age limit (the owner enables/disables comparisons in Admin).
  */
 export function marketComparisonOf(
   homexPrice: number | null | undefined,
@@ -177,7 +184,7 @@ export function marketComparisonOf(
   const p = Number(homexPrice);
   if (!ref || !(p > 0) || !(Number(ref.price) > p)) return null;
   const age = (now - Date.parse(ref.observedAt)) / 86400000;
-  if (!Number.isFinite(age) || age < -1 || age > MARKET_MAX_AGE_DAYS) return null;
+  if (!Number.isFinite(age) || age < -1) return null;
   const retailerPrice = Math.round(Number(ref.price));
   const difference = retailerPrice - Math.round(p);
   const exact = (difference / retailerPrice) * 100;
@@ -189,12 +196,12 @@ export function marketComparisonOf(
 /** Public wording: no retailer names. The reference is one observed listing for the same model, not a past homeX price. */
 export function marketLabels(ar: boolean, c: { percent: number }) {
   return {
-    market: ar ? 'السعر في السوق' : 'Market price',
+    market: ar ? 'السعر المرجعي في السوق' : 'Market reference',
     badge: c.percent >= 1 ? (ar ? `أقل ${c.percent}%` : `${c.percent}% less`) : (ar ? 'سعر أقل' : 'Lower price'),
-    save: (amount: string) => (ar ? `أوفر ${amount} مقارنة بالسعر المرجعي في السوق` : `Save ${amount} vs market price`),
+    save: (amount: string) => (ar ? `وفّر ${amount}` : `Save ${amount}`),
     explain: (date: string) => (ar
-      ? `مقارنة بسعر نفس الموديل المعروض عند أحد متاجر الأجهزة في مصر بتاريخ ${date}. ده مش سعر سابق لـ homeX.`
-      : `Compared with a listing for the same model observed at an Egyptian electronics retailer on ${date}. This is not a previous homeX price.`),
+      ? `مقارنة بسعر نفس الموديل في أحد متاجر الأجهزة في مصر، اتسجل بتاريخ ${date}. ده مش سعر سابق لـ homeX.`
+      : `Compared with a market listing for the same model observed on ${date}. Not a previous homeX price.`),
   };
 }
 
