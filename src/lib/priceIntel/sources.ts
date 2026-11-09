@@ -14,13 +14,22 @@ export type FetchResult = { ok: true; status: number; text: string; url: string 
 
 export class SourceSession {
   private lastHit = new Map<string, number>();
+  private hostBlocks = new Map<string, number>();
   requests = 0;
   failures: Record<string, number> = {};
   constructor(public maxRequests = 400, private deadline = Date.now() + 240_000) {}
   timeLeft() { return this.deadline - Date.now(); }
 
-  async get(url: string, accept = 'text/html,application/json'): Promise<FetchResult> {
+  private block(host: string, status: number, error: string): FetchResult {
+    this.failures[host] = (this.failures[host] ?? 0) + 1;
+    this.hostBlocks.set(host, (this.hostBlocks.get(host) ?? 0) + 1);
+    return { ok: false, status, blocked: true, error };
+  }
+
+  async get(url: string, accept = 'text/html,application/json', timeoutMs = 25_000): Promise<FetchResult> {
     const host = new URL(url).hostname;
+    // A host that refused us twice in this run is not asked again until the next run (no repeated failed requests).
+    if ((this.hostBlocks.get(host) ?? 0) >= 2) return { ok: false, status: 0, blocked: true, error: 'host refused automated access earlier in this run (skipped)' };
     if (this.requests >= this.maxRequests) return { ok: false, status: 0, blocked: false, error: 'run request budget reached' };
     for (let attempt = 0; attempt < 2; attempt++) {
       const gap = HOST_GAP_MS[host] ?? HOST_GAP_MS.default;
@@ -30,16 +39,16 @@ export class SourceSession {
       this.lastHit.set(host, Date.now());
       this.requests++;
       try {
-        const r = await fetch(url, { headers: { 'user-agent': UA, accept, 'accept-language': 'en-US,en;q=0.9,ar;q=0.8' }, redirect: 'follow', signal: AbortSignal.timeout(25_000), cache: 'no-store' });
+        const r = await fetch(url, { headers: { 'user-agent': UA, accept, 'accept-language': 'en-US,en;q=0.9,ar;q=0.8' }, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs), cache: 'no-store' });
         if (r.status === 429 && attempt === 0) { await new Promise((res) => setTimeout(res, 15_000)); continue; }
+        if (r.status === 403 || r.status === 429) return this.block(host, r.status, `HTTP ${r.status}`);
         if (r.status !== 200) {
           this.failures[host] = (this.failures[host] ?? 0) + 1;
-          return { ok: false, status: r.status, blocked: r.status === 403 || r.status === 429, error: `HTTP ${r.status}` };
+          return { ok: false, status: r.status, blocked: false, error: `HTTP ${r.status}` };
         }
         const text = await r.text();
         if (/captcha|cf-chl|Attention Required/i.test(text.slice(0, 4000)) && !/application\/ld\+json/.test(text)) {
-          this.failures[host] = (this.failures[host] ?? 0) + 1;
-          return { ok: false, status: 200, blocked: true, error: 'bot protection page (not bypassed)' };
+          return this.block(host, 200, 'bot protection page (not bypassed)');
         }
         return { ok: true, status: 200, text, url: r.url };
       } catch (e) {
@@ -47,7 +56,7 @@ export class SourceSession {
         return { ok: false, status: 0, blocked: false, error: e instanceof Error ? e.message : 'fetch failed' };
       }
     }
-    return { ok: false, status: 429, blocked: true, error: 'rate limited' };
+    return this.block(host, 429, 'rate limited');
   }
 }
 
@@ -149,7 +158,7 @@ export const SITEMAPS: { source: string; url: string; keep: (u: string) => strin
 export async function discoverFromSitemaps(s: SourceSession, products: { id: string; brand: string; model: string }[], log: (m: string) => void) {
   const found: { product_id: string; url: string; source: string }[] = [];
   for (const sm of SITEMAPS) {
-    const r = await s.get(sm.url, 'application/xml,text/xml');
+    const r = await s.get(sm.url, 'application/xml,text/xml', 60_000);
     if (!r.ok) { log(`${sm.source} sitemap: ${r.error}`); continue; }
     const urls = (r.text.match(/<loc>[^<]+/g) || []).map((l) => sm.keep(l.slice(5))).filter((u): u is string => !!u);
     for (const p of products) {

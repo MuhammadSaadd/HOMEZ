@@ -128,8 +128,8 @@ async function researchProduct(admin: Admin, s: SourceSession, p: ProductRef, se
   const now = new Date().toISOString();
   let status: string = sel.status;
   let reason = sel.status === 'verified' ? sel.note || 'verified exact match' : sel.reason;
-  if (sel.status === 'no_match' && blocked) { status = 'evidence_blocked'; reason = 'candidate pages blocked automated access; add owner-verified evidence'; }
-  if (sel.status === 'no_match') reason = 'no exact listing in accessible sources (B.TECH, 2B, Cairo Sales, VGR Official, Mart Egypt, Arzum Egypt, El Alfy, Fiction, Elogail). Noon, Amazon, Jumia and Raya block automated access.';
+  if (sel.status === 'no_match' && blocked) { status = 'evidence_blocked'; reason = 'candidate retailer pages refuse automated access from the server (HTTP 403 / bot protection, not bypassed); add owner-verified evidence'; }
+  else if (sel.status === 'no_match') reason = 'no exact listing in accessible sources (B.TECH, 2B, Cairo Sales, VGR Official, Mart Egypt, Arzum Egypt, El Alfy, Fiction, Elogail). Noon, Amazon, Jumia and Raya block automated access.';
   const fetchedNothing = obs.length === 0 && (cands?.length ?? 0) > 0;
 
   let published = false;
@@ -151,7 +151,11 @@ async function researchProduct(admin: Admin, s: SourceSession, p: ProductRef, se
     }
     return 0;
   });
-  if (fetchedNothing && status !== 'verified') { status = 'needs_recheck'; reason = 'sources could not be fetched this run; will retry'; }
+  const allBlocked = fetchedNothing && blocked >= (cands?.length ?? 0);
+  if (fetchedNothing && status !== 'verified') {
+    status = allBlocked ? 'evidence_blocked' : 'needs_recheck';
+    reason = allBlocked ? 'candidate retailer pages refuse automated access from the server (HTTP 403 / bot protection, not bypassed); retried weekly; add owner-verified evidence' : 'sources could not be fetched this run (timeout); will retry tomorrow';
+  }
   if (sel.status === 'verified' && !settings.auto_approve) { status = 'needs_recheck'; reason = 'verified evidence awaiting owner approval (automatic approval is off)'; }
   await admin.from('price_research_items').upsert({
     product_id: p.id, sku: p.sku, status, reason: reason.slice(0, 500), evidence_count: evidence.length,
