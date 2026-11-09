@@ -1,6 +1,6 @@
 // Compare-at discounts, public stock states and banner link/image validation.
 import assert from 'node:assert/strict';
-import { discountPercentOf, hasApprovedPrice, marketComparisonOf, marketRetailerOf, proposeRegularPrice, regularPriceTier, stockLabel, stockStateOf, validCompareAt } from '../src/lib/pricing';
+import { discountPercentOf, hasApprovedPrice, marketComparisonOf, marketLabels, marketRetailerOf, proposeRegularPrice, regularPriceTier, stockLabel, stockStateOf, validCompareAt } from '../src/lib/pricing';
 import { normalizeProduct } from '../src/lib/storefrontNormalize';
 import { normalizeBannerHref, validateBannerInput } from '../src/lib/banners';
 import { NOVEMBER_CAMPAIGN_END_MS, countdownParts, isNovemberCampaignLive } from '../src/lib/campaign';
@@ -89,7 +89,11 @@ console.log(`pricing/stock/banners: ${n} checks passed`);
   assert.equal(marketComparisonOf(600, ref, now), null, 'no claim when homeX is not cheaper');
   assert.equal(marketComparisonOf(550, ref, now), null, 'no claim when equal');
   assert.equal(marketComparisonOf(429, { ...ref, observedAt: '2026-10-01T00:00:00Z' }, now), null, 'stale observation hidden');
-  assert.equal(marketComparisonOf(300, ref, now), null, 'over 30% needs review, not shown');
+  const big = marketComparisonOf(300, ref, now);
+  assert.ok(big && big.difference === 250 && big.percent === 45, 'verified >30% shows the actual percentage (no cap)');
+  const small = marketComparisonOf(620, { ...ref, price: 650 }, now);
+  assert.ok(small && small.difference === 30 && small.percent === 4, 'below 10% allowed: 620 vs 650 = 30 EGP, 4%');
+  assert.equal(marketLabels(false, { percent: 0 }).badge, 'Lower price', 'sub-1% shows a neutral badge, never 0%');
   assert.equal(marketComparisonOf(500, { ...ref, price: 549.6 }, now)?.difference, 50, 'rounded to whole EGP only');
   assert.equal(marketRetailerOf('https://www.amazon.eg/dp/B0'), 'Amazon.eg');
   assert.equal(marketRetailerOf('https://evil.example/btech.com'), null);

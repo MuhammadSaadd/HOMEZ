@@ -72,8 +72,8 @@ export default function MarketComparisonReview({ ar }: { ar: boolean }) {
         {tx('Market price comparisons', 'مقارنة بأسعار السوق')} ({rows.filter((r) => r.approval === 'pending').length} {tx('pending', 'منتظر')}, {rows.filter(live).length} {tx('live', 'ظاهر')})
       </summary>
       <p className="mt-2 text-xs text-gray-600">
-        {tx(`Verified prices of the same model at 2B, B.TECH, Amazon.eg, Noon or Cairo Sales. Customers see “At B.TECH 550 EGP · 121 EGP less (22%)” with the check date and a link — never as a former homeX price. Shown only when homeX is cheaper, the difference is at most 30%, and the check is under ${maxAge} days old. Open each link before approving.`,
-          `أسعار نفس الموديل في 2B وB.TECH وأمازون ونون وكايرو سيلز. العميل بيشوف "في B.TECH ‏550 ج.م · أقل بـ 121 (22%)" مع تاريخ المراجعة ورابط — ومش كسعر قديم لـ homeX. بتظهر بس لو homeX أرخص، والفرق 30% أو أقل، والمراجعة أحدث من ${maxAge} يوم. افتح كل رابط قبل الاعتماد.`)}
+        {tx(`Verified prices of the same model at 2B, B.TECH, Amazon.eg, Noon or Cairo Sales. Customers see “At B.TECH 550 EGP · 121 EGP less (22%)” with the check date and a link — never as a former homeX price. Shown only when homeX is cheaper and the check is under ${maxAge} days old. Large differences (over 30%) need extra care: confirm model, contents and stock. Open each link before approving.`,
+          `أسعار نفس الموديل في 2B وB.TECH وأمازون ونون وكايرو سيلز. العميل بيشوف "في B.TECH ‏550 ج.م · أقل بـ 121 (22%)" مع تاريخ المراجعة ورابط — ومش كسعر قديم لـ homeX. بتظهر بس لو homeX أرخص والمراجعة أحدث من ${maxAge} يوم. الفرق الكبير (أكتر من 30%) محتاج تأكيد الموديل والمحتويات والتوفر. افتح كل رابط قبل الاعتماد.`)}
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         {(['pending', 'live', 'other', 'all'] as Filter[]).map((f) => (

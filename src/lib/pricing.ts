@@ -140,6 +140,11 @@ export const MARKET_RETAILERS = {
   'elalfyeg.com': 'El Alfy',
   'fictioneg.com': 'Fiction',
   'elogailonlineshop.com': 'Elogail',
+  'arzumegypt.com': 'Arzum Egypt',
+  'rayashop.com': 'Raya Shop',
+  'raneen.com': 'Raneen',
+  'sharafdg.com': 'Sharaf DG',
+  'jumia.com.eg': 'Jumia Egypt',
 } as const;
 /** Observations older than this are not shown (the listing must be re-checked). */
 export const MARKET_MAX_AGE_DAYS = 14;
@@ -162,7 +167,7 @@ export function marketRetailerOf(url: string): string | null {
 
 /**
  * difference = retailer - homeX; percent = difference / retailer * 100 (floored, so it is never overstated).
- * Returns null when homeX is not cheaper, the observation is stale, or the difference exceeds the review cap.
+ * Returns null when homeX is not cheaper or the observation is stale.
  */
 export function marketComparisonOf(
   homexPrice: number | null | undefined,
@@ -176,7 +181,8 @@ export function marketComparisonOf(
   const retailerPrice = Math.round(Number(ref.price));
   const difference = retailerPrice - Math.round(p);
   const exact = (difference / retailerPrice) * 100;
-  if (difference <= 0 || exact > MAX_REFERENCE_DISCOUNT_PERCENT) return null;
+  // Any genuine positive difference counts (no 10% floor, no 30% cap); evidence is vetted before approval.
+  if (difference <= 0) return null;
   return { difference, percent: Math.floor(exact), retailerPrice, observedAt: ref.observedAt };
 }
 
@@ -184,7 +190,7 @@ export function marketComparisonOf(
 export function marketLabels(ar: boolean, c: { percent: number }) {
   return {
     market: ar ? 'السعر في السوق' : 'Market price',
-    badge: ar ? `أقل ${c.percent}%` : `${c.percent}% less`,
+    badge: c.percent >= 1 ? (ar ? `أقل ${c.percent}%` : `${c.percent}% less`) : (ar ? 'سعر أقل' : 'Lower price'),
     save: (amount: string) => (ar ? `أوفر ${amount} مقارنة بالسعر المرجعي في السوق` : `Save ${amount} vs market price`),
     explain: (date: string) => (ar
       ? `مقارنة بسعر نفس الموديل المعروض عند أحد متاجر الأجهزة في مصر بتاريخ ${date}. ده مش سعر سابق لـ homeX.`

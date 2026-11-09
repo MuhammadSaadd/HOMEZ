@@ -303,9 +303,7 @@ async function handleMarket(admin: Admin, uid: string, action: string, body: Rec
       if (!p.is_active || !p.client_approved || p.deleted_at) problems.push('not published');
       const cmp = marketComparisonOf(Number(p.price), { retailer: next.retailer, url: next.url, price: next.price, observedAt: next.observed_at });
       if (!cmp && !problems.length) {
-        problems.push(Number(next.price) <= Number(p.price) ? 'homeX is not cheaper'
-          : (Date.now() - Date.parse(next.observed_at)) / 86400000 > MARKET_MAX_AGE_DAYS ? `observation older than ${MARKET_MAX_AGE_DAYS} days; re-check the listing`
-            : `difference above ${MAX_REFERENCE_DISCOUNT_PERCENT}%; review the listing for errors`);
+        problems.push(Number(next.price) <= Number(p.price) ? 'homeX is not cheaper' : `observation older than ${MARKET_MAX_AGE_DAYS} days; re-check the listing`);
       }
       if (problems.length) { results.push({ id, sku: p.sku, ok: false, error: problems.join('; ') }); continue; }
       store.items[id] = { ...next, approval: 'approved', enabled: true, decided_by: uid, decided_at: now, ...(Object.keys(edits).length ? { flags: Array.from(new Set([...(m.flags ?? []), 'edited_by_owner'])) } : {}) };
