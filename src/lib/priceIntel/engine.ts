@@ -144,8 +144,12 @@ async function researchProduct(admin: Admin, s: SourceSession, p: ProductRef, se
         approval: 'approved', enabled: true, decided_by: 'auto:price-intelligence', decided_at: now, note: `auto-approved (${pk.method}); savings ${sel.savingsEgp} EGP / ${sel.savingsPct}%` };
       st.items[p.id] = item; published = true; return 1;
     }
-    // A live claim that no longer holds (we did obtain evidence) is hidden immediately; fetch failures wait for expiry.
-    if (cur && cur.approval === 'approved' && cur.enabled && sel.status !== 'verified' && !fetchedNothing) {
+    // A live claim is hidden only when evidence contradicts it: a comparable listing at or below the homeX price,
+    // an unresolved variant, or its own source page re-fetched and no longer matching. If its source could not be
+    // fetched (blocked/timeout), the claim stays until it expires at 14 days.
+    const claimRefetched = !!cur && obs.some((o) => o.url === cur.url && o.title);
+    const contradicted = sel.status === 'not_cheaper' || (sel.status === 'model_mismatch' && sel.pool.length > 0) || claimRefetched;
+    if (cur && cur.approval === 'approved' && cur.enabled && sel.status !== 'verified' && !fetchedNothing && contradicted) {
       st.items[p.id] = { ...cur, enabled: false, note: `hidden ${now.slice(0, 10)}: re-check result ${sel.status} (${reason.slice(0, 120)})` };
       return 1;
     }
