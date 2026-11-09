@@ -75,17 +75,22 @@ export async function maintenance(admin: Admin, settings: PiSettings, log: (m: s
   const now = Date.now();
   let expired = 0;
   const refresh: string[] = [];
+  const expiredIds: string[] = [];
   await updateMarketStore(admin, (s) => {
     let c = 0;
     for (const [id, m] of Object.entries(s.items)) {
       if (m.approval !== 'approved' || !m.enabled) continue;
       const age = (now - Date.parse(m.observed_at)) / DAY;
-      if (age > MARKET_MAX_AGE_DAYS) { s.items[id] = { ...m, enabled: false, note: `expired ${new Date().toISOString().slice(0, 10)} (no re-verification within ${MARKET_MAX_AGE_DAYS} days)` }; c++; expired++; }
+      if (age > MARKET_MAX_AGE_DAYS) { s.items[id] = { ...m, enabled: false, note: `expired ${new Date().toISOString().slice(0, 10)} (no re-verification within ${MARKET_MAX_AGE_DAYS} days)` }; c++; expired++; expiredIds.push(id); }
       else if (age >= REFRESH_AFTER_DAYS) refresh.push(id);
     }
     return c;
   });
-  if (expired) log(`hid ${expired} expired comparison(s)`);
+  if (expired) {
+    // Mark expired and queue an immediate re-check (otherwise a 'verified' item would never be retried).
+    await admin.from('price_research_items').update({ status: 'expired', reason: `comparison older than ${MARKET_MAX_AGE_DAYS} days; hidden until re-verified`, updated_at: new Date().toISOString() }).in('product_id', expiredIds);
+    log(`hid ${expired} expired comparison(s); re-check queued: ${await enqueue(admin, expiredIds, 1, 'expired comparison re-check')}`);
+  }
   if (settings.auto_refresh && refresh.length) log(`refresh queued: ${await enqueue(admin, refresh, 1, 'expiring comparison')}`);
   // Weekly retry of unresolved products.
   const due = (items ?? []).filter((i) => !['verified', 'in_progress', 'queued'].includes(i.status) && i.next_research_at && Date.parse(i.next_research_at) <= now).map((i) => i.product_id);
