@@ -33,6 +33,7 @@ create table if not exists public.price_research_observations (
   available boolean,
   warranty text,
   observed_at timestamptz not null default now(),
+  observed_day date not null default ((now() at time zone 'utc')::date),
   status text not null check (status in ('verified','rejected','blocked')),
   reasons text[] not null default '{}',
   method text,                 -- shopify_feed | woo_store_api | product_page_jsonld | owner_manual | import
@@ -40,7 +41,7 @@ create table if not exists public.price_research_observations (
 );
 create index if not exists price_research_obs_product_idx on public.price_research_observations (product_id, observed_at desc);
 -- One row per product + url + observation day (idempotent re-runs within a day).
-create unique index if not exists price_research_obs_dedupe on public.price_research_observations (product_id, url, ((observed_at at time zone 'UTC')::date));
+create unique index if not exists price_research_obs_dedupe on public.price_research_observations (product_id, url, observed_day);
 
 create table if not exists public.price_research_candidates (
   product_id uuid not null references public.products(id) on delete cascade,
