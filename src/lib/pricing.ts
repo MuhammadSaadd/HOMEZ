@@ -153,6 +153,11 @@ export const MARKET_RETAILERS = {
   'coffeetix.com': 'Coffeetix',
   'eastasiaeg.com': 'East Asia',
   'electronichouseegypt.com': 'Electronic House',
+  'miamicenters.com': 'Miami Centers',
+  'zacelectronic.com': 'ZAC Electronics',
+  'abdelazizstreet.co': 'Abdelaziz Street',
+  'shaheeneg.com': 'Shaheen',
+  'brandmart.store': 'Brandmart',
 } as const;
 /**
  * Owner-entered evidence must have been checked within this many days when it is saved. Saved comparisons are
