@@ -135,6 +135,15 @@ export function parseProductPage(html: string): { title: string; price: number; 
       return { title: String(x.name ?? ''), price: parsePrice(off.price ?? off.lowPrice), available: /InStock/i.test(String(off.availability ?? '')) };
     }
   }
+  // Fallback: Open Graph product meta (PrestaShop, e.g. Cairo Sales). product:price:amount is the current final price
+  // (after any reduction), never the crossed-out regular price.
+  const meta = (prop: string) => html.match(new RegExp(`<meta[^>]+property="${prop}"[^>]+content="([^"]*)"`, 'i'))?.[1];
+  const amount = meta('product:price:amount');
+  const title = meta('og:title');
+  if (amount && title) {
+    const decoded = title.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+    return { title: decoded, price: parsePrice(amount), available: /in\s*stock|instock/i.test(meta('product:availability') ?? '') };
+  }
   return null;
 }
 

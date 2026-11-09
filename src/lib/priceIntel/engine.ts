@@ -158,7 +158,7 @@ async function researchProduct(admin: Admin, s: SourceSession, p: ProductRef, se
   const allBlocked = fetchedNothing && blocked >= (cands?.length ?? 0);
   if (fetchedNothing && status !== 'verified') {
     status = allBlocked ? 'evidence_blocked' : 'needs_recheck';
-    reason = allBlocked ? 'candidate retailer pages refuse automated access from the server (HTTP 403 / bot protection, not bypassed); retried weekly; add owner-verified evidence' : 'sources could not be fetched this run (timeout); will retry tomorrow';
+    reason = allBlocked ? 'candidate retailer pages refuse automated access from the server (HTTP 403 / bot protection, not bypassed); retried weekly; add owner-verified evidence' : 'source pages could not be read this run (timeout or no structured price data); will retry tomorrow';
   }
   if (sel.status === 'verified' && !settings.auto_approve) { status = 'needs_recheck'; reason = 'verified evidence awaiting owner approval (automatic approval is off)'; }
   await admin.from('price_research_items').upsert({

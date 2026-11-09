@@ -53,4 +53,11 @@ assert.equal(s.status, 'model_mismatch', 'conflicting capacities stay unresolved
 assert.equal(retryDelayMs(1), 600_000);
 assert.equal(retryDelayMs(3), 2_400_000);
 assert.equal(retryDelayMs(20), 86_400_000);
+// Open Graph product meta fallback (Cairo Sales / PrestaShop): current final price, availability
+{
+  const og = parseProductPage('<meta property="og:title" content="Arzum Blender AR1032-BL" /><meta property="product:price:amount" content="2112.00" /><meta property="product:availability" content="instock"/>');
+  assert.deepEqual(og, { title: 'Arzum Blender AR1032-BL', price: 2112, available: true });
+  assert.equal(parseProductPage('<meta property="og:title" content="x" />'), null);
+}
+
 console.log('price intelligence: matching, selection, parsing, backoff ok');
