@@ -3,9 +3,7 @@
  *
  * Prefer the same string in production for:
  * - ADMIN_BASE_PATH or ADMIN_SECRET_PATH (edge/server)
- * - NEXT_PUBLIC_ADMIN_BASE_PATH or NEXT_PUBLIC_ADMIN_SECRET_PATH (browser links)
- *
- * If only server env is set, middleware still resolves; client links need *_PUBLIC_* for custom paths.
+ * Browser code derives the base from the current URL (no NEXT_PUBLIC_* copy, so the path is not shipped in JS).
  */
 
 export const DEFAULT_ADMIN_APP_BASE_PATH = '/control-room-k9xq2jw7nf';
@@ -35,38 +33,23 @@ function pickResolvedBase(candidates: (string | undefined)[]): string {
   return DEFAULT_ADMIN_APP_BASE_PATH;
 }
 
-/** Server + Edge middleware: reads server + public env (Vercel injects ADMIN_* into Edge when configured). */
+/** Server + Edge middleware: server-only env (ADMIN_BASE_PATH / ADMIN_SECRET_PATH). */
 export function getAdminAppBasePath(): string {
-  return pickResolvedBase([
-    process.env.ADMIN_BASE_PATH,
-    process.env.ADMIN_SECRET_PATH,
-    process.env.NEXT_PUBLIC_ADMIN_BASE_PATH,
-    process.env.NEXT_PUBLIC_ADMIN_SECRET_PATH,
-  ]);
+  return pickResolvedBase([process.env.ADMIN_BASE_PATH, process.env.ADMIN_SECRET_PATH]);
 }
 
 /**
- * Client + SSR components: prefers NEXT_PUBLIC_* (inlined in browser bundles), then ADMIN_* on server only.
+ * Client + SSR components. The admin UI is only ever served under its secret base path, so in the browser the base is
+ * read from the current URL instead of a NEXT_PUBLIC_* variable (which would be inlined into public JS chunks and
+ * reveal the path). During SSR the server-only ADMIN_* variables are used.
  */
 export function getPublicAdminBasePath(): string {
-  const fromPublic = pickResolvedBase([
-    process.env.NEXT_PUBLIC_ADMIN_BASE_PATH,
-    process.env.NEXT_PUBLIC_ADMIN_SECRET_PATH,
-  ]);
-
-  if (fromPublic !== DEFAULT_ADMIN_APP_BASE_PATH) return fromPublic;
-
-  if (typeof window === 'undefined') {
-    const fromServerOnly = pickResolvedBase([process.env.ADMIN_BASE_PATH, process.env.ADMIN_SECRET_PATH]);
-    if (fromServerOnly !== DEFAULT_ADMIN_APP_BASE_PATH) return fromServerOnly;
-  }
-
   if (typeof window !== 'undefined') {
     const m = /^(\/[^/]+)/.exec(window.location.pathname ?? '');
-    if (m && m[1].startsWith('/control-room')) return trimBase(m[1]);
+    if (m && !isMirrorOfPublicAdminPath(m[1])) return trimBase(m[1]);
+    return DEFAULT_ADMIN_APP_BASE_PATH;
   }
-
-  return DEFAULT_ADMIN_APP_BASE_PATH;
+  return pickResolvedBase([process.env.ADMIN_BASE_PATH, process.env.ADMIN_SECRET_PATH]);
 }
 
 export function adminLoginPublicPath(): string {

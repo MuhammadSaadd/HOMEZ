@@ -24,13 +24,12 @@ ADMIN_USERNAME=<stored in password manager>
 ADMIN_PASSWORD=<stored in password manager>
 ADMIN_SESSION_SECRET=<stored in password manager>
 ADMIN_BASE_PATH=/control-room-<rotated-secret-path>
-NEXT_PUBLIC_ADMIN_BASE_PATH=/control-room-<rotated-secret-path>
 ```
 
 Admin page:
 
 ```text
-https://imzoneonline.com/${ADMIN_BASE_PATH}
+https://www.homex-eg.com${ADMIN_BASE_PATH}
 ```
 
 ## 3. Secret Rotation Checklist

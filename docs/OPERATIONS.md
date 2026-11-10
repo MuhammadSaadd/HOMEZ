@@ -11,7 +11,7 @@ Two roles, one active account each: owner (everything) and moderator (read + aud
 ## Stock and prices
 - Stock changes go through `adjust_stock` (writes `inventory_movements` and `admin_audit_log`). Owner-confirmed on-hand estimate on 2026-10-24: 15 units for each of the 104 published products.
 - A product is purchasable only with a positive price and stock; unpriced products stay visible but cannot be ordered (enforced in `create_order_atomic`).
-- Price research record: `catalog/price-research-2026-10-24.csv` (source URL per price). Earlier proposals: `catalog/price-proposals.csv`. Supplier cost and margin have NOT been reviewed; selling prices are lowest observed Egyptian listings.
+- Price research records (historical) are archived outside the repo in `D:/homeX_Final_Archive_2026-11-10/05_Superseded_Scripts/from_repo/catalog/`. Market comparisons and their evidence are managed in Admin > Pricing > Static Price Comparisons. Supplier cost and margin have NOT been reviewed; selling prices are lowest observed Egyptian listings.
 - Five Briva products remain unpriced (no exact-model Egyptian listing found): B500 Smoothie Blender, Classic Single Loop Boiler Espresso, Grind Master grinder, Pro XL 1500 kneading machine, 1800 W 8 L Digital Air Fryer.
 
 ## Product images

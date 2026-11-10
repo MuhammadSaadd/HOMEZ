@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import {
   absoluteImage,
   buildProductDescription,
+  buildProductJsonLd,
   buildProductTitle,
   fetchProductMetaForSeo,
 } from '@/lib/seo/fetchProductMeta';
@@ -45,6 +46,17 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   };
 }
 
-export default function ProductIdLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default async function ProductIdLayout({ children, params: paramsPromise }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
+  const row = await fetchProductMetaForSeo(params.id);
+  const jsonLd = row ? buildProductJsonLd(row, `${SITE}/products/${params.id}`) : null;
+  return (
+    <>
+      {jsonLd ? (
+        // JSON is escaped for </script> safety; values come from our own catalogue.
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      ) : null}
+      {children}
+    </>
+  );
 }

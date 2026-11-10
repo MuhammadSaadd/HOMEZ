@@ -24,6 +24,7 @@ import LowStockWidget from '@/components/admin/LowStockWidget';
 import HomepageBannersPanel from '@/components/admin/HomepageBannersPanel';
 import HomepageSettingsPanel from '@/components/admin/HomepageSettingsPanel';
 import OffersPanel from '@/components/admin/OffersPanel';
+import CatalogPricingSummary from '@/components/admin/CatalogPricingSummary';
 import PriceIntelligencePanel from '@/components/admin/PriceIntelligencePanel';
 import { normalizeHomepageSections, sortHomepageSections } from '@/lib/homepageSections';
 import { ADMIN_CATEGORY_PARENT_OPTIONS, adminChildOptionsForParent } from '@/lib/catalog/retailBrowsing';
@@ -492,7 +493,7 @@ interface CmsSectionDraft {
   sortOrder: number;
 }
 
-const navItems: { label: Section; labelAr: string; icon: typeof LayoutDashboard }[] = [
+const navItems: { label: Section; labelAr: string; display?: string; icon: typeof LayoutDashboard }[] = [
   { label: 'Dashboard', labelAr: 'لوحة التحكم', icon: LayoutDashboard },
   { label: 'Orders', labelAr: 'الطلبات', icon: ShoppingCart },
   { label: 'Products', labelAr: 'المنتجات', icon: Package },
@@ -502,7 +503,7 @@ const navItems: { label: Section; labelAr: string; icon: typeof LayoutDashboard 
   { label: 'Inventory', labelAr: 'المخزون', icon: Boxes },
   { label: 'Customers', labelAr: 'العملاء', icon: Users },
   { label: 'Contacts', labelAr: 'رسائل التواصل', icon: Bell },
-  { label: 'Offers', labelAr: 'العروض', icon: Tag },
+  { label: 'Offers', labelAr: 'العروض الحقيقية', display: 'Genuine Offers', icon: Tag },
   { label: 'Static Price Comparisons', labelAr: 'مقارنات الأسعار الثابتة', icon: TrendingUp },
   { label: 'Reviews', labelAr: 'التقييمات', icon: Star },
   { label: 'Homepage', labelAr: 'الصفحة الرئيسية', icon: LayoutDashboard },
@@ -1079,7 +1080,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   }, [initialSection]);
 
   const sectionLabel = navItems.find((item) => item.label === active);
-  const title = adminUiLanguage === 'ar' ? (sectionLabel?.labelAr ?? active) : active;
+  const title = adminUiLanguage === 'ar' ? (sectionLabel?.labelAr ?? active) : ((sectionLabel as { display?: string } | undefined)?.display ?? active);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -1309,7 +1310,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     () => inventoryBaseProducts.filter((product) => product.visible !== false),
     [inventoryBaseProducts],
   );
-  const totalSales = useMemo(() => orders.reduce((sum, order) => sum + Number(order.total || 0), 0), [orders]);
+  // Order value excludes cancelled orders (COD: value is collected on delivery, so this is not cash received).
+  const totalSales = useMemo(() => orders.filter((o) => o.status !== 'cancelled').reduce((sum, order) => sum + Number(order.total || 0), 0), [orders]);
   const pendingOrdersCount = useMemo(() => orders.filter((o) => o.status === 'pending').length, [orders]);
   const shippedOrdersCount = useMemo(() => orders.filter((o) => o.status === 'shipped').length, [orders]);
   const completedOrdersCount = useMemo(() => orders.filter((o) => o.status === 'delivered' || (o.status as string) === 'completed').length, [orders]);
@@ -1320,7 +1322,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     const todayStr = new Date().toDateString();
     return orders.filter((o) => o.createdAt && new Date(o.createdAt).toDateString() === todayStr);
   }, [orders]);
-  const todaySales = useMemo(() => todayOrders.reduce((sum, o) => sum + Number(o.total || 0), 0), [todayOrders]);
+  const todaySales = useMemo(() => todayOrders.filter((o) => o.status !== 'cancelled').reduce((sum, o) => sum + Number(o.total || 0), 0), [todayOrders]);
 
   const productCategories = useMemo(() => (
     catalogFacetCategories.length > 0
@@ -2644,15 +2646,16 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       </div>
       <nav className="flex-1 overflow-y-auto p-3">
         {([
-          { group: adminUiLanguage === 'ar' ? 'الرئيسية' : 'Overview', items: navItems.filter((item) => item.label === 'Dashboard') },
-          { group: adminUiLanguage === 'ar' ? 'العمليات' : 'Operations', items: navItems.filter((item) => ['Orders', 'Products', 'Categories', 'Bundles', 'Inventory', 'Customers', 'Contacts'].includes(item.label)) },
-          { group: adminUiLanguage === 'ar' ? 'الكتالوج' : 'Catalog Ops', items: navItems.filter((item) => (SHOW_DEV_IMPORT_META && item.label === 'Import') || ['Offers', 'Static Price Comparisons', 'Reviews'].includes(item.label)) },
-          { group: adminUiLanguage === 'ar' ? 'المحتوى' : 'Content', items: navItems.filter((item) => ['Homepage'].includes(item.label)) },
-          { group: adminUiLanguage === 'ar' ? 'النظام' : 'System', items: SHOW_ADMIN_SETTINGS_PREVIEW ? navItems.filter((item) => ['Settings'].includes(item.label)) : [] },
+          { group: adminUiLanguage === 'ar' ? 'لوحة التحكم' : 'Dashboard', items: navItems.filter((item) => item.label === 'Dashboard') },
+          { group: adminUiLanguage === 'ar' ? 'الكتالوج' : 'Catalog', items: navItems.filter((item) => (SHOW_DEV_IMPORT_META && item.label === 'Import') || ['Products', 'Categories', 'Inventory', 'Bundles', 'Reviews'].includes(item.label)) },
+          { group: adminUiLanguage === 'ar' ? 'التسعير' : 'Pricing', items: navItems.filter((item) => ['Static Price Comparisons', 'Offers'].includes(item.label)) },
+          { group: adminUiLanguage === 'ar' ? 'الطلبات' : 'Orders', items: navItems.filter((item) => ['Orders', 'Customers', 'Contacts'].includes(item.label)) },
+          { group: adminUiLanguage === 'ar' ? 'واجهة المتجر' : 'Storefront', items: navItems.filter((item) => ['Homepage'].includes(item.label)) },
+          { group: adminUiLanguage === 'ar' ? 'الإعدادات' : 'Settings', items: SHOW_ADMIN_SETTINGS_PREVIEW ? navItems.filter((item) => ['Settings'].includes(item.label)) : [] },
         ] as { group: string; items: typeof navItems }[]).filter(({ items }) => items.length > 0).map(({ group, items }) => (
           <div key={group} className="mb-3">
             <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-gray-600">{group}</p>
-            {items.map(({ icon: Icon, label, labelAr }) => (
+            {items.map(({ icon: Icon, label, labelAr, ...rest }) => (
               <button
                 key={label}
                 onClick={() => {
@@ -2662,7 +2665,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold transition ${active === label ? 'bg-brand-600 text-white' : 'hover:bg-white/10 hover:text-white'}`}
               >
                 <Icon size={16} />
-                {adminUiLanguage === 'ar' ? labelAr : label}
+                {adminUiLanguage === 'ar' ? labelAr : ((rest as { display?: string }).display ?? label)}
               </button>
             ))}
           </div>
@@ -2844,11 +2847,19 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                     onOpenProduct={(sku) => { setProductSearch(sku); setProductsView('list'); setActive('Products'); }}
                   />
 
+                  <CatalogPricingSummary
+                    ar={dashLang === 'ar'}
+                    total={products.length}
+                    published={products.filter((p) => p.visible !== false).length}
+                    attention={products.filter((p) => p.visible !== false && (!p.imageUrl || !p.description?.trim() || p.needsReview)).length}
+                    onOpen={(section) => setActive(section as Section)}
+                  />
+
                   {/* Revenue + Order KPIs */}
                   <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     {[
-                      { labelEn: 'Total Revenue',   labelAr: 'إجمالي الإيرادات',  value: formatPrice(totalSales, dashLang),  icon: TrendingUp,  accent: 'border-l-brand-700', iconBg: 'bg-brand-50 text-brand-700' },
-                      { labelEn: "Today's Revenue", labelAr: 'إيرادات اليوم',     value: formatPrice(todaySales, dashLang),  icon: TrendingUp,  accent: 'border-l-wood-500',  iconBg: 'bg-wood-50 text-wood-600' },
+                      { labelEn: 'Order value (excl. cancelled)', labelAr: 'قيمة الطلبات (بدون الملغي)',  value: formatPrice(totalSales, dashLang),  icon: TrendingUp,  accent: 'border-l-brand-700', iconBg: 'bg-brand-50 text-brand-700' },
+                      { labelEn: "Today's order value", labelAr: 'قيمة طلبات اليوم',     value: formatPrice(todaySales, dashLang),  icon: TrendingUp,  accent: 'border-l-wood-500',  iconBg: 'bg-wood-50 text-wood-600' },
                       { labelEn: 'Total Orders',    labelAr: 'إجمالي الطلبات',   value: orders.length,                      icon: ShoppingCart, accent: 'border-l-gray-600',  iconBg: 'bg-gray-100 text-gray-600' },
                       { labelEn: "Today's Orders",  labelAr: 'طلبات اليوم',      value: todayOrders.length,                 icon: ShoppingCart, accent: 'border-l-brand-500', iconBg: 'bg-brand-50 text-brand-600' },
                       { labelEn: 'New Contacts',    labelAr: 'رسائل جديدة',      value: contactMessages.filter((item) => item.status === 'new').length, icon: Bell, accent: 'border-l-blue-500', iconBg: 'bg-blue-50 text-blue-700' },
@@ -4058,7 +4069,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
               {active === 'Static Price Comparisons' && (
                 <ControlPanel title="Static Price Comparisons">
                   <div className="p-4">
-                    <PriceIntelligencePanel ar={adminUiLanguage === 'ar'} />
+                    <PriceIntelligencePanel ar={adminUiLanguage === 'ar'} onOpenOffers={() => setActive('Offers')} />
                   </div>
                 </ControlPanel>
               )}

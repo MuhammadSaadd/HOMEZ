@@ -4,6 +4,10 @@ import { BRAND_NAME, BRAND_SOCIAL_IMAGE, SITE_URL as BASE_URL } from '@/lib/bran
 
 export type ProductMetaRow = {
   id?: string;
+  slug?: string | null;
+  sku?: string | null;
+  model?: string | null;
+  in_stock?: boolean | null;
   name?: string | null;
   name_en?: string | null;
   name_ar?: string | null;
@@ -58,9 +62,11 @@ export async function fetchProductMetaForSeo(id: string): Promise<ProductMetaRow
   const endpoint = new URL('/rest/v1/products', supabaseUrl);
   endpoint.searchParams.set(
     'select',
-    'id,name,name_en,name_ar,brand,category,description,description_en,description_ar,short_description_en,short_description_ar,image_url,image,price_egp,price,is_active,client_approved',
+    'id,slug,sku,model,in_stock,name,name_en,name_ar,brand,category,description,description_en,description_ar,short_description_en,short_description_ar,image_url,image,price_egp,price,is_active,client_approved',
   );
-  endpoint.searchParams.set('id', `eq.${id}`);
+  // Product URLs use the slug (e.g. /products/braun-mq9187); legacy links may use the UUID.
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  endpoint.searchParams.set(isUuid ? 'id' : 'slug', `eq.${id}`);
   endpoint.searchParams.set('is_active', 'eq.true');
   endpoint.searchParams.set('client_approved', 'eq.true');
   endpoint.searchParams.set('price', 'not.is.null');
@@ -88,6 +94,40 @@ export async function fetchProductMetaForSeo(id: string): Promise<ProductMetaRow
 export function buildProductTitle(row: ProductMetaRow): string {
   const name = stripNoise(String(row.name_en ?? row.name ?? 'Product'));
   return `${name} | ${BRAND_NAME}`;
+}
+
+/**
+ * schema.org Product + BreadcrumbList for a product page. The Offer uses ONLY the actual homeX selling price;
+ * external market references and former prices are never placed in structured data.
+ */
+export function buildProductJsonLd(row: ProductMetaRow, url: string): Record<string, unknown>[] {
+  const name = stripNoise(String(row.name_en ?? row.name ?? 'Product'));
+  const price = Number(row.price ?? row.price_egp);
+  const product: Record<string, unknown> = {
+    '@context': 'https://schema.org', '@type': 'Product', name, url,
+    image: [absoluteImage(row.image_url || row.image)],
+    description: buildProductDescription(row),
+    ...(row.sku ? { sku: row.sku } : {}),
+    ...(row.model ? { mpn: row.model } : {}),
+    ...(row.brand ? { brand: { '@type': 'Brand', name: stripNoise(String(row.brand)) } } : {}),
+  };
+  if (Number.isFinite(price) && price > 0) {
+    product.offers = {
+      '@type': 'Offer', url, priceCurrency: 'EGP', price: Math.round(price),
+      availability: row.in_stock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      seller: { '@type': 'Organization', name: BRAND_NAME },
+    };
+  }
+  const breadcrumb = {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: BRAND_NAME, item: BASE_URL },
+      { '@type': 'ListItem', position: 2, name: 'Products', item: `${BASE_URL}/products` },
+      { '@type': 'ListItem', position: 3, name, item: url },
+    ],
+  };
+  return [product, breadcrumb];
 }
 
 export { BASE_URL };

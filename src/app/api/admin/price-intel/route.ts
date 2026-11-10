@@ -36,14 +36,15 @@ export async function GET(request: NextRequest) {
   const rows = (prods ?? []).map((p) => {
     const m = store.items[p.id];
     const price = Number(p.price);
-    const saved = !!m && m.approval === 'approved';
+    const saved = !!m && (m.approval === 'approved' || m.approval === 'pending');
+    const draft = !!m && m.approval === 'pending';
     // Eligible for public display = homeX cheaper by at least the policy minimum (same rule the storefront applies).
-    const valid = saved && !!marketComparisonOf(price, { price: m.price, observedAt: m.observed_at });
+    const valid = saved && !draft && !!marketComparisonOf(price, { price: m.price, observedAt: m.observed_at });
     const it = byItem.get(p.id);
     return {
       id: p.id, sku: p.sku, brand: p.brand, model: p.model, name_en: p.name_en, name_ar: p.name_ar, image: p.image, price,
       comparison: saved ? {
-        retailer: m.retailer, url: m.url, price: m.price, observed_at: m.observed_at, enabled: m.enabled, valid, note: m.note ?? '', decided_by: m.decided_by ?? '',
+        retailer: m.retailer, url: m.url, price: m.price, observed_at: m.observed_at, enabled: m.enabled, valid, draft, note: m.note ?? '', decided_by: m.decided_by ?? '',
         savings_egp: Math.round(m.price) - Math.round(price), savings_pct: Math.floor(((Math.round(m.price) - Math.round(price)) / Math.round(m.price)) * 100),
       } : null,
       live: valid && m.enabled,
@@ -113,36 +114,47 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ...r });
     }
     if (action === 'save_reference') {
+      // Two modes: a complete, evidenced reference (published when eligible) or a hidden draft (never shown).
+      const draft = body.draft === true;
       const id = String(body.id ?? '');
       const url = String(body.url ?? '').trim();
       const price = Math.round(Number(String(body.price ?? '').replace(/,/g, '')));
       const date = String(body.observed_date ?? '').trim();
       const note = String(body.note ?? '').trim().slice(0, 300);
       const today = new Date().toISOString().slice(0, 10);
-      const retailer = marketRetailerOf(url);
+      const retailer = url ? marketRetailerOf(url) : null;
+      const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today && date >= '2026-01-01';
       if (!UUID_RE.test(id)) throw new Error('Invalid product.');
-      if (!retailer) throw new Error('Use an https product link from an allowed Egyptian retailer.');
       if (!(price > 0)) throw new Error('Enter the retailer’s actual cash selling price (not a crossed-out price).');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today || date < '2026-01-01') throw new Error('Enter the real date you saw this price (not in the future).');
-      if (body.confirm !== true) throw new Error('Confirm the listing is the exact model and variant, new, and that the price is its current cash price.');
+      if (url && !retailer) throw new Error('Use an https product link from an allowed Egyptian retailer.');
+      if (date && !dateOk) throw new Error('Enter the real date you saw this price (not in the future).');
+      if (!draft) {
+        if (!retailer) throw new Error('A source URL from an allowed Egyptian retailer is required to publish (or save as a hidden draft).');
+        if (!dateOk) throw new Error('The observation date is required to publish (or save as a hidden draft).');
+        if (body.confirm !== true) throw new Error('Confirm the listing is the exact model and variant, new, and that the price is its current cash price.');
+      }
       const { data: p } = await admin.from('products').select('sku,brand,model,price').eq('id', id).single();
       if (!p) throw new Error('Product not found.');
-      if (!marketComparisonOf(Number(p.price), { price, observedAt: new Date().toISOString() })) throw new Error(`The reference must be at least ${MIN_MARKET_SAVING_PERCENT}% above the homeX price (${Math.round(Number(p.price))} EGP) to be shown; smaller differences are not published.`);
-      const observed_at = `${date}T12:00:00.000Z`;
+      const eligible = !!marketComparisonOf(Number(p.price), { price, observedAt: new Date().toISOString() });
+      const observed_at = dateOk ? `${date}T12:00:00.000Z` : new Date().toISOString();
+      const publish = !draft && eligible && body.enabled !== false;
       const before = await mutate((items) => {
         const prev = items[id];
         items[id] = {
-          sku: p.sku, retailer, url: url.slice(0, 1000), price, observed_at, title: `${p.brand} ${p.model} (owner-verified)`, match_status: 'verified',
-          observations: [...(prev?.observations ?? []).slice(0, 10), { retailer, url: url.slice(0, 1000), price, observed_at, title: 'owner-verified' }],
-          flags: [], approval: 'approved', enabled: body.enabled !== false, decided_by: uid, decided_at: new Date().toISOString(), note: note || 'owner-verified static snapshot',
+          sku: p.sku, retailer: retailer ?? (prev?.retailer || 'unknown'), url: url.slice(0, 1000) || prev?.url || '', price, observed_at, title: `${p.brand} ${p.model} (owner-entered)`, match_status: 'verified',
+          observations: [...(prev?.observations ?? []).slice(0, 10), ...(retailer ? [{ retailer, url: url.slice(0, 1000), price, observed_at, title: 'owner-entered' }] : [])],
+          flags: draft ? ['draft'] : [], approval: draft ? 'pending' : 'approved', enabled: publish, decided_by: uid, decided_at: new Date().toISOString(),
+          note: draft ? `draft (not published)${note ? ` — ${note}` : ''}` : (eligible ? (note || 'owner-verified static snapshot') : `saved hidden: saving below ${MIN_MARKET_SAVING_PERCENT}% minimum${note ? ` — ${note}` : ''}`),
         };
-        return { previous: prev ? { retailer: prev.retailer, url: prev.url, price: prev.price, observed_at: prev.observed_at, enabled: prev.enabled } : null };
+        return { previous: prev ? { retailer: prev.retailer, url: prev.url, price: prev.price, observed_at: prev.observed_at, enabled: prev.enabled, approval: prev.approval } : null };
       });
-      await admin.from('price_research_observations').upsert({ product_id: id, source: retailer, url: url.slice(0, 1000), title: `${p.brand} ${p.model} (owner-verified)${note ? ` — ${note}` : ''}`.slice(0, 600),
-        brand: p.brand, model: p.model, price, available: true, observed_at, observed_day: date, status: 'verified', reasons: [], method: 'owner_manual' }, { onConflict: 'product_id,url,observed_day' });
-      await audit({ product_id: id, sku: p.sku, retailer, url, price, observed_date: date, note, ...before });
+      if (retailer && dateOk) {
+        await admin.from('price_research_observations').upsert({ product_id: id, source: retailer, url: url.slice(0, 1000), title: `${p.brand} ${p.model} (owner-entered)${note ? ` — ${note}` : ''}`.slice(0, 600),
+          brand: p.brand, model: p.model, price, available: true, observed_at, observed_day: date, status: 'verified', reasons: [], method: 'owner_manual' }, { onConflict: 'product_id,url,observed_day' });
+      }
+      await audit({ product_id: id, sku: p.sku, retailer, url, price, observed_date: date || null, note, draft, published: publish, ...before });
       revalidateStorefrontCatalog();
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, published: publish, draft, eligible });
     }
     if (action === 'delete_reference') {
       const id = String(body.id ?? '');

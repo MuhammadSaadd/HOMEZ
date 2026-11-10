@@ -4,7 +4,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { adminApiJson } from '@/lib/adminApiClient';
 
-type Cmp = { retailer: string; url: string; price: number; observed_at: string; enabled: boolean; valid: boolean; note: string; decided_by: string; savings_egp: number; savings_pct: number };
+type Cmp = { retailer: string; url: string; price: number; observed_at: string; enabled: boolean; valid: boolean; draft?: boolean; note: string; decided_by: string; savings_egp: number; savings_pct: number };
 type Row = {
   id: string; sku: string; brand: string; model: string; name_en: string; name_ar: string; image: string | null; price: number;
   comparison: Cmp | null; live: boolean; research: { status: string; reason: string; evidence_count: number } | null;
@@ -23,7 +23,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * observation date). Nothing researches or expires automatically; the owner enables, disables, edits or deletes them.
  * Retailer names and URLs are visible here only (owner); customers see "market reference" without competitor names.
  */
-export default function PriceIntelligencePanel({ ar }: { ar: boolean }) {
+export default function PriceIntelligencePanel({ ar, onOpenOffers }: { ar: boolean; onOpenOffers?: () => void }) {
   const tx = (en: string, a: string) => (ar ? a : en);
   const [rows, setRows] = useState<Row[]>([]);
   const [ov, setOv] = useState<Overview | null>(null);
@@ -35,6 +35,7 @@ export default function PriceIntelligencePanel({ ar }: { ar: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const [evidence, setEvidence] = useState<Obs[]>([]);
   const [ev, setEv] = useState({ url: '', price: '', date: today(), note: '', confirm: false });
+  const [refType, setRefType] = useState<'market' | 'former'>('market');
 
   const load = useCallback(async () => {
     try {
@@ -49,6 +50,9 @@ export default function PriceIntelligencePanel({ ar }: { ar: boolean }) {
     try {
       const r = await adminApiJson<Record<string, unknown>>('/api/admin/price-intel', { method: 'POST', body: JSON.stringify({ action, ...extra }) });
       const parts = ['changed', 'skipped'].filter((k) => k in r).map((k) => `${k}: ${String(r[k])}`);
+      if (r.draft === true) parts.push(tx('saved as hidden draft', 'اتحفظ كمسودة مخفية'));
+      else if (r.published === false && r.eligible === false) parts.push(tx('saved but hidden: saving is below 5%', 'اتحفظ بس مخفي: التوفير أقل من 5%'));
+      else if (r.published === true) parts.push(tx('published', 'اتنشر'));
       setMsg({ ok: true, text: `${label} ✓ ${parts.join(' · ')}` });
       await load();
       return true;
@@ -145,7 +149,8 @@ export default function PriceIntelligencePanel({ ar }: { ar: boolean }) {
                       <label className="flex items-center gap-1">
                         <input type="checkbox" checked={r.comparison.enabled} disabled={busy || (!r.comparison.valid && !r.comparison.enabled)}
                           onChange={(e) => void act('set_enabled', { ids: [r.id], enabled: e.target.checked }, `${r.sku} ${e.target.checked ? tx('enabled', 'اشتغل') : tx('disabled', 'اتوقف')}`)} />
-                        {!r.comparison.valid ? <span className="text-red-600">{tx('below 5% minimum — not shown', 'أقل من 5% — مش ظاهر')}</span> : null}
+                        {r.comparison.draft ? <span className="font-semibold text-gray-600">{tx('Draft — not published', 'مسودة — مش منشورة')}</span> : null}
+                        {!r.comparison.valid && !r.comparison.draft ? <span className="text-red-600">{tx('below 5% minimum — not shown', 'أقل من 5% — مش ظاهر')}</span> : null}
                       </label>
                     ) : '—'}
                   </td>
@@ -170,7 +175,20 @@ export default function PriceIntelligencePanel({ ar }: { ar: boolean }) {
                         </ul>
                       ) : <p className="text-gray-500">{tx('No stored observations.', 'لا توجد ملاحظات محفوظة.')}</p>}
                       <div className="flex flex-wrap items-center gap-2 border-t border-gray-200 pt-2">
-                        <b>{r.comparison ? tx('Edit reference', 'تعديل المرجع') : tx('Add verified reference', 'إضافة مرجع موثّق')}:</b>
+                        <b>{r.comparison ? tx('Edit reference', 'تعديل المرجع') : tx('Add reference', 'إضافة مرجع')}:</b>
+                        <select className="input-field py-1" value={refType} onChange={(e) => setRefType(e.target.value as 'market' | 'former')} aria-label={tx('Reference type', 'نوع المرجع')}>
+                          <option value="market">{tx('External market observation', 'سعر متجر تاني (مرجع سوق)')}</option>
+                          <option value="former">{tx('Genuine former homeX price', 'سعر سابق حقيقي لـ homeX')}</option>
+                        </select>
+                      </div>
+                      {refType === 'former' ? (
+                        <p className="rounded border border-amber-200 bg-amber-50 p-2 text-amber-900">
+                          {tx('A genuine former homeX price is a price homeX actually charged before. It is managed separately in Pricing > Genuine Offers (with its own evidence and labels) and is never mixed with external market references.',
+                            'السعر السابق الحقيقي هو سعر homeX باعت بيه قبل كده. بيتدار منفصل من التسعير > العروض الحقيقية، ومش بيتخلط مع مراجع أسعار السوق.')}
+                          {onOpenOffers ? <button type="button" className="ms-2 font-semibold underline" onClick={onOpenOffers}>{tx('Open Genuine Offers', 'افتح العروض الحقيقية')}</button> : null}
+                        </p>
+                      ) : null}
+                      <div className={`flex flex-wrap items-center gap-2 ${refType === 'former' ? 'hidden' : ''}`}>
                         <input className="input-field w-72 py-1" placeholder={tx('Retailer product URL (https)', 'رابط المنتج عند المتجر')} value={ev.url} onChange={(e) => setEv({ ...ev, url: e.target.value })} />
                         <input className="input-field w-28 py-1" inputMode="numeric" placeholder={tx('Cash price', 'سعر الكاش')} value={ev.price} onChange={(e) => setEv({ ...ev, price: e.target.value })} />
                         <input type="date" className="input-field py-1" max={today()} value={ev.date} onChange={(e) => setEv({ ...ev, date: e.target.value })} />
@@ -178,7 +196,11 @@ export default function PriceIntelligencePanel({ ar }: { ar: boolean }) {
                         <label className="flex items-center gap-1"><input type="checkbox" checked={ev.confirm} onChange={(e) => setEv({ ...ev, confirm: e.target.checked })} />{tx('Exact model/variant, new, real cash price on that date', 'نفس الموديل واللون، جديد، سعر كاش حقيقي في التاريخ ده')}</label>
                         <button type="button" className="btn-primary px-3 py-1 text-xs" disabled={busy || !ev.confirm || !ev.url || !ev.price}
                           onClick={() => void act('save_reference', { id: r.id, url: ev.url, price: ev.price, observed_date: ev.date, note: ev.note, confirm: ev.confirm }, tx('Reference saved', 'تم حفظ المرجع')).then((ok) => ok && setEv({ ...ev, confirm: false }))}>
-                          {tx('Save', 'حفظ')}
+                          {tx('Save & publish', 'حفظ ونشر')}
+                        </button>
+                        <button type="button" className="btn-outline px-3 py-1 text-xs" disabled={busy || !ev.price}
+                          onClick={() => void act('save_reference', { id: r.id, url: ev.url, price: ev.price, observed_date: ev.date, note: ev.note, draft: true }, tx('Draft saved', 'اتحفظت المسودة'))}>
+                          {tx('Save as hidden draft', 'حفظ كمسودة مخفية')}
                         </button>
                         {r.comparison ? (
                           <button type="button" className="px-2 py-1 text-xs text-red-600 underline" disabled={busy}
@@ -187,6 +209,27 @@ export default function PriceIntelligencePanel({ ar }: { ar: boolean }) {
                           </button>
                         ) : null}
                       </div>
+                      {refType === 'market' && Number(String(ev.price).replace(/,/g, '')) > 0 ? (() => {
+                        const refP = Math.round(Number(String(ev.price).replace(/,/g, '')));
+                        const diff = refP - Math.round(r.price);
+                        const pct = refP > 0 ? (diff / refP) * 100 : 0;
+                        const ok = diff > 0 && pct >= 5;
+                        return (
+                          <div className="rounded border border-gray-200 bg-white p-2">
+                            <p className="text-[11px] font-semibold uppercase text-gray-500">{tx('Public preview', 'معاينة للعميل')}</p>
+                            {ok ? (
+                              <p className="mt-1"><span className="text-base font-black">{r.price.toLocaleString()} EGP</span>
+                                <span className="ms-2 text-gray-500 line-through">{tx('Market reference', 'السعر المرجعي في السوق')} {refP.toLocaleString()} EGP</span>
+                                <span className="ms-2 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white">{Math.floor(pct)}% {tx('less', 'أقل')}</span>
+                                <span className="ms-2 font-semibold text-red-700">{tx('Save', 'وفّر')} {diff.toLocaleString()} EGP</span>
+                                <span className="block text-[11px] text-gray-500">{tx(`Compared with a market listing for the same model observed on ${ev.date || '-'}. Not a previous homeX price.`, `مقارنة بسعر نفس الموديل في السوق بتاريخ ${ev.date || '-'}. ده مش سعر سابق لـ homeX.`)}</span></p>
+                            ) : (
+                              <p className="mt-1 text-gray-600">{tx(`Not shown to customers: saving is ${diff.toLocaleString()} EGP (${pct.toFixed(2)}%). A market reference is shown only when homeX is at least 5% cheaper.`, `مش هيظهر للعميل: التوفير ${diff.toLocaleString()} ج.م (${pct.toFixed(2)}%). المرجع بيظهر بس لو homeX أرخص بـ 5% على الأقل.`)}</p>
+                            )}
+                            <p className="mt-1 text-[11px] text-gray-500">{tx('Exact saving', 'التوفير بالظبط')}: {diff.toLocaleString()} EGP · {pct.toFixed(2)}%</p>
+                          </div>
+                        );
+                      })() : null}
                     </td>
                   </tr>
                 ) : null}
