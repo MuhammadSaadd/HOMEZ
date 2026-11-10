@@ -86,7 +86,7 @@ export default function PriceIntelligencePanel({ ar }: { ar: boolean }) {
   return (
     <div className="space-y-4">
       <p className="text-xs text-gray-600">
-        {tx('Each saved comparison is a fixed market snapshot: one verified price for the exact same model at an Egyptian retailer, with the date it was observed. Snapshots never change or expire on their own and selling prices are never touched. Turn them on or off here; disabled snapshots are kept so the campaign can be switched back on.',
+        {tx('Each saved comparison is a fixed market snapshot: one verified price for the exact same model at an Egyptian retailer, with the date it was observed. Snapshots never change or expire on their own and selling prices are never touched. Turn them on or off here; disabled snapshots are kept so the campaign can be switched back on. Only savings of at least 5% are ever shown to customers.',
           'كل مقارنة محفوظة هي لقطة ثابتة لسعر نفس الموديل عند متجر مصري بتاريخ تسجيله. اللقطات مش بتتغير ولا بتنتهي لوحدها، وأسعار البيع مش بتتلمس. شغّلها أو وقّفها من هنا، والمتوقف بيفضل محفوظ عشان ترجعه وقت ما تحب.')}
       </p>
       {ov ? (
@@ -145,7 +145,7 @@ export default function PriceIntelligencePanel({ ar }: { ar: boolean }) {
                       <label className="flex items-center gap-1">
                         <input type="checkbox" checked={r.comparison.enabled} disabled={busy || (!r.comparison.valid && !r.comparison.enabled)}
                           onChange={(e) => void act('set_enabled', { ids: [r.id], enabled: e.target.checked }, `${r.sku} ${e.target.checked ? tx('enabled', 'اشتغل') : tx('disabled', 'اتوقف')}`)} />
-                        {!r.comparison.valid ? <span className="text-red-600">{tx('homeX not cheaper', 'homeX مش أرخص')}</span> : null}
+                        {!r.comparison.valid ? <span className="text-red-600">{tx('below 5% minimum — not shown', 'أقل من 5% — مش ظاهر')}</span> : null}
                       </label>
                     ) : '—'}
                   </td>

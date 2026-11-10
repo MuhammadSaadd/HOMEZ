@@ -191,6 +191,9 @@ export function marketRetailerOf(url: string): string | null {
  * Returns null when homeX is not cheaper or the observation date is invalid / in the future.
  * Static snapshot: no automatic age limit (the owner enables/disables comparisons in Admin).
  */
+/** Minimum exact saving (reference - homeX) / reference x 100 for a market comparison to be shown anywhere. */
+export const MIN_MARKET_SAVING_PERCENT = 5;
+
 export function marketComparisonOf(
   homexPrice: number | null | undefined,
   ref: MarketReference | null | undefined,
@@ -204,7 +207,8 @@ export function marketComparisonOf(
   const difference = retailerPrice - Math.round(p);
   const exact = (difference / retailerPrice) * 100;
   // Any genuine positive difference counts (no 10% floor, no 30% cap); evidence is vetted before approval.
-  if (difference <= 0) return null;
+  // Owner policy (2026-11-10): a market comparison is shown only when the exact saving is at least 5%.
+  if (difference <= 0 || exact < MIN_MARKET_SAVING_PERCENT) return null;
   return { difference, percent: Math.floor(exact), retailerPrice, observedAt: ref.observedAt };
 }
 

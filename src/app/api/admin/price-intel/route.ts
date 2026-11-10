@@ -6,7 +6,7 @@ import { rejectAdminMutationIfInvalid } from '@/lib/server/adminMutationGuard';
 import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_JSON_BODY_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { UUID_RE } from '@/lib/adminSessionTokenShared';
-import { marketRetailerOf } from '@/lib/pricing';
+import { MIN_MARKET_SAVING_PERCENT, marketComparisonOf, marketRetailerOf } from '@/lib/pricing';
 import { loadMarketStore, MARKET_KEY, type MarketItem } from '@/lib/server/marketComparisons';
 import { revalidateStorefrontCatalog } from '@/lib/server/storefrontCacheInvalidation';
 
@@ -37,7 +37,8 @@ export async function GET(request: NextRequest) {
     const m = store.items[p.id];
     const price = Number(p.price);
     const saved = !!m && m.approval === 'approved';
-    const valid = saved && Math.round(m.price) > Math.round(price);
+    // Eligible for public display = homeX cheaper by at least the policy minimum (same rule the storefront applies).
+    const valid = saved && !!marketComparisonOf(price, { price: m.price, observedAt: m.observed_at });
     const it = byItem.get(p.id);
     return {
       id: p.id, sku: p.sku, brand: p.brand, model: p.model, name_en: p.name_en, name_ar: p.name_ar, image: p.image, price,
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
           if (!all && !ids.includes(id)) continue;
           if (m.approval !== 'approved') { skipped++; continue; }
           // A snapshot can only be shown when homeX is genuinely cheaper than the saved reference.
-          if (enabled && !(Math.round(m.price) > Math.round(prices.get(id) ?? Infinity))) { skipped++; continue; }
+          if (enabled && !marketComparisonOf(prices.get(id), { price: m.price, observedAt: m.observed_at })) { skipped++; continue; }
           if (m.enabled !== enabled) { items[id] = { ...m, enabled }; changed++; }
         }
         return { changed, skipped };
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest) {
       if (body.confirm !== true) throw new Error('Confirm the listing is the exact model and variant, new, and that the price is its current cash price.');
       const { data: p } = await admin.from('products').select('sku,brand,model,price').eq('id', id).single();
       if (!p) throw new Error('Product not found.');
-      if (!(price > Math.round(Number(p.price)))) throw new Error(`The reference must be higher than the homeX price (${Math.round(Number(p.price))} EGP); otherwise there is no saving to show.`);
+      if (!marketComparisonOf(Number(p.price), { price, observedAt: new Date().toISOString() })) throw new Error(`The reference must be at least ${MIN_MARKET_SAVING_PERCENT}% above the homeX price (${Math.round(Number(p.price))} EGP) to be shown; smaller differences are not published.`);
       const observed_at = `${date}T12:00:00.000Z`;
       const before = await mutate((items) => {
         const prev = items[id];
