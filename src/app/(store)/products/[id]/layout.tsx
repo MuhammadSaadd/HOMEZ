@@ -16,6 +16,8 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
     return {
       title: { absolute: `Product | ${BRAND_NAME}` },
       alternates: { canonical: `${SITE}/products/${params.id}` },
+      // Unknown or unpublished product (e.g. on supplier-verification hold): keep it out of search results.
+      robots: { index: false, follow: true },
     };
   }
   const title = buildProductTitle(row);
