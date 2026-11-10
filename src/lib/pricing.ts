@@ -158,6 +158,11 @@ export const MARKET_RETAILERS = {
   'abdelazizstreet.co': 'Abdelaziz Street',
   'shaheeneg.com': 'Shaheen',
   'brandmart.store': 'Brandmart',
+  'elogailstores.com': 'Elogail Stores',
+  'alreyadastore.com': 'Al Reyada Store',
+  'almorshedymarts.net': 'Almorshedy Marts',
+  'ehabcenter.com': 'Ehab Center',
+  'alhaythamgroup.com': 'Al Haytham Group',
 } as const;
 /**
  * Owner-entered evidence must have been checked within this many days when it is saved. Saved comparisons are
