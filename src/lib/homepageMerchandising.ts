@@ -42,7 +42,7 @@ export const HOMEPAGE_PRODUCT_SELECT =
   ].join(',');
 
 /** Same payload as homepage rail cards — includes `product_images` for resolver priority */
-export const PRODUCTS_GRID_SELECT = `${HOMEPAGE_PRODUCT_SELECT},product_images(image_url)`;
+export const PRODUCTS_GRID_SELECT = `${HOMEPAGE_PRODUCT_SELECT},product_images(image_url,sort_order)`;
 
 /**
  * Homepage merchandising-only payload: merges a global slice + per–category_parent slices

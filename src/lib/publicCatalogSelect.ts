@@ -70,7 +70,7 @@ export const PDP_PUBLIC_PRODUCT_SELECT = [
   'deleted_at',
   'sku',
   'compatibility',
-  'product_images(image_url)',
+  'product_images(image_url,sort_order)',
 ].join(',');
 
 export const VARIANT_PUBLIC_SELECT = [

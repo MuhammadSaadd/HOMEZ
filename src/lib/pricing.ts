@@ -8,8 +8,12 @@ export function validCompareAt(price: number | null | undefined, compareAt: numb
   const p = Number(price);
   const c = Number(compareAt);
   if (!Number.isFinite(p) || !Number.isFinite(c) || p <= 0 || c <= 0) return null;
-  return c > p ? c : null;
+  // Owner policy: a saving is only shown to customers when it is at least 5% (same minimum as market comparisons).
+  return c > p && ((c - p) / c) * 100 >= MIN_DISPLAY_SAVING_PERCENT ? c : null;
 }
+
+/** Minimum customer-facing saving for any struck-through price (homeX discount or market comparison). */
+export const MIN_DISPLAY_SAVING_PERCENT = 5;
 
 /** floor((compareAt - price) / compareAt * 100); 0 when there is no genuine comparison. */
 export function discountPercentOf(price: number | null | undefined, compareAt: number | null | undefined): number {
@@ -192,7 +196,7 @@ export function marketRetailerOf(url: string): string | null {
  * Static snapshot: no automatic age limit (the owner enables/disables comparisons in Admin).
  */
 /** Minimum exact saving (reference - homeX) / reference x 100 for a market comparison to be shown anywhere. */
-export const MIN_MARKET_SAVING_PERCENT = 5;
+export const MIN_MARKET_SAVING_PERCENT = MIN_DISPLAY_SAVING_PERCENT;
 
 export function marketComparisonOf(
   homexPrice: number | null | undefined,

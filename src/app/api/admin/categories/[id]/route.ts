@@ -36,12 +36,22 @@ export async function PATCH(request: NextRequest, context: Ctx) {
   if (typeof raw.parent_slug === 'string') patch.parent_slug = raw.parent_slug.trim().slice(0, 200);
   else if (raw.parent_slug === null) patch.parent_slug = null;
   if (typeof raw.is_active === 'boolean') patch.is_active = raw.is_active;
+  if (Number.isInteger(raw.sort_order) && Number(raw.sort_order) >= 0 && Number(raw.sort_order) < 100000) patch.sort_order = Number(raw.sort_order);
 
   if (!Object.keys(patch).length) {
     return NextResponse.json({ ok: false, error: 'No valid fields.' }, { status: 400 });
   }
 
   const admin = getAdminServiceSupabase();
+  // Products reference a subcategory by its English name (and a parent by slug): renaming or moving one in use would detach them.
+  if ('name_en' in patch || 'parent_slug' in patch) {
+    const { data: cur } = await admin.from('categories').select('slug,parent_slug,name_en').eq('id', id).maybeSingle();
+    if (cur?.parent_slug && (patch.name_en !== undefined && patch.name_en !== cur.name_en || patch.parent_slug !== undefined && patch.parent_slug !== cur.parent_slug)) {
+      const { count } = await admin.from('products').select('id', { count: 'exact', head: true })
+        .is('deleted_at', null).eq('category_slug', cur.parent_slug).ilike('category', String(cur.name_en ?? ''));
+      if ((count ?? 0) > 0) return NextResponse.json({ ok: false, error: `This subcategory has ${count} product(s); its English name and parent cannot change without moving them.` }, { status: 409 });
+    }
+  }
   const { data, error } = await admin.from('categories').update(patch).eq('id', id).select(CATEGORY_ADMIN).maybeSingle();
   if (error || !data) {
     if (process.env.NODE_ENV !== 'production') console.warn(error);

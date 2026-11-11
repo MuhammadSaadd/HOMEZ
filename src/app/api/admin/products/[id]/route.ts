@@ -84,12 +84,27 @@ export async function PATCH(request: NextRequest, context: Ctx) {
 
   const responseCols = adminProductSelectList(adminImportSourceFieldsEnabled());
 
+  // Audit: remember the previous values of the scalar fields being changed (price, publication, stock, names…).
+  const auditKeys = Object.keys(row).filter((k) => ['string', 'number', 'boolean'].includes(typeof row[k]) || row[k] === null).slice(0, 40);
+  const { data: before } = auditKeys.length
+    ? await admin.from('products').select(['sku', ...auditKeys].join(',')).eq('id', id).maybeSingle()
+    : { data: null };
+  const uid = request.headers.get('x-hx-staff-id');
+
   let lastErr: unknown;
   for (const body of attempts) {
     const keys = Object.keys(body).filter((k) => body[k as keyof typeof body] !== undefined);
     if (!keys.length) continue;
     const { data, error } = await admin.from('products').update(body).eq('id', id).select(responseCols).maybeSingle();
     if (!error && data) {
+      if (before) {
+        const prev = before as unknown as Record<string, unknown>;
+        const changes = Object.fromEntries(keys.filter((k) => k in prev && String(prev[k] ?? '') !== String((body as Record<string, unknown>)[k] ?? ''))
+          .map((k) => [k, { from: prev[k] ?? null, to: (body as Record<string, unknown>)[k] ?? null }]));
+        if (Object.keys(changes).length) {
+          await admin.from('admin_audit_log').insert({ actor: uid, action: 'product.update', record_table: 'products', record_id: id, detail: { sku: prev.sku, changes } });
+        }
+      }
       revalidateStorefrontCatalog();
       return NextResponse.json({ ok: true, product: data });
     }
@@ -116,7 +131,15 @@ export async function DELETE(request: NextRequest, context: Ctx) {
   if (!id) return NextResponse.json({ ok: false, error: 'Missing id.' }, { status: 400 });
 
   const admin = getAdminServiceSupabase();
-  const { error } = await admin.from('products').delete().eq('id', id);
+  // Soft delete: the row (and any order history pointing at it) is kept and can be restored; it disappears from
+  // the store and Admin lists, which already exclude deleted_at rows.
+  const { data: prev } = await admin.from('products').select('sku,is_active,client_approved').eq('id', id).maybeSingle();
+  if (!prev) return NextResponse.json({ ok: false, error: 'Not found.' }, { status: 404 });
+  const { error } = await admin.from('products').update({ deleted_at: new Date().toISOString(), is_active: false }).eq('id', id).is('deleted_at', null);
+  if (!error) {
+    await admin.from('admin_audit_log').insert({ actor: request.headers.get('x-hx-staff-id'), action: 'product.delete', record_table: 'products', record_id: id,
+      detail: { sku: prev.sku, soft: true, was_published: !!(prev.is_active && prev.client_approved) } });
+  }
   if (error) {
     if (process.env.NODE_ENV !== 'production') console.warn('[admin-products DELETE]', error);
     return NextResponse.json({ ok: false, error: 'Could not delete product.' }, { status: 400 });

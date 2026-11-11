@@ -24,10 +24,11 @@ import LowStockWidget from '@/components/admin/LowStockWidget';
 import InstallAdminApp from '@/components/admin/InstallAdminApp';
 import HomepageBannersPanel from '@/components/admin/HomepageBannersPanel';
 import HomepageSettingsPanel from '@/components/admin/HomepageSettingsPanel';
-import OffersPanel from '@/components/admin/OffersPanel';
+import OffersPricingPanel from '@/components/admin/OffersPricingPanel';
+import ProductGalleryManager from '@/components/admin/ProductGalleryManager';
+import CategoriesPanel from '@/components/admin/CategoriesPanel';
 import DashboardOverview, { type ProductStats } from '@/components/admin/DashboardOverview';
 import { AdminNotificationBell, buildAdminAlerts, type AdminAlert } from '@/components/admin/AdminNotifications';
-import PriceIntelligencePanel from '@/components/admin/PriceIntelligencePanel';
 import { normalizeHomepageSections, sortHomepageSections } from '@/lib/homepageSections';
 import { ADMIN_CATEGORY_PARENT_OPTIONS, adminChildOptionsForParent } from '@/lib/catalog/retailBrowsing';
 
@@ -945,6 +946,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
   const [formProductId, setFormProductId] = useState<string | null>(null);
+  // Gallery edits save immediately; keep the form's main-image field in step so a later form save cannot revert it.
+  const handleGalleryPrimary = useCallback((url: string) => setFormData((current) => (current.image === url ? current : { ...current, image: url })), []);
   const [formData, setFormData] = useState<ProductFormState>(emptyProductForm);
   const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([]);
   const [formSaving, setFormSaving] = useState(false);
@@ -952,7 +955,6 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const [productStats, setProductStats] = useState<ProductStats | null>(null);
   const [lowStockCounts, setLowStockCounts] = useState<{ soldOut: number; one: number; two: number } | null>(null);
   const [expandedProductId, setExpandedProductId] = useState<string | null>(null);
-  const [offersTab, setOffersTab] = useState<'market' | 'discounts'>('market');
   const [offerFormOpen, setOfferFormOpen] = useState(false);
   const [offerFormMode, setOfferFormMode] = useState<'add' | 'edit'>('add');
   const [offerFormData, setOfferFormData] = useState<OfferFormState>(emptyOfferForm);
@@ -3509,169 +3511,10 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
               )}
 
               {active === 'Categories' && (
-                <ControlPanel title={adminUiLanguage === 'ar' ? 'إدارة الأقسام' : 'Categories Management'}>
-                  {(() => {
-                    const byParent = new Map<string, number>();
-                    const byChildUnder = new Map<string, Map<string, number>>();
-                    for (const p of products) {
-                      if (p.visible === false) continue;
-                      const cp = (p.categoryParent ?? '').trim() || '(unset)';
-                      const ch = (p.category ?? '').trim() || '(unset child)';
-                      byParent.set(cp, (byParent.get(cp) ?? 0) + 1);
-                      if (!byChildUnder.has(cp)) byChildUnder.set(cp, new Map());
-                      const m = byChildUnder.get(cp)!;
-                      m.set(ch, (m.get(ch) ?? 0) + 1);
-                    }
-                    const rows = ADMIN_CATEGORY_PARENT_OPTIONS;
-                    return (
-                      <div className="border-b border-gray-100 p-4">
-                        <p className="mb-3 text-[11px] font-black uppercase tracking-wide text-gray-500">
-                          {language === 'ar' ? 'أرفف المتجر (من حقول المنتج)' : 'Storefront shelves (from product taxonomy)'}
-                        </p>
-                        <div className="overflow-x-auto">
-                          <table className="w-full min-w-[520px] text-sm">
-                            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                              <tr>
-                                <th className="px-3 py-2 text-left font-black">{language === 'ar' ? 'الرف الأم' : 'Parent'}</th>
-                                <th className="px-3 py-2 text-left font-black">{language === 'ar' ? 'العدد' : 'Count'}</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                              {rows.map((label) => (
-                                <tr key={label}>
-                                  <td className="px-3 py-2 font-semibold text-gray-900">{label}</td>
-                                  <td className="px-3 py-2 font-bold">{byParent.get(label) ?? 0}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                          {rows.map((label) => {
-                            const childCounts = byChildUnder.get(label) ?? new Map<string, number>();
-                            const childOptions = adminChildOptionsForParent(label)
-                              .map((child) => ({ child, count: childCounts.get(child) ?? 0 }))
-                              .filter(({ count }) => showUnusedCategories || count > 0);
-                            return (
-                              <div key={`${label}-children`} className="rounded-xl border border-gray-200 bg-white p-3">
-                                <div className="mb-2 flex items-center justify-between gap-2">
-                                  <p className="text-sm font-black text-gray-950">{label}</p>
-                                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-black text-gray-600">
-                                    {byParent.get(label) ?? 0}
-                                  </span>
-                                </div>
-                                <div className="space-y-1.5">
-                                  {childOptions.length ? childOptions.map(({ child, count }) => (
-                                    <div key={`${label}-${child}`} className="grid gap-2 rounded-lg bg-gray-50 px-2 py-2 text-xs sm:grid-cols-[1fr_auto_auto_auto] sm:items-center">
-                                      <span className="font-semibold text-gray-800">{child}</span>
-                                      <span className={`rounded-full px-2 py-0.5 text-center font-black ${count > 0 ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-400'}`}>
-                                        {count} active
-                                      </span>
-                                      <span className="rounded-full bg-white px-2 py-0.5 text-center font-bold text-gray-500">
-                                        Sort {adminChildOptionsForParent(label).indexOf(child) + 1}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setProductCategoryFilter(child);
-                                          setProductPage(1);
-                                          setActive('Products');
-                                        }}
-                                        className="rounded border border-gray-200 bg-white px-2 py-1 font-bold text-gray-600 hover:bg-gray-100"
-                                      >
-                                        Edit products
-                                      </button>
-                                    </div>
-                                  )) : (
-                                    <p className="rounded-lg bg-gray-50 px-2 py-2 text-xs font-semibold text-gray-400">
-                                      {language === 'ar' ? 'لا توجد فروع مستخدمة' : 'No active child categories'}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <details className="mt-3 text-xs text-gray-600">
-                          <summary className="cursor-pointer font-bold text-gray-800">
-                            {language === 'ar' ? 'عرض أكثر تصنيفات فرعية' : 'Expand top child mixes'}
-                          </summary>
-                          <ul className="mt-2 max-h-52 list-disc space-y-1 overflow-y-auto ps-5">
-                            {rows.flatMap((label) => {
-                              const m = Array.from((byChildUnder.get(label) ?? new Map<string, number>()).entries())
-                                .filter(([, c]) => showUnusedCategories || c > 0)
-                                .sort((a, b) => b[1] - a[1])
-                                .slice(0, 12);
-                              return m.map(([childLabel, cnt]) => (
-                                <li key={`${label}-${childLabel}`}>
-                                  <span className="font-semibold text-gray-800">{label}</span>
-                                  {' · '}
-                                  {childLabel}
-                                  {' — '}
-                                  <span className="font-black">{cnt}</span>
-                                </li>
-                              ));
-                            })}
-                          </ul>
-                        </details>
-                      </div>
-                    );
-                  })()}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 p-4">
-                    <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-gray-700">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-gray-300"
-                        checked={showUnusedCategories}
-                        onChange={(e) => setShowUnusedCategories(e.target.checked)}
-                      />
-                      {language === 'ar' ? 'عرض أقسام بلا مخزون فعّال' : 'Show unused (0 active products)'}
-                    </label>
-                    {SHOW_DEV_CATEGORY_CREATE && (
-                      <button type="button" onClick={() => void handleAddCategory()} className="btn-primary">
-                        <Plus size={15} /> {language === 'ar' ? 'إضافة قسم' : 'Add Category'}
-                      </button>
-                    )}
+                <ControlPanel title={adminUiLanguage === 'ar' ? 'الأقسام' : 'Categories'}>
+                  <div className="p-4">
+                    <CategoriesPanel ar={adminUiLanguage === 'ar'} />
                   </div>
-                  {SHOW_DEV_CATEGORY_CREATE && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] text-sm">
-                      <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                        <tr>{['name en', 'name ar', 'products', 'visibility', 'actions'].map((head) => <th key={head} className="px-4 py-3 text-left font-black">{head}</th>)}</tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {categories
-                          .map((category) => ({
-                            category,
-                            count: products.filter((product) => product.visible !== false && product.categorySlug === category.slug).length,
-                          }))
-                          .filter(({ count }) => showUnusedCategories || count > 0)
-                          .map(({ category, count }) => {
-                            const isVisible = category.isActive !== false;
-
-                            return (
-                              <tr key={category.id} className={isVisible ? 'hover:bg-gray-50' : 'bg-gray-50 opacity-60'}>
-                                <td className="px-4 py-3 font-bold text-gray-950">{category.name}</td>
-                                <td className="px-4 py-3 font-bold text-gray-950">{category.nameAr}</td>
-                                <td className="px-4 py-3 font-black">{count}</td>
-                                <td className="px-4 py-3">
-                                  <button type="button" onClick={() => void handleToggleCategory(category)} className={`rounded-full border px-2 py-1 text-xs font-black ${isVisible ? 'border-green-200 bg-green-50 text-green-700' : 'border-gray-200 bg-gray-50 text-gray-500'}`}>
-                                    {isVisible ? 'Visible' : 'Hidden'}
-                                  </button>
-                                </td>
-                                <td className="px-4 py-3">
-                                  <div className="flex gap-1">
-                                    <button type="button" onClick={() => void handleEditCategory(category)} className="rounded p-2 text-blue-600 hover:bg-blue-50"><Pencil size={15} /></button>
-                                    <button type="button" onClick={() => void handleDeleteCategory(category)} className="rounded p-2 text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
-                  </div>
-                  )}
                 </ControlPanel>
               )}
 
@@ -3828,98 +3671,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
               {(active === 'Offers' || active === 'Static Price Comparisons') && (
                 <ControlPanel title={adminUiLanguage === 'ar' ? 'العروض والأسعار' : 'Offers & Pricing'}>
-                  <div className="flex flex-wrap gap-2 border-b border-gray-100 p-3" role="tablist">
-                    {([
-                      ['market', dashLang === 'ar' ? 'مقارنات السوق' : 'Market Comparisons', dashLang === 'ar' ? 'سعر مرجعي من متجر خارجي' : 'External retailer reference'],
-                      ['discounts', dashLang === 'ar' ? 'خصومات homeX الحقيقية' : 'Genuine homeX Discounts', dashLang === 'ar' ? 'سعر homeX السابق موثّق' : 'Documented previous homeX price'],
-                    ] as const).map(([key, label, hint]) => {
-                      const on = (active === 'Static Price Comparisons' ? 'market' : offersTab) === key;
-                      return (
-                        <button key={key} type="button" role="tab" aria-selected={on}
-                          onClick={() => { setOffersTab(key); setActive('Offers'); }}
-                          className={`min-w-0 rounded-lg border px-3 py-2 text-start ${on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
-                          <span className="block text-sm font-black">{label}</span>
-                          <span className="block text-[11px] font-semibold text-gray-500">{hint}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="p-4">
+                    <OffersPricingPanel ar={adminUiLanguage === 'ar'} />
                   </div>
-                  {(active === 'Static Price Comparisons' || offersTab === 'market') ? (
-                    <div className="p-4">
-                      <PriceIntelligencePanel ar={adminUiLanguage === 'ar'} onOpenOffers={() => { setOffersTab('discounts'); setActive('Offers'); }} />
-                    </div>
-                  ) : (
-                  <div className="space-y-4 p-4">
-                  <OffersPanel ar={adminUiLanguage === 'ar'} />
-                  <details className="rounded-lg border border-gray-200">
-                  <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-gray-700">{dashLang === 'ar' ? 'حقول السعر المرجعي القديمة على المنتج' : 'Legacy per-product reference-price fields'}</summary>
-                  <div className="flex items-center justify-between border-b border-gray-100 p-4">
-                    <p className="text-sm font-semibold text-gray-500">
-                      {offersProducts.length} {language === 'ar' ? 'عرض نشط' : 'active offers'}
-                    </p>
-                    <button onClick={openAddOfferForm} className="btn-primary">
-                      <Plus size={15} /> {language === 'ar' ? 'إضافة عرض' : 'Add Offer'}
-                    </button>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[860px] text-sm">
-                      <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                        <tr>
-                          {[
-                            language === 'ar' ? 'المنتج' : 'product',
-                            language === 'ar' ? 'سعرنا' : 'our price',
-                            language === 'ar' ? 'السعر المرجعي' : 'reference price',
-                            language === 'ar' ? 'التوفير' : 'savings',
-                            language === 'ar' ? 'المصدر' : 'source',
-                            language === 'ar' ? 'الشارة' : 'badge',
-                            language === 'ar' ? 'إجراءات' : 'actions',
-                          ].map((head) => <th key={head} className="px-4 py-3 text-left font-black">{head}</th>)}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {offersProducts.map((product) => {
-                          const savings = product.marketPrice ? product.marketPrice - product.price : 0;
-                          return (
-                            <tr key={product.id} className="hover:bg-gray-50">
-                              <td className="px-4 py-3">
-                                <div className="flex items-center gap-3">
-                                  <ProductVisual icon={product.icon} imageUrl={product.imageUrl} size="sm" label="" className="h-10 w-12 rounded-md" />
-                                  <p className="font-bold text-gray-950 line-clamp-2 max-w-[200px]">{language === 'ar' ? product.name_ar : product.name_en}</p>
-                                </div>
-                              </td>
-                              <td className="px-4 py-3 font-black text-gray-950">{formatPrice(product.price, language)}</td>
-                              <td className="px-4 py-3 font-semibold text-gray-400 line-through">{formatPrice(product.marketPrice!, language)}</td>
-                              <td className="px-4 py-3 font-bold text-green-700">
-                                {savings > 0 ? formatPrice(savings, language) : '—'}
-                              </td>
-                              <td className="px-4 py-3 text-gray-500">{product.competitorName || '—'}</td>
-                              <td className="px-4 py-3">
-                                {product.isCheapest
-                                  ? <span className="rounded-full bg-teal-50 px-2 py-1 text-[10px] font-black text-teal-700">✓ {language === 'ar' ? 'أفضل سعر' : 'best price'}</span>
-                                  : <span className="text-gray-400">—</span>}
-                              </td>
-                              <td className="px-4 py-3">
-                                <div className="flex items-center gap-1">
-                                  <button onClick={() => openEditOfferForm(product)} className="rounded p-2 text-blue-600 hover:bg-blue-50" title="Edit offer"><Pencil size={15} /></button>
-                                  <button onClick={() => void handleRemoveOffer(product)} disabled={savingIds.includes(product.id)} className="rounded p-2 text-red-600 hover:bg-red-50" title="Remove offer"><Trash2 size={15} /></button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                        {offersProducts.length === 0 && (
-                          <tr>
-                            <td colSpan={7} className="px-4 py-10 text-center text-sm font-semibold text-gray-400">
-                              {language === 'ar' ? 'لا توجد عروض بعد. اضغط "إضافة عرض" لإنشاء أول عرض.' : 'No offers yet. Click "Add Offer" to create the first one.'}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  </details>
-                  </div>
-                  )}
                 </ControlPanel>
               )}
 
@@ -4807,6 +4561,11 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                   )}
                 </div>
 
+                {formMode === 'edit' && formProductId ? (
+                  <FormField label={language === 'ar' ? 'صور المنتج' : 'Product photos'}>
+                    <ProductGalleryManager productId={formProductId} ar={language === 'ar'} onPrimaryChange={handleGalleryPrimary} />
+                  </FormField>
+                ) : (
                 <FormField label={language === 'ar' ? 'صورة المنتج' : 'Product image'}>
                   <div className="space-y-2">
                     <label className="btn-outline inline-flex cursor-pointer px-3 py-2 text-xs">
@@ -4845,6 +4604,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                     </p>
                   </div>
                 </FormField>
+                )}
 
                 <FormField label={language === 'ar' ? 'وصف المنتج (اختياري)' : 'Description (optional)'}>
                   <textarea

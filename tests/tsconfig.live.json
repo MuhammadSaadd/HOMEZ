@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "paths": {
+      "server-only": ["./tests/stubs/empty.ts"],
+      "@/lib/server/storefrontCacheInvalidation": ["./tests/stubs/revalidate.ts"],
+      "@/*": ["./src/*"]
+    }
+  }
+}

@@ -12,10 +12,13 @@
     "test:search-real": "tsx tests/catalog-search.real.test.ts",
     "test:catalog-import": "tsx tests/catalog-import.test.ts",
     "test:pricing": "tsx tests/pricing-stock-banners.test.ts",
-    "test:search-variants": "tsx tests/search-variants.test.ts"
+    "test:search-variants": "tsx tests/search-variants.test.ts",
+    "test:offers-pricing": "tsx tests/offers-pricing.test.ts",
+    "test:images": "tsx --tsconfig tests/tsconfig.live.json tests/product-image-processing.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.104.1",
+    "exceljs": "^4.4.0",
     "lucide-react": "^0.378.0",
     "next": "15.5.29",
     "react": "^18",
@@ -38,6 +41,7 @@
   "overrides": {
     "next": {
       "postcss": "$postcss"
-    }
+    },
+    "uuid": "^11.1.1"
   }
 }

@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
   // Use '*' so admin sees every column regardless of which optional columns
   // exist in the current schema. An explicit column list caused silent 400s
   // whenever schema columns added in code didn't yet exist in the DB.
-  let qb = admin.from('products').select('*', { count: 'exact' });
+  let qb = admin.from('products').select('*', { count: 'exact' }).is('deleted_at', null);
   qb = applyCatalogStatus(qb, status);
 
   if (category && category !== 'all') {

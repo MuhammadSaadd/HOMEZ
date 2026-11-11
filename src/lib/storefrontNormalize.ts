@@ -91,7 +91,9 @@ function parseProductImages(row: CatalogRow, primaryUrl: string): string[] | und
 /** First URL from `product_images` join or raw rows (`{ image_url }` or string). */
 function firstProductImagesRelationUrl(raw: unknown): string {
   if (!raw) return '';
-  const list = Array.isArray(raw) ? raw : [];
+  // Gallery order: lowest sort_order first (the Admin "main photo" is sort_order 0).
+  const sortOf = (v: unknown) => (v && typeof v === 'object' && Number.isFinite(Number((v as Record<string, unknown>).sort_order)) ? Number((v as Record<string, unknown>).sort_order) : 0);
+  const list = Array.isArray(raw) ? [...raw].sort((a, b) => sortOf(a) - sortOf(b)) : [];
   for (const item of list) {
     if (typeof item === 'string' && item.trim()) return item.trim();
     if (item && typeof item === 'object' && item !== null) {

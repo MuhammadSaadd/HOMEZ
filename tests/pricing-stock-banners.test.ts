@@ -19,6 +19,8 @@ eq(discountPercentOf(1000, 1000), 0, 'equal -> no discount');
 eq(discountPercentOf(1000, 900), 0, 'lower compare -> no discount');
 eq(discountPercentOf(0, 1000), 0, 'unpriced -> no discount');
 eq(validCompareAt(500, null), null, 'missing compare');
+eq(validCompareAt(8899, 9250), null, '3.8% saving is not shown (5% minimum)');
+eq(validCompareAt(950, 1000), 1000, 'exactly 5% is shown');
 eq(validCompareAt(500, -1), null, 'negative compare');
 
 // Normalised products: compare-at only from genuine old_price_egp; market_price never becomes a discount

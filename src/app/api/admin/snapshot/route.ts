@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     // Global catalogue totals (never the paginated preview): all non-deleted product records.
     admin.from('products').select('id', { count: 'exact', head: true }).is('deleted_at', null),
     // Use '*' - see catalog/products/route.ts for the legacy-schema rationale.
-    admin.from('products').select('*').order('id').range(from, to),
+    admin.from('products').select('*').is('deleted_at', null).order('id').range(from, to),
     admin.from('categories').select(CATEGORY_ADMIN).order('name'),
     admin.from('orders').select(ORDER_ADMIN_SAFE).order('created_at', { ascending: false }).limit(MAX_ORDERS),
     admin.from('product_reviews').select(REVIEW_ADMIN).order('created_at', { ascending: false }).limit(MAX_REVIEWS),
