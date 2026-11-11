@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, Bell, Boxes, CheckCircle, Clock, ExternalLink, Eye, EyeOff, LayoutDashboard, LogOut, Menu, Package, Pencil, Plus, Search, Settings, ShoppingCart, Star, Tag, Trash2, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Category, Product } from '@/types';
 import ProductVisual from '@/components/ui/ProductVisual';
 import HomexLogo from '@/components/brand/HomexLogo';
@@ -24,7 +24,8 @@ import LowStockWidget from '@/components/admin/LowStockWidget';
 import HomepageBannersPanel from '@/components/admin/HomepageBannersPanel';
 import HomepageSettingsPanel from '@/components/admin/HomepageSettingsPanel';
 import OffersPanel from '@/components/admin/OffersPanel';
-import CatalogPricingSummary from '@/components/admin/CatalogPricingSummary';
+import DashboardOverview, { type ProductStats } from '@/components/admin/DashboardOverview';
+import { AdminNotificationBell, buildAdminAlerts, type AdminAlert } from '@/components/admin/AdminNotifications';
 import PriceIntelligencePanel from '@/components/admin/PriceIntelligencePanel';
 import { normalizeHomepageSections, sortHomepageSections } from '@/lib/homepageSections';
 import { ADMIN_CATEGORY_PARENT_OPTIONS, adminChildOptionsForParent } from '@/lib/catalog/retailBrowsing';
@@ -39,7 +40,7 @@ const SHOW_DEV_CATEGORY_CREATE = process.env.NEXT_PUBLIC_SHOW_DEV_CATEGORY_CREAT
 const SHOW_ADMIN_SETTINGS_PREVIEW = process.env.NEXT_PUBLIC_SHOW_ADMIN_SETTINGS_PREVIEW === 'true';
 /** Hero slides and non-banner section types are no longer read by the storefront; kept behind a flag, not deleted. */
 const SHOW_LEGACY_HOMEPAGE_CONTROLS = process.env.NEXT_PUBLIC_SHOW_LEGACY_HOMEPAGE_CONTROLS === 'true';
-const ADMIN_PRODUCTS_PREVIEW_LIMIT = 30;
+const ADMIN_PRODUCTS_PREVIEW_LIMIT = 15;
 
 type AdminCatalogStatusFilter =
   | 'all'
@@ -503,7 +504,7 @@ const navItems: { label: Section; labelAr: string; display?: string; icon: typeo
   { label: 'Inventory', labelAr: 'المخزون', icon: Boxes },
   { label: 'Customers', labelAr: 'العملاء', icon: Users },
   { label: 'Contacts', labelAr: 'رسائل التواصل', icon: Bell },
-  { label: 'Offers', labelAr: 'العروض الحقيقية', display: 'Genuine Offers', icon: Tag },
+  { label: 'Offers', labelAr: 'العروض والأسعار', display: 'Offers & Pricing', icon: Tag },
   { label: 'Static Price Comparisons', labelAr: 'مقارنات الأسعار الثابتة', icon: TrendingUp },
   { label: 'Reviews', labelAr: 'التقييمات', icon: Star },
   { label: 'Homepage', labelAr: 'الصفحة الرئيسية', icon: LayoutDashboard },
@@ -936,6 +937,10 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const [variantDrafts, setVariantDrafts] = useState<VariantDraft[]>([]);
   const [formSaving, setFormSaving] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [productStats, setProductStats] = useState<ProductStats | null>(null);
+  const [lowStockCounts, setLowStockCounts] = useState<{ soldOut: number; one: number; two: number } | null>(null);
+  const [expandedProductId, setExpandedProductId] = useState<string | null>(null);
+  const [offersTab, setOffersTab] = useState<'market' | 'discounts'>('market');
   const [offerFormOpen, setOfferFormOpen] = useState(false);
   const [offerFormMode, setOfferFormMode] = useState<'add' | 'edit'>('add');
   const [offerFormData, setOfferFormData] = useState<OfferFormState>(emptyOfferForm);
@@ -1103,6 +1108,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       product_reviews?: Row[];
       homepage_sections?: Row[];
       contact_messages?: Row[];
+      product_stats?: ProductStats | null;
       /** Per-table failures reported by the API (value is truthy when that table could not be read). */
       partial_errors?: Record<string, string | null>;
     };
@@ -1146,6 +1152,11 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
     const normalizedProducts = (snapshot.products ?? []).map((row) => normalizeProduct(row as Row));
     setProducts(normalizedProducts);
+    setProductStats(snapshot.product_stats ?? null);
+    // Live stock alerts (published products with 0-2 units) for the notification bell; unknown on failure, never zero.
+    void adminApiJson<{ counts?: { soldOut: number; one: number; two: number } }>('/api/admin/catalog/low-stock')
+      .then((r) => setLowStockCounts(r.counts ?? null))
+      .catch(() => setLowStockCounts(null));
     setCategories(categoriesData.map((row) => normalizeCategory(row as Row)));
     setOrderItemRows(Array.isArray(orderItemsData) ? (orderItemsData as Row[]) : []);
     setOrders(buildOrders(ordersData as Row[], orderItemsData as Row[]));
@@ -1271,6 +1282,22 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     () => buildActionCenterItems(products, orders, heroSlidesDraft),
     [products, orders, heroSlidesDraft],
   );
+
+  const adminAlerts = useMemo(() => buildAdminAlerts({
+    ar: adminUiLanguage === 'ar',
+    pendingOrders: orders.filter((o) => o.status === 'pending').length,
+    newContacts: contactMessages.filter((c) => c.status === 'new').length,
+    pendingReviews: reviews.filter((r) => !r.isApproved).length,
+    lowStock: lowStockCounts,
+    draftsNeedingPrice: productStats?.drafts_needing_price ?? null,
+    onHold: productStats?.on_hold ?? null,
+  }), [adminUiLanguage, orders, contactMessages, reviews, lowStockCounts, productStats]);
+
+  function openAlert(alert: AdminAlert) {
+    if (alert.id === 'drafts-price') { setCatalogStatusFilter('missing_price'); setProductPage(1); setProductsView('list'); }
+    else if (alert.id === 'products-hold') { setCatalogStatusFilter('archived_hidden'); setProductPage(1); setProductsView('list'); }
+    setActive(alert.section as Section);
+  }
 
   const filteredCustomerProfiles = useMemo(() => {
     let list = customerProfiles;
@@ -2648,7 +2675,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
         {([
           { group: adminUiLanguage === 'ar' ? 'لوحة التحكم' : 'Dashboard', items: navItems.filter((item) => item.label === 'Dashboard') },
           { group: adminUiLanguage === 'ar' ? 'الكتالوج' : 'Catalog', items: navItems.filter((item) => (SHOW_DEV_IMPORT_META && item.label === 'Import') || ['Products', 'Categories', 'Inventory', 'Bundles', 'Reviews'].includes(item.label)) },
-          { group: adminUiLanguage === 'ar' ? 'التسعير' : 'Pricing', items: navItems.filter((item) => ['Static Price Comparisons', 'Offers'].includes(item.label)) },
+          { group: adminUiLanguage === 'ar' ? 'التسعير' : 'Pricing', items: navItems.filter((item) => item.label === 'Offers') },
           { group: adminUiLanguage === 'ar' ? 'الطلبات' : 'Orders', items: navItems.filter((item) => ['Orders', 'Customers', 'Contacts'].includes(item.label)) },
           { group: adminUiLanguage === 'ar' ? 'واجهة المتجر' : 'Storefront', items: navItems.filter((item) => ['Homepage'].includes(item.label)) },
           { group: adminUiLanguage === 'ar' ? 'الإعدادات' : 'Settings', items: SHOW_ADMIN_SETTINGS_PREVIEW ? navItems.filter((item) => ['Settings'].includes(item.label)) : [] },
@@ -2662,7 +2689,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                   setActive(label);
                   setSidebarOpen(false);
                 }}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold transition ${active === label ? 'bg-brand-600 text-white' : 'hover:bg-white/10 hover:text-white'}`}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm font-bold transition ${active === label || (label === 'Offers' && active === 'Static Price Comparisons') ? 'bg-brand-600 text-white' : 'hover:bg-white/10 hover:text-white'}`}
               >
                 <Icon size={16} />
                 {adminUiLanguage === 'ar' ? labelAr : ((rest as { display?: string }).display ?? label)}
@@ -2691,12 +2718,12 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   );
 
   return (
-    <div className="min-h-screen bg-slate-100 md:flex" dir={adminUiLanguage === 'ar' ? 'rtl' : 'ltr'}>
-      <aside className="hidden w-64 shrink-0 md:block">{Sidebar}</aside>
+    <div className="min-h-screen w-full bg-slate-100 md:flex" dir={adminUiLanguage === 'ar' ? 'rtl' : 'ltr'}>
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 md:block lg:w-64">{Sidebar}</aside>
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <button className="absolute inset-0 bg-black/50" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar backdrop" />
-          <aside className={`absolute inset-y-0 w-72 shadow-2xl ${adminUiLanguage === 'ar' ? 'right-0' : 'left-0'}`}>
+          <aside className={`absolute inset-y-0 w-[min(18rem,85vw)] shadow-2xl ${adminUiLanguage === 'ar' ? 'right-0' : 'left-0'}`}>
             <button onClick={() => setSidebarOpen(false)} className={`absolute top-4 z-10 rounded bg-white/10 p-1 text-white ${adminUiLanguage === 'ar' ? 'left-4' : 'right-4'}`}><X size={18} /></button>
             {Sidebar}
           </aside>
@@ -2705,15 +2732,15 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
-          <div className="flex items-center justify-between gap-4 px-4 py-2.5 md:px-6">
-            <div className="flex items-center gap-3">
-              <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" className="flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 md:hidden"><Menu size={18} aria-hidden /></button>
-              <div>
-                <h1 className="text-base font-bold text-gray-950">{title}</h1>
+          <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 md:px-6">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 md:hidden"><Menu size={18} aria-hidden /></button>
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-bold text-gray-950">{title}</h1>
                 <p className="text-[11px] font-medium text-gray-500">homeX admin</p>
               </div>
             </div>
-            <div className="relative hidden min-w-[260px] items-center rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 md:flex">
+            <div className="relative hidden min-w-0 max-w-md flex-1 items-center rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 lg:flex">
               <Search size={16} className="text-gray-400" />
               <input
                 value={search}
@@ -2745,7 +2772,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 }}
               />
               {searchOpen && globalSearchResults.length > 0 && (
-                <div className="absolute top-[calc(100%+0.4rem)] z-40 w-[min(760px,92vw)] rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
+                <div className="absolute start-0 top-[calc(100%+0.4rem)] z-40 w-[min(640px,calc(100vw-20rem))] min-w-full rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
                   {groupedSearchResults.map(({ group, items }) => {
                     return (
                       <div key={group} className="mb-1 last:mb-0">
@@ -2777,7 +2804,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 </div>
               )}
             </div>
-            <div className="hidden items-center rounded-lg border border-gray-200 bg-white p-1 md:flex">
+            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex items-center rounded-lg border border-gray-200 bg-white p-1">
               <button
                 type="button"
                 onClick={() => setAdminUiLanguage('en')}
@@ -2793,14 +2821,12 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 AR
               </button>
             </div>
-            <button className="relative rounded-lg border border-gray-200 p-2">
-              <Bell size={18} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500" />
-            </button>
+            <AdminNotificationBell alerts={adminAlerts} ar={adminUiLanguage === 'ar'} onOpen={openAlert} />
+            </div>
           </div>
         </header>
 
-        <main className="animate-soft-fade space-y-5 p-4 md:p-5">
+        <main className="animate-soft-fade mx-auto w-full max-w-[1400px] min-w-0 space-y-5 p-3 sm:p-4 md:p-5">
           {message && (
             <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">
               {message}
@@ -2828,78 +2854,16 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 return (
                 <div className="space-y-5">
 
-                  {/* Quick Actions */}
-                  <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition-all duration-200 hover:shadow-md">
-                    <p className="mb-3 text-[11px] font-semibold text-gray-500">{dashLang === 'ar' ? 'إجراءات سريعة' : 'Quick actions'}</p>
-                    <div className="flex flex-wrap gap-2">
-                      <button onClick={openAddForm} className="btn-primary text-xs"><Plus size={14} /> {dashLang === 'ar' ? 'إضافة منتج' : 'Add Product'}</button>
-                      {SHOW_DEV_IMPORT_META ? (
-                        <button type="button" onClick={() => setActive('Import')} className="btn-outline text-xs"><Upload size={14} /> {dashLang === 'ar' ? 'استيراد منتجات' : 'Import Products'}</button>
-                      ) : null}
-                      <button onClick={openAddOfferForm} className="btn-outline text-xs"><Tag size={14} /> {dashLang === 'ar' ? 'إضافة عرض' : 'Add Offer'}</button>
-                      <button onClick={() => setActive('Orders')} className="btn-outline text-xs"><ShoppingCart size={14} /> {dashLang === 'ar' ? 'إدارة الطلبات' : 'Manage Orders'}</button>
-                      <button onClick={() => setActive('Homepage')} className="btn-outline text-xs"><LayoutDashboard size={14} /> {dashLang === 'ar' ? 'تعديل الصفحة الرئيسية' : 'Edit Homepage'}</button>
-                    </div>
-                  </section>
-
-                  <LowStockWidget
+                  <DashboardOverview
                     ar={dashLang === 'ar'}
-                    onOpenProduct={(sku) => { setProductSearch(sku); setProductsView('list'); setActive('Products'); }}
-                  />
-
-                  <CatalogPricingSummary
-                    ar={dashLang === 'ar'}
-                    total={products.length}
-                    published={products.filter((p) => p.visible !== false).length}
-                    attention={products.filter((p) => p.visible !== false && (!p.imageUrl || !p.description?.trim() || p.needsReview)).length}
+                    stats={productStats}
+                    ordersTotal={orders.length}
+                    ordersPending={pendingOrdersCount}
+                    orderValue={totalSales}
+                    alerts={adminAlerts}
                     onOpen={(section) => setActive(section as Section)}
+                    onAlert={openAlert}
                   />
-
-                  {/* Revenue + Order KPIs */}
-                  <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                    {[
-                      { labelEn: 'Order value (excl. cancelled)', labelAr: 'قيمة الطلبات (بدون الملغي)',  value: formatPrice(totalSales, dashLang),  icon: TrendingUp,  accent: 'border-l-brand-700', iconBg: 'bg-brand-50 text-brand-700' },
-                      { labelEn: "Today's order value", labelAr: 'قيمة طلبات اليوم',     value: formatPrice(todaySales, dashLang),  icon: TrendingUp,  accent: 'border-l-wood-500',  iconBg: 'bg-wood-50 text-wood-600' },
-                      { labelEn: 'Total Orders',    labelAr: 'إجمالي الطلبات',   value: orders.length,                      icon: ShoppingCart, accent: 'border-l-gray-600',  iconBg: 'bg-gray-100 text-gray-600' },
-                      { labelEn: "Today's Orders",  labelAr: 'طلبات اليوم',      value: todayOrders.length,                 icon: ShoppingCart, accent: 'border-l-brand-500', iconBg: 'bg-brand-50 text-brand-600' },
-                      { labelEn: 'New Contacts',    labelAr: 'رسائل جديدة',      value: contactMessages.filter((item) => item.status === 'new').length, icon: Bell, accent: 'border-l-blue-500', iconBg: 'bg-blue-50 text-blue-700' },
-                    ].map(({ labelEn, labelAr, value, icon: Icon, accent, iconBg }) => (
-                      <div key={labelEn} className={`rounded-lg border border-slate-200 border-l-4 ${accent} bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`}>
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <p className="text-[11px] font-semibold text-gray-500">{dashLang === 'ar' ? labelAr : labelEn}</p>
-                            <p className="mt-2 text-2xl font-black text-gray-950" dir="ltr">{value}</p>
-                          </div>
-                          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded ${iconBg}`}>
-                            <Icon size={17} />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </section>
-
-                  {/* Order funnel */}
-                  <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                    {[
-                      { labelEn: 'Pending',   labelAr: 'قيد الانتظار', value: pendingOrdersCount,    icon: Clock,          accent: 'border-l-amber-500', iconBg: 'bg-amber-50 text-amber-700' },
-                      { labelEn: 'Confirmed', labelAr: 'مؤكد',         value: confirmedCount,         icon: CheckCircle,    accent: 'border-l-brand-400', iconBg: 'bg-brand-50 text-brand-600' },
-                      { labelEn: 'Shipped',   labelAr: 'تم الشحن',     value: shippedOrdersCount,     icon: TrendingUp,     accent: 'border-l-blue-400',  iconBg: 'bg-blue-50 text-blue-700' },
-                      { labelEn: 'Delivered', labelAr: 'تم التوصيل',   value: completedOrdersCount,   icon: CheckCircle,    accent: 'border-l-green-500', iconBg: 'bg-green-50 text-green-700' },
-                      { labelEn: 'Cancelled', labelAr: 'ملغي',         value: cancelledCount,         icon: AlertTriangle,  accent: cancelledCount > 0 ? 'border-l-red-400' : 'border-l-gray-200', iconBg: cancelledCount > 0 ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-500' },
-                    ].map(({ labelEn, labelAr, value, icon: Icon, accent, iconBg }) => (
-                      <div key={labelEn} className={`rounded-lg border border-slate-200 border-l-4 ${accent} bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`}>
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <p className="text-[11px] font-semibold text-gray-500">{dashLang === 'ar' ? labelAr : labelEn}</p>
-                            <p className="mt-2 text-2xl font-black text-gray-950" dir="ltr">{value}</p>
-                          </div>
-                          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded ${iconBg}`}>
-                            <Icon size={17} />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </section>
 
                   {SHOW_DEV_ACTION_CENTER ? (
                   <>
@@ -3116,8 +3080,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                   {/* Recent Orders */}
                   <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
                     <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-                      <h2 className="text-lg font-black text-gray-950">Recent Orders</h2>
-                      <button onClick={() => setActive('Orders')} className="text-sm font-bold text-brand-700 hover:underline">View all →</button>
+                      <h2 className="text-sm font-black text-gray-950">{dashLang === 'ar' ? 'أحدث الطلبات' : 'Recent orders'}</h2>
+                      <button onClick={() => setActive('Orders')} className="text-sm font-bold text-brand-700 hover:underline">{dashLang === 'ar' ? 'عرض الكل' : 'View all'}</button>
                     </div>
                     <RecentOrdersTable orders={orders.slice(0, 8)} dashLang={dashLang} />
                   </section>
@@ -3328,49 +3292,45 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                       <p className="mt-2 text-xs font-semibold text-amber-700">No products currently at low-stock threshold.</p>
                     )}
                   </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1180px] text-sm">
+                  <div className="max-w-full overflow-x-auto">
+                    <table className="w-full min-w-[720px] text-sm">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-gray-500">
                         <tr>
-                          {[
-                            { en: 'select', ar: '' },
-                            { en: 'product', ar: 'المنتج' },
-                            { en: 'category', ar: 'القسم' },
-                            { en: 'price', ar: 'السعر' },
-                            { en: 'price status', ar: 'حالة السعر' },
-                            ...(SHOW_DEV_IMPORT_META ? [{ en: 'image status', ar: 'حالة الصورة' }] : []),
-                            { en: 'approval', ar: 'الموافقة' },
-                            { en: 'stock', ar: 'المخزون' },
-                            { en: 'inventory', ar: 'حالة المخزون' },
-                            { en: 'active', ar: 'الظهور' },
-                            { en: 'offer', ar: 'عرض' },
-                            { en: 'variants', ar: 'خيارات' },
-                            { en: 'actions', ar: 'إجراءات' },
-                          ].map((head) => (
-                            <th key={head.en} className="px-4 py-3 text-start font-black">{dashLang === 'ar' ? (head.ar || head.en) : head.en}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {pagedProducts.length > 0 && (
-                          <tr className="bg-gray-50">
-                            <td className="px-4 py-2">
+                          <th className="w-10 px-3 py-3 text-start">
+                            {pagedProducts.length > 0 ? (
                               <input
                                 type="checkbox"
                                 checked={allFilteredSelected}
                                 onChange={toggleSelectAllFiltered}
                                 className="h-4 w-4 rounded border-gray-300"
-                                aria-label="Select all filtered products"
+                                aria-label={dashLang === 'ar' ? 'تحديد كل منتجات الصفحة الحالية' : 'Select all products on current page'}
                               />
-                            </td>
-                            <td colSpan={SHOW_DEV_IMPORT_META ? 12 : 11} className="px-4 py-2 text-xs font-semibold text-gray-600">
-                              {dashLang === 'ar' ? 'تحديد كل منتجات الصفحة الحالية' : 'Select all products on current page'}
-                            </td>
-                          </tr>
-                        )}
-                        {pagedProducts.map((product) => (
-                          <tr key={product.id} className={product.visible === false ? 'bg-slate-50 opacity-70' : 'transition-colors hover:bg-brand-50/30'}>
-                            <td className="px-4 py-3">
+                            ) : null}
+                          </th>
+                          {[
+                            { en: 'Product', ar: 'المنتج' },
+                            { en: 'Category', ar: 'القسم' },
+                            { en: 'Selling price', ar: 'سعر البيع' },
+                            { en: 'Stock', ar: 'المخزون' },
+                            { en: 'Status', ar: 'الحالة' },
+                            { en: 'Actions', ar: 'إجراءات' },
+                          ].map((head) => (
+                            <th key={head.en} className="px-3 py-3 text-start font-black">{dashLang === 'ar' ? head.ar : head.en}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {pagedProducts.map((product) => {
+                          const published = product.visible !== false && product.clientApproved !== false;
+                          const draft = product.clientApproved === false;
+                          const hasPrice = Number(product.priceEGP || 0) > 0;
+                          const expanded = expandedProductId === product.id;
+                          const units = productSalesById.get(product.id)?.unitsSold ?? 0;
+                          const pres = stockIntelPresentation(deriveStockIntelKind(product, units), dashLang === 'ar');
+                          return (
+                          <Fragment key={product.id}>
+                          <tr className={product.visible === false ? 'bg-slate-50/70' : 'transition-colors hover:bg-brand-50/30'}>
+                            <td className="px-3 py-2.5">
                               <input
                                 type="checkbox"
                                 checked={selectedProductIds.includes(product.id)}
@@ -3379,141 +3339,104 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                                 aria-label={`Select ${product.name_en || product.name}`}
                               />
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="max-w-[320px] px-3 py-2.5">
                               <div className="flex items-center gap-3">
                                 {product.imageUrl ? (
                                   <SafeImage
                                     src={product.imageUrl}
                                     alt={product.name_en || product.name || 'Product image'}
-                                    className="h-12 w-14 rounded-md bg-white object-contain"
+                                    className="h-10 w-10 shrink-0 rounded-md bg-white object-contain"
                                     loading="lazy"
                                   />
-                                ) : null}
-                                <div style={{ display: product.imageUrl ? 'none' : 'flex' }}>
-                                  <ProductVisual icon={product.icon} imageUrl={product.imageUrl} size="sm" label="" className="h-12 w-14 rounded-md" />
-                                </div>
+                                ) : (
+                                  <ProductVisual icon={product.icon} imageUrl={product.imageUrl} size="sm" label="" className="h-10 w-10 shrink-0 rounded-md" />
+                                )}
                                 <div className="min-w-0">
-                                  <p className="max-w-[280px] truncate font-bold text-gray-950">{language === 'ar' ? (product.name_ar || product.name) : (product.name_en || product.name)}</p>
-                                  <p className="truncate text-xs text-gray-500">{product.brand || (dashLang === 'ar' ? 'بدون ماركة' : 'No brand')}</p>
-                                  <p className="truncate text-[10px] text-gray-500">
-                                    expected: {product.expectedLocalFilename || buildExpectedImageFilename(product)}
-                                  </p>
-                                  {product.featuredHomepage && (
-                                    <p className="text-[10px] font-black uppercase tracking-wide text-brand-700">Homepage featured</p>
-                                  )}
+                                  <p className="truncate font-bold text-gray-950" title={product.name_en || product.name}>{language === 'ar' ? (product.name_ar || product.name) : (product.name_en || product.name)}</p>
+                                  <p className="truncate text-xs text-gray-500">{[product.brand, product.model].filter(Boolean).join(' · ') || (dashLang === 'ar' ? 'بدون ماركة' : 'No brand')}</p>
                                 </div>
                               </div>
                             </td>
-                            <td className="px-4 py-3 text-gray-600">{language === 'ar' ? product.categoryAr : product.category}</td>
-                            <td className="px-4 py-3 font-black text-gray-950">{formatPrice(product.priceEGP, language)}</td>
-                            <td className="px-4 py-3">
-                              <span className={`inline-block rounded-full border px-2.5 py-1 text-xs font-black leading-none shadow-sm ${Number(product.priceEGP || 0) > 0 ? 'border-green-200 bg-green-50 text-green-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>
-                                {Number(product.priceEGP || 0) > 0 ? 'ready' : 'missing'}
-                              </span>
+                            <td className="px-3 py-2.5 text-gray-600">{language === 'ar' ? (product.categoryAr || product.category) : product.category}</td>
+                            <td className="whitespace-nowrap px-3 py-2.5">
+                              {hasPrice
+                                ? <span className="font-black text-gray-950">{formatPrice(product.priceEGP, language)}</span>
+                                : <span className="text-xs font-bold text-amber-700">{dashLang === 'ar' ? 'محتاج سعر' : 'Needs price'}</span>}
                             </td>
-                            {SHOW_DEV_IMPORT_META ? (
-                              <td className="px-4 py-3">
-                                <span className={`inline-block rounded-full border px-2.5 py-1 text-xs font-black leading-none shadow-sm ${(product.imageStatus || '').toLowerCase() === 'uploaded' ? 'border-blue-200 bg-blue-50 text-blue-700' : (product.imageUrl ? 'border-green-200 bg-green-50 text-green-700' : 'border-amber-200 bg-amber-50 text-amber-700')}`}>
-                                  {(product.imageStatus || '').toLowerCase() === 'uploaded' ? 'uploaded' : (product.imageUrl ? 'ready' : 'missing')}
-                                </span>
-                              </td>
-                            ) : null}
-                            <td className="px-4 py-3">
-                              <span className={`inline-block rounded-full border px-2.5 py-1 text-xs font-black leading-none shadow-sm ${product.clientApproved ? 'border-green-200 bg-green-50 text-green-700' : 'border-gray-200 bg-gray-50 text-gray-500'}`}>
-                                {product.clientApproved ? 'approved' : 'pending'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                <span className="font-semibold text-gray-700">{product.stockCount}</span>
-                                <button onClick={() => void handleStockAdjust(product, -1)} disabled={savingIds.includes(product.id)} className="btn-outline px-2 py-1 text-xs">-</button>
-                                <button onClick={() => void handleStockAdjust(product, 1)} disabled={savingIds.includes(product.id)} className="btn-outline px-2 py-1 text-xs">+</button>
+                            <td className="px-3 py-2.5">
+                              <div className="flex items-center gap-1">
+                                <button onClick={() => void handleStockAdjust(product, -1)} disabled={savingIds.includes(product.id)} className="btn-outline h-7 w-7 justify-center p-0 text-xs" aria-label={dashLang === 'ar' ? 'تقليل المخزون' : 'Decrease stock'}>-</button>
+                                <span className="min-w-[2ch] text-center font-semibold text-gray-800" dir="ltr">{product.stockCount}</span>
+                                <button onClick={() => void handleStockAdjust(product, 1)} disabled={savingIds.includes(product.id)} className="btn-outline h-7 w-7 justify-center p-0 text-xs" aria-label={dashLang === 'ar' ? 'زيادة المخزون' : 'Increase stock'}>+</button>
                               </div>
                             </td>
-                            <td className="px-4 py-3">
-                              {(() => {
-                                const units = productSalesById.get(product.id)?.unitsSold ?? 0;
-                                const kind = deriveStockIntelKind(product, units);
-                                const pres = stockIntelPresentation(kind, dashLang === 'ar');
-                                return (
-                                  <span className={`inline-block rounded-full border px-2.5 py-1 text-[10px] font-black leading-none shadow-sm ${pres.className}`}>
-                                    {pres.text}
-                                  </span>
-                                );
-                              })()}
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className={`inline-block rounded-full border px-2.5 py-1 text-xs font-black leading-none shadow-sm ${product.visible === false ? 'border-gray-200 bg-gray-50 text-gray-500' : 'border-green-200 bg-green-50 text-green-700'}`}>
-                                {product.visible === false ? 'inactive' : 'active'}
+                            <td className="px-3 py-2.5">
+                              <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold leading-none ${published ? 'bg-green-50 text-green-700' : draft ? 'bg-amber-50 text-amber-800' : 'bg-gray-100 text-gray-600'}`}>
+                                {published ? (dashLang === 'ar' ? 'منشور' : 'Published') : draft ? (dashLang === 'ar' ? 'مسودة' : 'Draft') : (dashLang === 'ar' ? 'مخفي' : 'Hidden')}
                               </span>
                             </td>
-                            <td className="px-4 py-3">
-                              <span className={`inline-block rounded-full border px-2.5 py-1 text-xs font-black leading-none shadow-sm ${product.marketPrice && product.marketPrice > 0 ? 'border-wood-200 bg-wood-50 text-wood-700' : 'border-gray-200 bg-gray-50 text-gray-500'}`}>
-                                {product.marketPrice && product.marketPrice > 0 ? 'offer' : 'none'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className={`inline-block rounded-full border px-2.5 py-1 text-xs font-black leading-none shadow-sm ${product.hasVariants ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-gray-200 bg-gray-50 text-gray-500'}`}>
-                                {product.hasVariants ? 'has variants' : 'single'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex flex-wrap items-center gap-1">
-                                {SHOW_DEV_UPLOAD_TOOLS ? (
-                                  <label className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100">
-                                    Upload image
-                                    <input
-                                      type="file"
-                                      accept="image/webp,.webp"
-                                      className="hidden"
-                                      onChange={(event) => {
-                                        const file = event.target.files?.[0];
-                                        if (!file) return;
-                                        void uploadProductImageFile(product, file);
-                                      }}
-                                    />
-                                  </label>
-                                ) : null}
-                                {SHOW_DEV_APPROVAL_TOOLS ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleClientApproveProduct(product, !product.clientApproved)}
-                                    className={`rounded px-2 py-1 text-xs font-bold ${product.clientApproved ? 'bg-gray-100 text-gray-700 hover:bg-gray-200' : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'}`}
-                                    title="Client approval"
-                                  >
-                                    {product.clientApproved ? 'Unapprove' : 'Approve'}
-                                  </button>
-                                ) : null}
-                                <button onClick={() => void openEditForm(product)} className="rounded p-2 text-blue-600 hover:bg-blue-50" title="Quick edit"><Pencil size={15} /></button>
-                                <button onClick={() => void handleDeleteProduct(product)} className="rounded p-2 text-red-600 hover:bg-red-50" title="Delete product"><Trash2 size={15} /></button>
-                                <button onClick={() => void handleToggleProduct(product)} className="rounded p-2 text-gray-700 hover:bg-gray-100" title="Toggle visibility" disabled={savingIds.includes(product.id)}>
+                            <td className="px-3 py-2.5">
+                              <div className="flex items-center gap-0.5">
+                                <button onClick={() => void openEditForm(product)} className="rounded p-2 text-blue-600 hover:bg-blue-50" title={dashLang === 'ar' ? 'تعديل' : 'Edit'} aria-label={dashLang === 'ar' ? 'تعديل' : 'Edit'}><Pencil size={15} /></button>
+                                <button onClick={() => void handleToggleProduct(product)} className="rounded p-2 text-gray-700 hover:bg-gray-100" title={dashLang === 'ar' ? 'إظهار / إخفاء' : 'Show / hide'} aria-label={dashLang === 'ar' ? 'إظهار / إخفاء' : 'Show / hide'} disabled={savingIds.includes(product.id)}>
                                   {product.visible === false ? <EyeOff size={15} /> : <Eye size={15} />}
                                 </button>
-                                {SHOW_DEV_UPLOAD_TOOLS ? (
-                                  <div
-                                    className="min-w-[170px] rounded border border-dashed border-gray-300 px-2 py-1 text-[10px] font-semibold text-gray-500"
-                                    onDragOver={(event) => {
-                                      event.preventDefault();
-                                      event.stopPropagation();
-                                    }}
-                                    onDrop={(event) => {
-                                      event.preventDefault();
-                                      event.stopPropagation();
-                                      const file = event.dataTransfer.files?.[0];
-                                      if (!file) return;
-                                      void uploadProductImageFile(product, file);
-                                    }}
-                                  >
-                                    Drop image here
-                                  </div>
-                                ) : null}
+                                <button onClick={() => void handleDeleteProduct(product)} className="rounded p-2 text-red-600 hover:bg-red-50" title={dashLang === 'ar' ? 'حذف' : 'Delete'} aria-label={dashLang === 'ar' ? 'حذف' : 'Delete'}><Trash2 size={15} /></button>
+                                <button type="button" onClick={() => setExpandedProductId(expanded ? null : product.id)} aria-expanded={expanded} className="rounded px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-100">
+                                  {expanded ? (dashLang === 'ar' ? 'أقل' : 'Less') : (dashLang === 'ar' ? 'تفاصيل' : 'Details')}
+                                </button>
                               </div>
                             </td>
                           </tr>
-                        ))}
+                          {expanded ? (
+                            <tr className="bg-slate-50/60">
+                              <td />
+                              <td colSpan={6} className="px-3 pb-3 pt-1">
+                                <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-600">
+                                  <div><dt className="inline font-semibold">SKU: </dt><dd className="inline" dir="ltr">{product.sku || '—'}</dd></div>
+                                  <div><dt className="inline font-semibold">{dashLang === 'ar' ? 'الموافقة: ' : 'Approval: '}</dt><dd className="inline">{product.clientApproved ? (dashLang === 'ar' ? 'معتمد' : 'approved') : (dashLang === 'ar' ? 'في الانتظار' : 'pending')}</dd></div>
+                                  <div><dt className="inline font-semibold">{dashLang === 'ar' ? 'المخزون: ' : 'Inventory: '}</dt><dd className="inline">{pres.text}</dd></div>
+                                  <div><dt className="inline font-semibold">{dashLang === 'ar' ? 'خيارات: ' : 'Variants: '}</dt><dd className="inline">{product.hasVariants ? (dashLang === 'ar' ? 'نعم' : 'yes') : (dashLang === 'ar' ? 'لا' : 'single')}</dd></div>
+                                  {product.featuredHomepage ? <div className="font-semibold text-brand-700">{dashLang === 'ar' ? 'مميز في الرئيسية' : 'Homepage featured'}</div> : null}
+                                  {SHOW_DEV_IMPORT_META ? <div><dt className="inline font-semibold">expected: </dt><dd className="inline">{product.expectedLocalFilename || buildExpectedImageFilename(product)}</dd></div> : null}
+                                </dl>
+                                {SHOW_DEV_UPLOAD_TOOLS || SHOW_DEV_APPROVAL_TOOLS ? (
+                                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    {SHOW_DEV_UPLOAD_TOOLS ? (
+                                      <label className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100">
+                                        Upload image
+                                        <input
+                                          type="file"
+                                          accept="image/webp,.webp"
+                                          className="hidden"
+                                          onChange={(event) => {
+                                            const file = event.target.files?.[0];
+                                            if (!file) return;
+                                            void uploadProductImageFile(product, file);
+                                          }}
+                                        />
+                                      </label>
+                                    ) : null}
+                                    {SHOW_DEV_APPROVAL_TOOLS ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleClientApproveProduct(product, !product.clientApproved)}
+                                        className={`rounded px-2 py-1 text-xs font-bold ${product.clientApproved ? 'bg-gray-100 text-gray-700 hover:bg-gray-200' : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'}`}
+                                      >
+                                        {product.clientApproved ? 'Unapprove' : 'Approve'}
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </td>
+                            </tr>
+                          ) : null}
+                          </Fragment>
+                          );
+                        })}
                         {pagedProducts.length === 0 && (
                           <tr>
-                            <td colSpan={SHOW_DEV_IMPORT_META ? 13 : 12} className="px-4 py-8 text-center text-sm font-semibold text-gray-500">
+                            <td colSpan={7} className="px-4 py-8 text-center text-sm font-semibold text-gray-500">
                               {language === 'ar' ? 'لا توجد منتجات مطابقة.' : 'No products matched your filters.'}
                             </td>
                           </tr>
@@ -3749,6 +3672,10 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
               {active === 'Inventory' && (
                 <div className="grid gap-6 xl:grid-cols-2">
+                  <LowStockWidget
+                    ar={dashLang === 'ar'}
+                    onOpenProduct={(sku) => { setProductSearch(sku); setProductsView('list'); setActive('Products'); }}
+                  />
                   <InventoryPanel title="Low stock items" items={lowStock} savingIds={savingIds} onAdjust={handleStockAdjust} onRestock={handleRestock} />
                   <InventoryPanel title="Out of stock" items={outOfStock} savingIds={savingIds} onAdjust={handleStockAdjust} onRestock={handleRestock} />
                 </div>
@@ -3886,8 +3813,33 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 </ControlPanel>
               )}
 
-              {active === 'Offers' && (
-                <ControlPanel title={adminUiLanguage === 'ar' ? 'إدارة العروض' : 'Manage Offers'}>
+              {(active === 'Offers' || active === 'Static Price Comparisons') && (
+                <ControlPanel title={adminUiLanguage === 'ar' ? 'العروض والأسعار' : 'Offers & Pricing'}>
+                  <div className="flex flex-wrap gap-2 border-b border-gray-100 p-3" role="tablist">
+                    {([
+                      ['market', dashLang === 'ar' ? 'مقارنات السوق' : 'Market Comparisons', dashLang === 'ar' ? 'سعر مرجعي من متجر خارجي' : 'External retailer reference'],
+                      ['discounts', dashLang === 'ar' ? 'خصومات homeX الحقيقية' : 'Genuine homeX Discounts', dashLang === 'ar' ? 'سعر homeX السابق موثّق' : 'Documented previous homeX price'],
+                    ] as const).map(([key, label, hint]) => {
+                      const on = (active === 'Static Price Comparisons' ? 'market' : offersTab) === key;
+                      return (
+                        <button key={key} type="button" role="tab" aria-selected={on}
+                          onClick={() => { setOffersTab(key); setActive('Offers'); }}
+                          className={`min-w-0 rounded-lg border px-3 py-2 text-start ${on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
+                          <span className="block text-sm font-black">{label}</span>
+                          <span className="block text-[11px] font-semibold text-gray-500">{hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {(active === 'Static Price Comparisons' || offersTab === 'market') ? (
+                    <div className="p-4">
+                      <PriceIntelligencePanel ar={adminUiLanguage === 'ar'} onOpenOffers={() => { setOffersTab('discounts'); setActive('Offers'); }} />
+                    </div>
+                  ) : (
+                  <div className="space-y-4 p-4">
+                  <OffersPanel ar={adminUiLanguage === 'ar'} />
+                  <details className="rounded-lg border border-gray-200">
+                  <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-gray-700">{dashLang === 'ar' ? 'حقول السعر المرجعي القديمة على المنتج' : 'Legacy per-product reference-price fields'}</summary>
                   <div className="flex items-center justify-between border-b border-gray-100 p-4">
                     <p className="text-sm font-semibold text-gray-500">
                       {offersProducts.length} {language === 'ar' ? 'عرض نشط' : 'active offers'}
@@ -3952,6 +3904,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                       </tbody>
                     </table>
                   </div>
+                  </details>
+                  </div>
+                  )}
                 </ControlPanel>
               )}
 
@@ -4066,20 +4021,17 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 </div>
               )}
 
-              {active === 'Static Price Comparisons' && (
-                <ControlPanel title="Static Price Comparisons">
-                  <div className="p-4">
-                    <PriceIntelligencePanel ar={adminUiLanguage === 'ar'} onOpenOffers={() => setActive('Offers')} />
-                  </div>
-                </ControlPanel>
-              )}
-
               {active === 'Homepage' && (
-                <ControlPanel title="Homepage Settings">
+                <ControlPanel title={dashLang === 'ar' ? 'الصفحة الرئيسية' : 'Homepage'}>
                   <div className="space-y-6 p-4">
+                    <section>
+                      <h3 className="mb-2 flex items-center gap-2 text-sm font-black text-gray-950">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-900 text-[11px] font-bold text-white">1</span>
+                        {dashLang === 'ar' ? 'البانرات' : 'Banners'}
+                      </h3>
+                      <HomepageBannersPanel ar={adminUiLanguage === 'ar'} />
+                    </section>
                     <HomepageSettingsPanel ar={adminUiLanguage === 'ar'} />
-                    <HomepageBannersPanel ar={adminUiLanguage === 'ar'} />
-                    <OffersPanel ar={adminUiLanguage === 'ar'} />
                     <p className="text-sm font-semibold text-gray-600">
                       {SHOW_LEGACY_HOMEPAGE_CONTROLS ? 'Edit homepage hero slides, promo banners, and installment bar from here.' : 'Older promo / installment / custom-banner blocks below are kept for reference but are not shown on the current homepage layout. Use the hero banners above.'}
                     </p>
@@ -5032,7 +4984,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
 function ControlPanel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+    <section className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-3">
         <h2 className="text-sm font-bold text-gray-950 md:text-base">{title}</h2>
       </div>

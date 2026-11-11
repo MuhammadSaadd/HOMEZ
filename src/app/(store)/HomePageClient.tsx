@@ -13,7 +13,7 @@ import { seedDepartmentAvailability } from '@/lib/departmentAvailability';
 import { getCatalogIndexRaw } from '@/lib/catalogIndexClient';
 import { Product } from '@/types';
 import { normalizeProductRows } from '@/lib/homepageMerchandising';
-import { hasApprovedPrice, validCompareAt } from '@/lib/pricing';
+import { hasApprovedPrice, marketComparisonOf, validCompareAt, type MarketReference } from '@/lib/pricing';
 import { MAX_FEATURED, SECTION_MAX, type HomepageSettings, type MerchKey } from '@/lib/storefrontSettings';
 import { NOVEMBER_CAMPAIGN_END_MS, isNovemberCampaignLive } from '@/lib/campaign';
 
@@ -31,7 +31,16 @@ async function loadCatalog(): Promise<{ products: Product[]; ok: boolean }> {
 const hasPhoto = (p: Product) => Boolean(p.imageUrl || (p.images && p.images.length));
 /** Shoppable = approved price, in stock, real photo. Price-pending products never appear in these sections. */
 const purchasable = (p: Product) => hasApprovedPrice(p) && (p.stockCount ?? 0) > 0 && hasPhoto(p);
-const isOffer = (p: Product) => purchasable(p) && validCompareAt(p.price, p.oldPrice) !== null;
+const NO_REFS: Record<string, MarketReference> = {};
+
+/** Saving % that qualifies a product for Offers: a genuine homeX discount, else an active market comparison (>= 5%, enforced in marketComparisonOf). */
+function offerSaving(p: Product, refs: Record<string, MarketReference>): number | null {
+  if (!purchasable(p)) return null;
+  const old = validCompareAt(p.price, p.oldPrice);
+  if (old !== null) return ((old - p.price) / old) * 100;
+  const m = marketComparisonOf(p.price, refs[String(p.id)]);
+  return m ? m.percent : null;
+}
 
 const DEPT: Record<'coffee' | 'kitchen' | 'personal', string[]> = {
   coffee: ['Coffee Machines'],
@@ -82,10 +91,12 @@ export interface HomeInitialData {
   settings: HomepageSettings;
   /** Server's view of the November campaign window at render time (keeps hydration consistent). */
   campaignLive?: boolean;
+  /** Owner-approved, enabled market comparisons (price + date only), read on the server. */
+  marketRefs?: Record<string, MarketReference>;
 }
 
 /** Storefront homepage: hero, brands and owner-curated merchandising sections, each with its own layout. */
-export default function HomePageClient({ initialItems, banners, settings, campaignLive = true }: HomeInitialData) {
+export default function HomePageClient({ initialItems, banners, settings, campaignLive = true, marketRefs = NO_REFS }: HomeInitialData) {
   const { language } = useLanguage();
   const ar = language === 'ar';
   // November campaign: starts from the server's value, re-checked on the client and switched off exactly at the deadline.
@@ -125,7 +136,13 @@ export default function HomePageClient({ initialItems, banners, settings, campai
     const res: Partial<Record<MerchKey | 'featured', Product[]>> = {};
     for (const key of settings.order) {
       if (!settings.sections[key]) continue;
-      if (key === 'offers') res.offers = pick(products, settings.merch.offers.product_ids, SECTION_MAX.offers, used, isOffer);
+      if (key === 'offers') {
+        // Biggest genuine saving first; owner-picked products keep their order.
+        const saving = new Map(products.map((p) => [String(p.id), offerSaving(p, marketRefs)]));
+        const pool = products.filter((p) => saving.get(String(p.id)) != null)
+          .sort((a, b) => (saving.get(String(b.id)) ?? 0) - (saving.get(String(a.id)) ?? 0));
+        res.offers = pick(pool, settings.merch.offers.product_ids, SECTION_MAX.offers, used, (p) => saving.get(String(p.id)) != null);
+      }
       else if (key === 'picks') {
         const eligiblePick = (p: Product) => purchasable(p) && ['Coffee Machines', 'Kitchen Appliances'].includes(p.categoryParent ?? '');
         // Interleave only what is still free after the sections above, so the automatic set stays balanced.
@@ -140,7 +157,7 @@ export default function HomePageClient({ initialItems, banners, settings, campai
       } else if (key === 'featured') res.featured = pick(products, settings.featured_ids, MAX_FEATURED, used, purchasable);
     }
     return res;
-  }, [products, settings]);
+  }, [products, settings, marketRefs]);
 
   const render = (key: HomepageSettings['order'][number]) => {
     if (!settings.sections[key]) return null;

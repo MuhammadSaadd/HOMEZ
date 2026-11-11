@@ -43,8 +43,9 @@ export async function GET(request: NextRequest) {
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
   const homepageSelect = homepageSectionSelectForAdmin();
-  const [countRes, previewRes, categoriesRes, ordersRes, reviewsRes, homepageSectionsRes, contactsRes] = await Promise.all([
-    admin.from('products').select('id', { count: 'exact', head: true }),
+  const [countRes, previewRes, categoriesRes, ordersRes, reviewsRes, homepageSectionsRes, contactsRes, publishedRes, holdRes, needsPriceRes] = await Promise.all([
+    // Global catalogue totals (never the paginated preview): all non-deleted product records.
+    admin.from('products').select('id', { count: 'exact', head: true }).is('deleted_at', null),
     // Use '*' - see catalog/products/route.ts for the legacy-schema rationale.
     admin.from('products').select('*').order('id').range(from, to),
     admin.from('categories').select(CATEGORY_ADMIN).order('name'),
@@ -52,6 +53,12 @@ export async function GET(request: NextRequest) {
     admin.from('product_reviews').select(REVIEW_ADMIN).order('created_at', { ascending: false }).limit(MAX_REVIEWS),
     admin.from('homepage_sections').select(homepageSelect).order('sort_order', { ascending: true }).limit(MAX_SECTIONS),
     admin.from('contact_messages').select(CONTACT_ADMIN).order('created_at', { ascending: false }).limit(MAX_CONTACT),
+    // Published = the same rule the storefront uses (active + client approved).
+    admin.from('products').select('id', { count: 'exact', head: true }).is('deleted_at', null).eq('is_active', true).eq('client_approved', true),
+    // Approved but switched off (e.g. supplier verification hold).
+    admin.from('products').select('id', { count: 'exact', head: true }).is('deleted_at', null).eq('is_active', false).eq('client_approved', true),
+    // Unpublished drafts still waiting for an owner selling price.
+    admin.from('products').select('id', { count: 'exact', head: true }).is('deleted_at', null).eq('is_active', false).or('price.is.null,price.lte.0'),
   ]);
 
   const productsCount = !countRes.error && typeof countRes.count === 'number' ? countRes.count : 0;
@@ -104,6 +111,13 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     products_count: productsCount,
+    product_stats: publishedRes.error ? null : {
+      total: productsCount,
+      published: publishedRes.count ?? 0,
+      drafts: Math.max(0, productsCount - (publishedRes.count ?? 0)),
+      on_hold: holdRes.error ? null : (holdRes.count ?? 0),
+      drafts_needing_price: needsPriceRes.error ? null : (needsPriceRes.count ?? 0),
+    },
     products: previewProducts,
     categories: (((categoriesRes.data ?? []) as unknown) as Record<string, unknown>[]),
     orders: orderRows,

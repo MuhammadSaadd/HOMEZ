@@ -6,7 +6,7 @@ export const HOMEPAGE_SECTION_KEYS = ['hero', 'brands', 'coffee', 'picks', 'offe
 export type HomepageSectionKey = (typeof HOMEPAGE_SECTION_KEYS)[number];
 
 /** Bump when the default section order changes: stored settings from an older layout adopt the new order. */
-export const LAYOUT_VERSION = 3;
+export const LAYOUT_VERSION = 4;
 
 export type AnnouncementSettings = {
   enabled: boolean;
@@ -57,7 +57,8 @@ const merch = (title_en: string, title_ar: string, subtitle_en: string, subtitle
 export const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {
   layout_version: LAYOUT_VERSION,
   sections: { hero: true, brands: true, coffee: true, picks: true, offers: true, kitchen: true, personal: true, justadded: true, featured: false, trust: true },
-  order: ['hero', 'brands', 'coffee', 'picks', 'offers', 'kitchen', 'personal', 'justadded', 'featured', 'trust'],
+  // Client decision 2026-11-11: Offers / market savings first after the hero, November Picks immediately after.
+  order: ['hero', 'offers', 'picks', 'brands', 'coffee', 'kitchen', 'personal', 'justadded', 'featured', 'trust'],
   announcement: {
     enabled: true,
     text_en: 'homeX — A smarter way home • Cash on delivery • Explore our collection',
@@ -73,7 +74,7 @@ export const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {
   merch: {
     coffee: merch('Build your coffee corner', 'جهّز ركن القهوة', 'Espresso, Turkish coffee and grinders for every morning.', 'إسبريسو وقهوة تركي ومطاحن لكل صباح.', '/products?category=coffee-machines'),
     picks: merch('November Picks', 'اختيارات نوفمبر', 'Coffee machines and kitchen appliances we would put in our own home.', 'ماكينات قهوة وأجهزة مطبخ نحب نشوفها في كل بيت.', '/products'),
-    offers: merch('November Offers', 'عروض نوفمبر', 'Genuine price reductions on selected items.', 'تخفيضات حقيقية على منتجات مختارة.', '/offers', 'rail'),
+    offers: merch('Offers & market savings', 'العروض والتوفير', 'homeX prices below a verified market reference, plus genuine homeX discounts.', 'أسعار homeX أقل من سعر مرجعي في السوق، بالإضافة لخصومات homeX الحقيقية.', '/offers', 'rail'),
     kitchen: merch('Kitchen essentials', 'أساسيات المطبخ', 'Air fryers, blenders, kettles and more.', 'قلايات هوائية وخلاطات وغلايات وأكتر.', '/products?category=kitchen-appliances'),
     personal: merch('Personal care picks', 'اختيارات العناية الشخصية', 'Hair dryers, trimmers and epilators.', 'مجففات شعر وماكينات تشذيب وإزالة شعر.', '/products?category=personal-care', 'rail'),
     justadded: merch('Just added', 'وصل جديد', 'Recently added to the store.', 'منتجات اتضافت للمتجر مؤخرًا.', '/products'),
@@ -126,7 +127,9 @@ export function normalizeHomepageSettings(raw: unknown): HomepageSettings {
   const d = DEFAULT_HOMEPAGE_SETTINGS;
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const current = r.layout_version === LAYOUT_VERSION;
-  const sec = current && r.sections && typeof r.sections === 'object' ? (r.sections as Record<string, unknown>) : {};
+  // Section on/off toggles survive a layout bump (v3+); only the order adopts the new default.
+  const togglesKept = typeof r.layout_version === 'number' && r.layout_version >= 3;
+  const sec = togglesKept && r.sections && typeof r.sections === 'object' ? (r.sections as Record<string, unknown>) : {};
   const sections = Object.fromEntries(
     HOMEPAGE_SECTION_KEYS.map((k) => [k, typeof sec[k] === 'boolean' ? (sec[k] as boolean) : d.sections[k]]),
   ) as Record<HomepageSectionKey, boolean>;

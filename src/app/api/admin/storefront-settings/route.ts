@@ -7,6 +7,8 @@ import { parseJsonBody } from '@/lib/server/httpJson';
 import { ADMIN_JSON_BODY_MAX_BYTES } from '@/lib/server/adminApiLimits';
 import { revalidateStorefrontHomepage } from '@/lib/server/storefrontCacheInvalidation';
 import { UUID_RE } from '@/lib/adminSessionTokenShared';
+import { loadMarketStore } from '@/lib/server/marketComparisons';
+import { marketComparisonOf } from '@/lib/pricing';
 import { SETTINGS_KEY, normalizeHomepageSettings, referencedProductIds, validateHomepageSettings } from '@/lib/storefrontSettings';
 
 export const dynamic = 'force-dynamic';
@@ -35,9 +37,21 @@ export async function GET(request: NextRequest) {
     const eligible = (products ?? []).filter(
       (p) => !p.needs_price && !['pending', 'contact', 'inquiry'].includes(String(p.price_strategy ?? '')) && Number(p.stock_count ?? 0) > 0,
     );
-    // Genuine offers = selling price below a real compare-at price (same rule as the storefront cards).
-    const offers = eligible.filter((p) => Number(p.old_price_egp) > Number(p.price)).length;
-    return NextResponse.json({ ok: true, settings: normalizeHomepageSettings(row?.value ?? null), updated_at: row?.updated_at ?? null, products: eligible, offers });
+    // Offers = genuine homeX discounts (selling price below a real compare-at price) plus active market
+    // comparisons (owner-approved, enabled, >= 5% saving) - the same rules the storefront uses.
+    const market = await loadMarketStore(admin).catch(() => ({ items: {} as Awaited<ReturnType<typeof loadMarketStore>>['items'] }));
+    const withKind = eligible.map((p) => {
+      if (Number(p.old_price_egp) > Number(p.price)) return { ...p, offer_kind: 'discount' as const };
+      const m = market.items[p.id];
+      const live = m && m.approval === 'approved' && m.enabled && marketComparisonOf(Number(p.price), { price: m.price, observedAt: m.observed_at });
+      return { ...p, offer_kind: live ? ('market' as const) : null };
+    });
+    const discounts = withKind.filter((p) => p.offer_kind === 'discount').length;
+    const marketCount = withKind.filter((p) => p.offer_kind === 'market').length;
+    return NextResponse.json({
+      ok: true, settings: normalizeHomepageSettings(row?.value ?? null), updated_at: row?.updated_at ?? null,
+      products: withKind, offers: discounts + marketCount, offer_breakdown: { discounts, market: marketCount },
+    });
   } catch {
     return NextResponse.json({ ok: false, error: 'Server configuration error.' }, { status: 500 });
   }
