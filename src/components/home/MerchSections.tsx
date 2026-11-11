@@ -179,9 +179,9 @@ export function NovemberPicks({ section, products, countdown = false, onCampaign
           </Link>
         </div>
         {timer ? <div className="mb-5">{timer}</div> : null}
-        {/* Phones and tablets: one swipeable row. Desktop: an even grid (3 rows of 5 on wide screens). */}
-        <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-cols-5">
-          {products.map((p) => (
+        {/* Phones and tablets: one swipeable row. Desktop: one even row of up to 6 (3 per row on smaller laptops). */}
+        <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-cols-6">
+          {products.slice(0, 6).map((p) => (
             <li key={p.id} className="w-[46vw] max-w-[220px] shrink-0 snap-start md:w-[30vw] lg:w-auto lg:max-w-none">
               <ProductCard product={p} compact imageLoading="lazy" editorialLabel={label} />
             </li>

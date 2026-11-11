@@ -24,9 +24,12 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   const description = buildProductDescription(row);
   const image = absoluteImage(row.image_url || row.image);
   const url = `${SITE}/products/${params.id}`;
+  const hasPhoto = Boolean(row.image_url || row.image);
 
   return {
     title: { absolute: title },
+    // Same policy as before: listings without their own photo stay out of search results until one is added.
+    ...(hasPhoto ? {} : { robots: { index: false, follow: true } }),
     description,
     alternates: { canonical: url, languages: { 'en-EG': url, 'ar-EG': url } },
     openGraph: {
@@ -51,7 +54,7 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
 export default async function ProductIdLayout({ children, params: paramsPromise }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
   const row = await fetchProductMetaForSeo(params.id);
-  const jsonLd = row ? buildProductJsonLd(row, `${SITE}/products/${params.id}`) : null;
+  const jsonLd = row && (row.image_url || row.image) ? buildProductJsonLd(row, `${SITE}/products/${params.id}`) : null;
   return (
     <>
       {jsonLd ? (

@@ -6,14 +6,15 @@ import type { PublicBanner } from '@/lib/banners';
 import ThinTrustStrip from '@/components/home/ThinTrustStrip';
 import TrustedBrandsStrip from '@/components/home/TrustedBrandsStrip';
 import ProductRail from '@/components/home/ProductRail';
-import { CoffeeCorner, JustAdded, KitchenEssentials, NovemberPicks, OffersRail, PersonalCarePicks } from '@/components/home/MerchSections';
+import { CoffeeCorner, JustAdded, KitchenEssentials, NovemberPicks, PersonalCarePicks } from '@/components/home/MerchSections';
+import PromoCountdownStrip from '@/components/home/PromoCountdownStrip';
 import ServiceState from '@/components/ui/ServiceState';
 import { useLanguage } from '@/context/LanguageContext';
 import { seedDepartmentAvailability } from '@/lib/departmentAvailability';
 import { getCatalogIndexRaw } from '@/lib/catalogIndexClient';
 import { Product } from '@/types';
 import { normalizeProductRows } from '@/lib/homepageMerchandising';
-import { hasApprovedPrice, marketComparisonOf, validCompareAt, type MarketReference } from '@/lib/pricing';
+import { hasApprovedPrice } from '@/lib/pricing';
 import { MAX_FEATURED, SECTION_MAX, type HomepageSettings, type MerchKey } from '@/lib/storefrontSettings';
 import { NOVEMBER_CAMPAIGN_END_MS, isNovemberCampaignLive } from '@/lib/campaign';
 
@@ -31,16 +32,27 @@ async function loadCatalog(): Promise<{ products: Product[]; ok: boolean }> {
 const hasPhoto = (p: Product) => Boolean(p.imageUrl || (p.images && p.images.length));
 /** Shoppable = approved price, in stock, real photo. Price-pending products never appear in these sections. */
 const purchasable = (p: Product) => hasApprovedPrice(p) && (p.stockCount ?? 0) > 0 && hasPhoto(p);
-const NO_REFS: Record<string, MarketReference> = {};
 
-/** Saving % that qualifies a product for Offers: a genuine homeX discount, else an active market comparison (>= 5%, enforced in marketComparisonOf). */
-function offerSaving(p: Product, refs: Record<string, MarketReference>): number | null {
-  if (!purchasable(p)) return null;
-  const old = validCompareAt(p.price, p.oldPrice);
-  if (old !== null) return ((old - p.price) / old) * 100;
-  const m = marketComparisonOf(p.price, refs[String(p.id)]);
-  return m ? m.percent : null;
+/** Homepage November Picks show at most 6 cards. */
+const PICKS_ON_HOMEPAGE = 6;
+
+/** Up to `max` products, one per subcategory first (then one per brand), so one model family never fills the row. */
+function diversify(list: Product[], max: number): Product[] {
+  const out: Product[] = [];
+  const seenSub = new Set<string>();
+  const seenFamily = new Set<string>();
+  const family = (p: Product) => `${(p.brand || '').toLowerCase()}|${(p.model || '').replace(/[^a-z0-9]/gi, '').slice(0, 5).toLowerCase()}`;
+  for (const p of list) {
+    const sub = (p.subcategory || p.category || '').toLowerCase();
+    if (out.length < max && !seenSub.has(sub) && !seenFamily.has(family(p))) { out.push(p); seenSub.add(sub); seenFamily.add(family(p)); }
+  }
+  for (const p of list) {
+    if (out.length < max && !out.includes(p) && !seenFamily.has(family(p))) { out.push(p); seenFamily.add(family(p)); }
+  }
+  for (const p of list) if (out.length < max && !out.includes(p)) out.push(p);
+  return out;
 }
+
 
 const DEPT: Record<'coffee' | 'kitchen' | 'personal', string[]> = {
   coffee: ['Coffee Machines'],
@@ -91,12 +103,10 @@ export interface HomeInitialData {
   settings: HomepageSettings;
   /** Server's view of the November campaign window at render time (keeps hydration consistent). */
   campaignLive?: boolean;
-  /** Owner-approved, enabled market comparisons (price + date only), read on the server. */
-  marketRefs?: Record<string, MarketReference>;
 }
 
 /** Storefront homepage: hero, brands and owner-curated merchandising sections, each with its own layout. */
-export default function HomePageClient({ initialItems, banners, settings, campaignLive = true, marketRefs = NO_REFS }: HomeInitialData) {
+export default function HomePageClient({ initialItems, banners, settings, campaignLive = true }: HomeInitialData) {
   const { language } = useLanguage();
   const ar = language === 'ar';
   // November campaign: starts from the server's value, re-checked on the client and switched off exactly at the deadline.
@@ -137,17 +147,16 @@ export default function HomePageClient({ initialItems, banners, settings, campai
     for (const key of settings.order) {
       if (!settings.sections[key]) continue;
       if (key === 'offers') {
-        // Biggest genuine saving first; owner-picked products keep their order.
-        const saving = new Map(products.map((p) => [String(p.id), offerSaving(p, marketRefs)]));
-        const pool = products.filter((p) => saving.get(String(p.id)) != null)
-          .sort((a, b) => (saving.get(String(b.id)) ?? 0) - (saving.get(String(a.id)) ?? 0));
-        res.offers = pick(pool, settings.merch.offers.product_ids, SECTION_MAX.offers, used, (p) => saving.get(String(p.id)) != null);
+        // Homepage shows only the compact countdown strip here (no product carousel); offers live on /offers.
+        continue;
       }
       else if (key === 'picks') {
         const eligiblePick = (p: Product) => purchasable(p) && ['Coffee Machines', 'Kitchen Appliances'].includes(p.categoryParent ?? '');
         // Interleave only what is still free after the sections above, so the automatic set stays balanced.
-        res.picks = pick(interleave(products.filter((p) => !used.has(String(p.id)) && eligiblePick(p))), settings.merch.picks.product_ids,
-          SECTION_MAX.picks, used, eligiblePick, true);
+        const candidates = pick(interleave(products.filter((p) => !used.has(String(p.id)) && eligiblePick(p))), settings.merch.picks.product_ids,
+          SECTION_MAX.picks, new Set(used), eligiblePick, true);
+        res.picks = diversify(candidates, PICKS_ON_HOMEPAGE);
+        res.picks.forEach((p) => used.add(String(p.id)));
       } else if (key === 'justadded') {
         res.justadded = pick(newestFirst(products), settings.merch.justadded.product_ids, SECTION_MAX.justadded, used, purchasable, true);
       } else if (key === 'coffee' || key === 'kitchen' || key === 'personal') {
@@ -157,12 +166,14 @@ export default function HomePageClient({ initialItems, banners, settings, campai
       } else if (key === 'featured') res.featured = pick(products, settings.featured_ids, MAX_FEATURED, used, purchasable);
     }
     return res;
-  }, [products, settings, marketRefs]);
+  }, [products, settings]);
 
   const render = (key: HomepageSettings['order'][number]) => {
     if (!settings.sections[key]) return null;
     if (key === 'hero') return <PromoCarousel key="hero" banners={banners} />;
     if (key === 'trust') return <ThinTrustStrip key="trust" />;
+    // One compact countdown strip with a View offers link; it hides itself at the Cairo deadline.
+    if (key === 'offers') return novemberLive && settings.countdown_enabled ? <PromoCountdownStrip key="offers" onExpire={endNovember} /> : null;
     if (catalogState === 'loading') {
       return key === 'brands' ? (
         <section key="loading" className="container-main py-10" aria-busy="true" aria-label={ar ? 'جاري تحميل المنتجات' : 'Loading products'}>
@@ -191,17 +202,10 @@ export default function HomePageClient({ initialItems, banners, settings, campai
         return <CoffeeCorner key="coffee" section={settings.merch.coffee} products={picks.coffee ?? []} curated={settings.merch.coffee.product_ids.length > 0} />;
       case 'picks':
         return novemberLive ? (
-          <NovemberPicks key="picks" section={settings.merch.picks} products={picks.picks ?? []} curated countdown={settings.countdown_enabled} onCampaignEnd={endNovember} />
+          <NovemberPicks key="picks" section={settings.merch.picks} products={picks.picks ?? []} curated />
         ) : null;
       case 'justadded':
         return <JustAdded key="justadded" section={settings.merch.justadded} products={picks.justadded ?? []} curated={false} />;
-      case 'offers':
-        return (
-          <OffersRail key="offers" products={picks.offers ?? []} curated
-            section={novemberLive || !/november|نوفمبر/i.test(settings.merch.offers.title_en + settings.merch.offers.title_ar)
-              ? settings.merch.offers
-              : { ...settings.merch.offers, title_en: 'Offers', title_ar: 'العروض' }} />
-        );
       case 'kitchen':
         return <KitchenEssentials key="kitchen" section={settings.merch.kitchen} products={picks.kitchen ?? []} curated={settings.merch.kitchen.product_ids.length > 0} />;
       case 'personal':

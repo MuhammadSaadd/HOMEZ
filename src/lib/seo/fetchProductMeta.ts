@@ -70,7 +70,7 @@ export async function fetchProductMetaForSeo(id: string): Promise<ProductMetaRow
   endpoint.searchParams.set('is_active', 'eq.true');
   endpoint.searchParams.set('client_approved', 'eq.true');
   endpoint.searchParams.set('price', 'not.is.null');
-  endpoint.searchParams.set('image', 'not.is.null');
+  // Photo-less products still get a real title/description; the layout keeps them out of search results.
   endpoint.searchParams.set('limit', '1');
 
   try {

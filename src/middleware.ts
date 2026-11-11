@@ -62,6 +62,11 @@ export async function middleware(request: NextRequest) {
   const rewritten = request.nextUrl.clone();
   rewritten.pathname = internalPath;
 
+  /** Admin app manifest: public metadata only (relative URLs, no credentials); the browser fetches it without cookies. */
+  if (internalPath === '/admin/manifest.webmanifest') {
+    return NextResponse.rewrite(rewritten);
+  }
+
   if (internalPath === '/admin/login') {
     const uid = await verifyAdminSessionTokenEdge(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
     if (uid && (await lookupActiveStaff(uid))) {

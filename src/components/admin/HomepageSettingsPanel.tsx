@@ -26,9 +26,9 @@ const LABELS: Record<HomepageSectionKey, [string, string]> = {
   hero: ['Hero banners', 'البانرات الرئيسية'],
   brands: ['Explore our brands', 'اكتشف الماركات'],
   coffee: ['Coffee corner', 'ركن القهوة'],
-  picks: ['November Picks (up to 15)', 'اختيارات نوفمبر (حتى 15)'],
+  picks: ['November Picks (homepage shows 6)', 'اختيارات نوفمبر (الرئيسية بتعرض 6)'],
   justadded: ['Just added', 'وصل جديد'],
-  offers: ['Offers & market savings', 'العروض والتوفير'],
+  offers: ['November countdown strip (links to Offers)', 'شريط العد التنازلي لنوفمبر (رابط للعروض)'],
   kitchen: ['Kitchen essentials', 'أساسيات المطبخ'],
   personal: ['Personal care picks', 'اختيارات العناية الشخصية'],
   featured: ['Featured products (extra rail)', 'منتجات مختارة (شريط إضافي)'],
@@ -247,8 +247,8 @@ export default function HomepageSettingsPanel({ ar }: { ar: boolean }) {
       </section>
 
       <section className="p-4">
-        <H n={3} title={tx('Offers & featured products', 'العروض والمنتجات المختارة')} />
-        {renderMerch('offers', true)}
+        <H n={3} title={tx('Featured products', 'المنتجات المختارة')} />
+        <p className="py-2 text-xs text-gray-500">{tx('The homepage shows a compact countdown strip linking to the Offers page; offer products are listed on /offers.', 'الرئيسية بتعرض شريط عد تنازلي صغير بيودّي لصفحة العروض؛ منتجات العروض موجودة في /offers.')}</p>
         <details className="border-b border-gray-100 py-3 last:border-0">
           <summary className="cursor-pointer text-sm font-bold text-gray-800">{ar ? LABELS.featured[1] : LABELS.featured[0]}</summary>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -263,8 +263,8 @@ export default function HomepageSettingsPanel({ ar }: { ar: boolean }) {
         <H n={4} title={tx('November Picks', 'اختيارات نوفمبر')} />
         <label className="flex items-center gap-2 text-sm font-semibold text-gray-800">
           <input type="checkbox" checked={s.countdown_enabled} onChange={(e) => update({ ...s, countdown_enabled: e.target.checked })} />
-          {tx('Show the November Picks countdown (ends 30 Nov 2026, 11:59 PM Cairo; hides itself afterwards)',
-            'إظهار العد التنازلي لاختيارات نوفمبر (بينتهي 30 نوفمبر 2026 الساعة 11:59 مساءً بتوقيت القاهرة وبيختفي بعدها)')}
+          {tx('Show the November countdown strip (homepage, in the Offers position; ends 30 Nov 2026, 11:59 PM Cairo and hides itself afterwards — market comparisons are not affected)',
+            'إظهار شريط العد التنازلي لنوفمبر (في مكان العروض بالرئيسية؛ بينتهي 30 نوفمبر 2026 الساعة 11:59 مساءً بتوقيت القاهرة وبيختفي بعدها — مقارنات السوق مش بتتأثر)')}
         </label>
         {renderMerch('picks')}
       </section>

@@ -141,10 +141,8 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
   const [filterPortalReady, setFilterPortalReady] = useState(false);
   const childFilterSlug = urlChildSlug;
   const [gridPage, setGridPage] = useState(1);
-  const [GRID_PAGE_SIZE, setGridPageSize] = useState(30);
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) setGridPageSize(25);
-  }, []);
+  // 12 per page on every screen size (divides evenly into 2, 3 and 4 columns).
+  const GRID_PAGE_SIZE = 12;
 
   useEffect(() => {
     const raw = searchParams.get('q');

@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import HomePageClient from '@/app/(store)/HomePageClient';
 import { getCatalogIndexRows, getHomepageBannersServer } from '@/lib/server/catalogIndex';
 import { getHomepageSettingsServer } from '@/lib/server/storefrontSettings';
-import { getPublicMarketReferences } from '@/lib/server/marketComparisons';
 import { BRAND_NAME, BRAND_SOCIAL_IMAGE, BRAND_TAGLINE, SITE_URL as SITE } from '@/lib/brand';
 import { ORDERING_ENABLED } from '@/lib/sitePublic';
 
@@ -45,8 +44,6 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function HomePage() {
-  const [initialItems, banners, settings, marketRefs] = await Promise.all([
-    getCatalogIndexRows(), getHomepageBannersServer(), getHomepageSettingsServer(), getPublicMarketReferences(),
-  ]);
-  return <HomePageClient initialItems={initialItems} banners={banners} settings={settings} marketRefs={marketRefs} campaignLive={isNovemberCampaignLive()} />;
+  const [initialItems, banners, settings] = await Promise.all([getCatalogIndexRows(), getHomepageBannersServer(), getHomepageSettingsServer()]);
+  return <HomePageClient initialItems={initialItems} banners={banners} settings={settings} campaignLive={isNovemberCampaignLive()} />;
 }

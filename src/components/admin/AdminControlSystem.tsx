@@ -21,6 +21,7 @@ import { safeHref } from '@/lib/urlSafety';
 import { downloadCSV } from '@/lib/csv';
 import CatalogCsvPanel from '@/components/admin/CatalogCsvPanel';
 import LowStockWidget from '@/components/admin/LowStockWidget';
+import InstallAdminApp from '@/components/admin/InstallAdminApp';
 import HomepageBannersPanel from '@/components/admin/HomepageBannersPanel';
 import HomepageSettingsPanel from '@/components/admin/HomepageSettingsPanel';
 import OffersPanel from '@/components/admin/OffersPanel';
@@ -899,6 +900,17 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const language = adminUiLanguage;
   const [active, setActive] = useState<Section>(() => allowedSection(initialSection));
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  // Mobile drawer: focus moves into it on open, Escape closes it, focus returns to the menu button on close.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    drawerCloseRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSidebarOpen(false); };
+    document.addEventListener('keydown', onKey);
+    const menuButton = menuButtonRef.current;
+    return () => { document.removeEventListener('keydown', onKey); menuButton?.focus(); };
+  }, [sidebarOpen]);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [showUnusedCategories, setShowUnusedCategories] = useState(false);
@@ -2698,7 +2710,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
           </div>
         ))}
       </nav>
-      <div className="border-t border-white/10 p-4">
+      <div className="shrink-0 border-t border-white/10 p-4">
+        <InstallAdminApp ar={adminUiLanguage === 'ar'} />
         <button
           type="button"
           onClick={() => {
@@ -2719,12 +2732,12 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
   return (
     <div className="min-h-screen w-full bg-slate-100 md:flex" dir={adminUiLanguage === 'ar' ? 'rtl' : 'ltr'}>
-      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 md:block lg:w-64">{Sidebar}</aside>
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 self-start md:block lg:w-64 supports-[height:100dvh]:h-dvh">{Sidebar}</aside>
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <button className="absolute inset-0 bg-black/50" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar backdrop" />
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label={adminUiLanguage === 'ar' ? 'القائمة' : 'Navigation'}>
+          <button type="button" tabIndex={-1} className="absolute inset-0 bg-black/50" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar backdrop" />
           <aside className={`absolute inset-y-0 w-[min(18rem,85vw)] shadow-2xl ${adminUiLanguage === 'ar' ? 'right-0' : 'left-0'}`}>
-            <button onClick={() => setSidebarOpen(false)} className={`absolute top-4 z-10 rounded bg-white/10 p-1 text-white ${adminUiLanguage === 'ar' ? 'left-4' : 'right-4'}`}><X size={18} /></button>
+            <button ref={drawerCloseRef} type="button" aria-label={adminUiLanguage === 'ar' ? 'إغلاق القائمة' : 'Close navigation'} onClick={() => setSidebarOpen(false)} className={`absolute top-4 z-10 rounded bg-white/10 p-1 text-white ${adminUiLanguage === 'ar' ? 'left-4' : 'right-4'}`}><X size={18} /></button>
             {Sidebar}
           </aside>
         </div>
@@ -2734,7 +2747,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
           <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 md:px-6">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 md:hidden"><Menu size={18} aria-hidden /></button>
+              <button ref={menuButtonRef} type="button" onClick={() => setSidebarOpen(true)} aria-expanded={sidebarOpen} aria-label={adminUiLanguage === 'ar' ? 'فتح القائمة' : 'Open navigation'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 md:hidden"><Menu size={18} aria-hidden /></button>
               <div className="min-w-0">
                 <h1 className="truncate text-base font-bold text-gray-950">{title}</h1>
                 <p className="text-[11px] font-medium text-gray-500">homeX admin</p>
