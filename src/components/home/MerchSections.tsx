@@ -170,7 +170,7 @@ export function NovemberPicks({ section, products, countdown = false, onCampaign
     );
   }
   return (
-    <section className="store-section border-y border-store-divider bg-white py-10 md:py-14" aria-label={text(ar, section.title_en, section.title_ar)}>
+    <section className="store-section border-b border-store-divider pb-10 pt-8 md:pb-14 md:pt-10" aria-label={text(ar, section.title_en, section.title_ar)}>
       <div className="container-main">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <SectionHead section={section} ar={ar} />

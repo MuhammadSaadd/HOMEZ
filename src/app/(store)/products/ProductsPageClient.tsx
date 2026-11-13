@@ -239,6 +239,7 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
 
   // Set by the pagination arrows; the scroll to the top happens once the new page has rendered (not before navigating).
   const scrollTopAfterPageChange = useRef(false);
+  const resultsTopRef = useRef<HTMLElement | null>(null);
 
   const syncPageSearchParams = useCallback((page: number) => {
     const p = new URLSearchParams(searchParams.toString());
@@ -640,7 +641,14 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
   useEffect(() => {
     if (!scrollTopAfterPageChange.current || searchPending) return;
     scrollTopAfterPageChange.current = false;
-    window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+    window.requestAnimationFrame(() => {
+      // Top of the results (heading), just below the sticky site header.
+      const el = resultsTopRef.current;
+      const header = document.querySelector('header');
+      const offset = header && ['sticky', 'fixed'].includes(getComputedStyle(header).position) ? header.getBoundingClientRect().height : 0;
+      const top = el ? Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset - 12) : 0;
+      window.scrollTo({ top, behavior: 'auto' });
+    });
   }, [visibleProducts, effectiveGridPage, searchPending]);
   const retailDeptNav = STOREFRONT_PARENT_NAV.find((d) => d.slug === selectedCategory);
   const parentGuideLine =
@@ -955,7 +963,7 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
             {FilterPanel}
           </aside>
 
-          <section className="min-w-0">
+          <section ref={resultsTopRef} className="min-w-0">
             {/* Heading + sort bar */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-store-divider/60 pb-4 md:gap-4">
               <div className="min-w-0">
@@ -1224,13 +1232,8 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
                     </div>
                   </div>
                 ) : null}
-                <div className="mt-4 flex items-center justify-between text-xs font-semibold text-store-muted">
-                  <span>
-                    {listLengthForPaging === 0
-                      ? 'Showing 0-0 of 0'
-                      : `Showing ${(effectiveGridPage - 1) * GRID_PAGE_SIZE + 1}-${Math.min(effectiveGridPage * GRID_PAGE_SIZE, listLengthForPaging)} of ${listLengthForPaging}`}
-                  </span>
-                  <div className="flex items-center gap-2">
+                <nav className="mt-8 flex flex-col items-center gap-2" aria-label={ar ? 'تصفح الصفحات' : 'Pagination'}>
+                  <div className="flex items-center gap-3">
                     <button
                       type="button"
                       onClick={() => {
@@ -1240,13 +1243,15 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
                         syncPageSearchParams(next);
                       }}
                       disabled={effectiveGridPage <= 1}
-                      className="btn-outline h-11 w-11 p-0 disabled:opacity-40"
+                      className={PAGER_BTN}
                       aria-label={ar ? 'الصفحة السابقة' : 'Previous page'}
                       title={ar ? 'الصفحة السابقة' : 'Previous page'}
                     >
-                      <ChevronLeft size={20} className="rtl:rotate-180" aria-hidden />
+                      <ChevronLeft size={18} className="rtl:rotate-180" aria-hidden />
                     </button>
-                    <span aria-live="polite">{ar ? `صفحة ${effectiveGridPage}/${totalGridPages}` : `Page ${effectiveGridPage}/${totalGridPages}`}</span>
+                    <span className="min-w-[4.5rem] text-center text-sm font-semibold tabular-nums text-store-navy" aria-live="polite">
+                      {effectiveGridPage} <span className="font-normal text-store-muted">/ {totalGridPages}</span>
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
@@ -1256,14 +1261,21 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
                         syncPageSearchParams(next);
                       }}
                       disabled={effectiveGridPage >= totalGridPages}
-                      className="btn-outline h-11 w-11 p-0 disabled:opacity-40"
+                      className={PAGER_BTN}
                       aria-label={ar ? 'الصفحة التالية' : 'Next page'}
                       title={ar ? 'الصفحة التالية' : 'Next page'}
                     >
-                      <ChevronRight size={20} className="rtl:rotate-180" aria-hidden />
+                      <ChevronRight size={18} className="rtl:rotate-180" aria-hidden />
                     </button>
                   </div>
-                </div>
+                  <p className="text-xs text-store-muted">
+                    {listLengthForPaging === 0
+                      ? (ar ? 'لا توجد منتجات' : 'Showing 0 of 0')
+                      : ar
+                        ? `عرض ${(effectiveGridPage - 1) * GRID_PAGE_SIZE + 1}–${Math.min(effectiveGridPage * GRID_PAGE_SIZE, listLengthForPaging)} من ${listLengthForPaging}`
+                        : `Showing ${(effectiveGridPage - 1) * GRID_PAGE_SIZE + 1}–${Math.min(effectiveGridPage * GRID_PAGE_SIZE, listLengthForPaging)} of ${listLengthForPaging}`}
+                  </p>
+                </nav>
               </>
             )}
           </section>
@@ -1364,6 +1376,9 @@ function ProductsPageFallback() {
     </div>
   );
 }
+
+const PAGER_BTN =
+  'flex h-11 w-11 items-center justify-center rounded-full border border-store-divider bg-white text-store-navy shadow-sm transition hover:border-store-navy/40 hover:bg-ivory-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-store-navy disabled:pointer-events-none disabled:opacity-35';
 
 export default function ProductsPageClient(props: InitialCatalog) {
   return (

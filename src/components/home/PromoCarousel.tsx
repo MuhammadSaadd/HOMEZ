@@ -12,6 +12,9 @@ import { normalizeBannerHref, type PublicBanner } from '@/lib/banners';
 import { isOptimizableImageUrl } from '@/lib/imageHosts';
 
 const AUTOPLAY_MS = 5500;
+/** Secondary controls: autoplay leads. Small and translucent on phones (swipe is primary); on desktop shown only on hover/focus. */
+const ARROW =
+  'absolute top-1/2 z-[2] flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/55 text-store-navy/80 backdrop-blur-sm transition-opacity duration-200 hover:bg-white/85 focus-visible:opacity-100 md:h-9 md:w-9 md:opacity-0 md:group-hover/hero:opacity-100 md:group-focus-within/hero:opacity-100';
 
 /** Keep only srcset candidates up to maxW (always keeps the smallest one). */
 function cap(srcSet: string | undefined, maxW: number) {
@@ -156,7 +159,7 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
 
   return (
     <section
-      className="relative bg-white"
+      className="group/hero container-main relative pt-3 md:pt-5"
       aria-roledescription="carousel"
       aria-label={ar ? 'عروض homeX' : 'homeX highlights'}
       onMouseEnter={() => setPaused(true)}
@@ -169,7 +172,7 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
       }}
     >
       <div
-        className={`relative mx-auto max-w-[1600px] overflow-hidden ${slides ? `${anyMobileArt ? 'aspect-[4/5]' : 'aspect-[16/6]'} md:aspect-[16/6]` : ''}`}
+        className={`relative overflow-hidden rounded-2xl bg-[#F4F1EC] shadow-[0_10px_30px_-18px_rgba(16,40,40,0.35)] ring-1 ring-black/5 ${slides ? `${anyMobileArt ? 'aspect-[4/5]' : 'aspect-[16/6]'} md:aspect-[16/6]` : ''}`}
         onTouchStart={(e) => {
           setPaused(true);
           touch.current = { x: e.touches[0]?.clientX ?? 0, y: e.touches[0]?.clientY ?? 0 };
@@ -215,25 +218,25 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
             <button
               type="button"
               onClick={() => go(index - 1)}
-              className="absolute start-2 top-1/2 z-[2] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-store-navy shadow-md transition hover:bg-white sm:h-11 sm:w-11 md:start-4"
+              className={`${ARROW} start-2 md:start-3`}
               aria-label={ar ? 'الشريحة السابقة' : 'Previous slide'}
             >
-              <ChevronLeft size={20} className="rtl:rotate-180" aria-hidden />
+              <ChevronLeft size={16} className="rtl:rotate-180" aria-hidden />
             </button>
             <button
               type="button"
               onClick={() => go(index + 1)}
-              className="absolute end-2 top-1/2 z-[2] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-store-navy shadow-md transition hover:bg-white sm:h-11 sm:w-11 md:end-4"
+              className={`${ARROW} end-2 md:end-3`}
               aria-label={ar ? 'الشريحة التالية' : 'Next slide'}
             >
-              <ChevronRight size={20} className="rtl:rotate-180" aria-hidden />
+              <ChevronRight size={16} className="rtl:rotate-180" aria-hidden />
             </button>
           </>
         ) : null}
       </div>
 
       {count > 1 ? (
-        <div className="flex justify-center gap-1.5 py-1.5">
+        <div className="flex justify-center gap-1 pt-2">
           {Array.from({ length: count }).map((_, i) => (
             <button
               key={i}

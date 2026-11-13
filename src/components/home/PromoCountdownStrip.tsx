@@ -36,7 +36,7 @@ export default function PromoCountdownStrip({ onExpire }: { onExpire?: () => voi
     : 'November offers end on 30 November 2026 at 11:59 PM Cairo time.';
 
   return (
-    <section className="container-main py-4 md:py-5" aria-label={ar ? 'عروض نوفمبر' : 'November offers'}>
+    <section className="container-main pt-3 md:pt-4" aria-label={ar ? 'عروض نوفمبر' : 'November offers'}>
       <div className="flex flex-col gap-3 rounded-2xl bg-store-navy px-4 py-3.5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-5"
         data-countdown-end={NOVEMBER_CAMPAIGN_END_MS}>
         <div className="min-w-0">
