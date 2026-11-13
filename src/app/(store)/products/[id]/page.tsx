@@ -1,16 +1,21 @@
 'use client';
 
-import { CONTACT_FORM_ENABLED, ORDERING_ENABLED } from '@/lib/sitePublic';
+import { CONTACT_FORM_ENABLED, ORDERING_ENABLED, STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
+import { RETURN_POLICY_HREF, returnsLinkLabel, returnsSummary } from '@/lib/returnsPolicy';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
+  BadgeCheck,
   Banknote,
   ChevronLeft,
   ChevronRight,
+  Headphones,
   MessageCircle,
   Minus,
   Plus,
+  RotateCcw,
+  ShieldCheck,
   ShoppingCart,
   Star,
   Zap,
@@ -764,18 +769,51 @@ export default function ProductDetailPage() {
                   {shelfStockLabel}
                 </p>
               )}
-              <div className="mt-4 space-y-2 border-t border-store-divider/80 pt-3 text-xs font-medium text-store-ink md:text-sm">
-                {!buttonsOff && (
-                  <p className="flex items-center gap-2">
-                    <Banknote size={16} className="shrink-0 text-homex-terracotta" aria-hidden />
-                    {language === 'ar' ? 'الدفع عند الاستلام متاح' : 'Cash on delivery available'}
-                  </p>
-                )}
-                {CONTACT_FORM_ENABLED && (<Link href="/contact" className="flex items-center gap-2 text-store-navy underline-offset-4 hover:text-store-wood hover:underline">
-                  <MessageCircle size={16} className="shrink-0 text-homex-terracotta" aria-hidden />
-                  {language === 'ar' ? 'اسألنا قبل الشراء' : 'Ask us before you buy'}
-                </Link>)}
-              </div>
+              {(() => {
+                const ar = language === 'ar';
+                const ret = returnsSummary(ar);
+                const warranty = product.warrantyText?.trim();
+                const row = 'flex items-start gap-2.5';
+                const icon = 'mt-0.5 shrink-0 text-homex-terracotta';
+                return (
+                  <section aria-label={ar ? 'الشراء بثقة' : 'Buy with confidence'} className="mt-4 rounded-xl border border-store-divider/80 bg-ivory-50/70 p-3.5 text-xs text-store-ink md:text-sm">
+                    <ul className="space-y-2.5">
+                      {!buttonsOff && (
+                        <li className={row}>
+                          <Banknote size={16} className={icon} aria-hidden />
+                          <span><strong className="font-semibold text-store-navy">{ar ? 'الدفع عند الاستلام' : 'Cash on delivery'}</strong>{ar ? ' · لا دفع مقدم، ونتصل بك لتأكيد الطلب' : ' · no upfront payment; we call to confirm your order'}</span>
+                        </li>
+                      )}
+                      <li className={row}>
+                        <RotateCcw size={16} className={icon} aria-hidden />
+                        <span>
+                          <strong className="font-semibold text-store-navy">{ret.title}</strong> · {ret.detail}.{' '}
+                          <Link href={RETURN_POLICY_HREF} className="font-semibold text-store-navy underline underline-offset-2 hover:text-store-wood">{returnsLinkLabel(ar)}</Link>
+                        </span>
+                      </li>
+                      <li className={row}>
+                        <BadgeCheck size={16} className={icon} aria-hidden />
+                        <span><strong className="font-semibold text-store-navy">{ar ? 'منتج أصلي' : 'Original brand product'}</strong>{product.model ? (ar ? ` · الموديل ${product.model}` : ` · model ${product.model}`) : ''}</span>
+                      </li>
+                      {warranty ? (
+                        <li className={row}>
+                          <ShieldCheck size={16} className={icon} aria-hidden />
+                          <span><strong className="font-semibold text-store-navy">{ar ? 'الضمان' : 'Warranty'}</strong> · {warranty}</span>
+                        </li>
+                      ) : null}
+                      <li className={row}>
+                        <Headphones size={16} className={icon} aria-hidden />
+                        <span>
+                          <strong className="font-semibold text-store-navy">{ar ? 'اسألنا قبل الشراء' : 'Questions before you buy?'}</strong>{' '}
+                          {storePhoneHref() ? <a href={storePhoneHref() ?? undefined} dir="ltr" className="font-semibold underline underline-offset-2">{STORE_PHONE_DISPLAY}</a> : null}
+                          {WHATSAPP_CHAT_URL ? <>{' · '}<a href={WHATSAPP_CHAT_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">WhatsApp</a></> : null}
+                          {CONTACT_FORM_ENABLED ? <>{' · '}<Link href="/contact" className="font-semibold underline underline-offset-2">{ar ? 'راسلنا' : 'Message us'}</Link></> : null}
+                        </span>
+                      </li>
+                    </ul>
+                  </section>
+                );
+              })()}
             </div>
 
 

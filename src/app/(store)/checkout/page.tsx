@@ -6,7 +6,7 @@ import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Banknote, CheckCircle, ChevronRight, Headphones, Lock, PhoneCall, Shield, Truck } from 'lucide-react';
+import { Banknote, CheckCircle, ChevronRight, Headphones, Lock, PhoneCall, RotateCcw, Shield, Truck } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
 import RetailIcon from '@/components/ui/RetailIcon';
@@ -15,6 +15,7 @@ import { Product } from '@/types';
 import { formatPrice } from '@/lib/format';
 import { shippingFor } from '@/lib/shipping';
 import { STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
+import { RETURN_POLICY_HREF, returnsSummary } from '@/lib/returnsPolicy';
 import CartSkeleton from '@/components/ui/CartSkeleton';
 import ProductImage from '@/components/ui/ProductImage';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
@@ -366,6 +367,7 @@ function CheckoutPageInner() {
                 <TrustLine Icon={Banknote} text={ar ? 'الدفع عند الاستلام متاح' : 'COD available'} />
                 <TrustLine Icon={PhoneCall} text={ar ? 'مكالمة لتأكيد الطلب قبل التوصيل' : 'Confirmation call before delivery'} />
                 <TrustLine Icon={Headphones} text={ar ? 'لأي استفسار عن طلبك تواصل معنا' : 'Questions about your order? Contact us'} />
+                <TrustLine Icon={RotateCcw} text={`${returnsSummary(ar).title} · ${returnsSummary(ar).detail}`} />
                 <p className="mt-2 text-xs text-green-900">
                   {STORE_PHONE_DISPLAY && <a href={storePhoneHref() ?? undefined} dir="ltr" className="font-bold underline">{STORE_PHONE_DISPLAY}</a>}
                   {STORE_PHONE_DISPLAY && WHATSAPP_CHAT_URL ? ' · ' : ''}
@@ -378,7 +380,7 @@ function CheckoutPageInner() {
                     : 'Cash on delivery only. Flat shipping of 90 EGP per order within approved service areas. Prices in EGP. By placing your order you agree to our '}
                   <Link href="/terms" className="font-bold underline">{ar ? 'الشروط' : 'terms'}</Link>
                   {ar ? ' و' : ' and '}
-                  <Link href="/return-policy" className="font-bold underline">{ar ? 'سياسة الاسترجاع' : 'return policy'}</Link>.
+                  <Link href={RETURN_POLICY_HREF} className="font-bold underline">{ar ? 'سياسة الاسترجاع والاستبدال' : 'returns & exchanges policy'}</Link>.
                 </p>
               </div>
 

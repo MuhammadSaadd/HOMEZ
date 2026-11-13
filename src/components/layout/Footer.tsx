@@ -27,7 +27,7 @@ export default function Footer() {
   const helpLinks = [
     { label: ar ? 'تواصل معنا' : 'Contact us', href: '/contact' },
     { label: ar ? 'من نحن' : 'About', href: '/about' },
-    { label: ar ? 'سياسة الاسترجاع' : 'Return policy', href: '/return-policy' },
+    { label: ar ? 'الاسترجاع والاستبدال (14 يومًا)' : 'Returns & exchanges (14 days)', href: '/return-policy' },
     { label: ar ? 'سياسة الخصوصية' : 'Privacy policy', href: '/privacy-policy' },
     { label: ar ? 'الشروط والأحكام' : 'Terms & conditions', href: '/terms' },
   ];

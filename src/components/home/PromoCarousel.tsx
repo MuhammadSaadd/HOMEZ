@@ -28,11 +28,12 @@ function BannerPicture({ banner, alt, priority }: { banner: PublicBanner; alt: s
   const optimize = isOptimizableImageUrl(banner.desktop_image);
   const common = { alt, sizes: '100vw', quality: 70, unoptimized: !optimize, loading: priority ? undefined : ('lazy' as const) };
   const desktop = getImageProps({ ...common, src: banner.desktop_image, width: 2400, height: 900 }).props;
+  // Mobile art is composed at 1080 x 1420 with the small price text pixel-for-pixel from the originals: serve it up to
+  // 1080 px (a 3x phone shows the hero ~358 css px wide) at higher quality, so prices are never upscaled or blurred.
   const mobile = banner.mobile_image
-    ? getImageProps({ ...common, src: banner.mobile_image, width: 1200, height: 1500 }).props
+    ? getImageProps({ ...common, quality: 88, src: banner.mobile_image, width: 1080, height: 1420 }).props
     : null;
-  // Phones never need more than 828 px of hero (390 px wide at ~2x); bigger candidates only slow the LCP image.
-  const mobileSet = cap(mobile?.srcSet, 828);
+  const mobileSet = cap(mobile?.srcSet, 1080);
   const desktopSet = cap(desktop.srcSet, 1920);
   if (priority && optimize) {
     if (mobile && mobileSet) preload(mobile.src, { as: 'image', imageSrcSet: mobileSet, imageSizes: '100vw', media: '(max-width: 767px)', fetchPriority: 'high' });
@@ -172,7 +173,7 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
       }}
     >
       <div
-        className={`relative overflow-hidden rounded-2xl bg-[#F4F1EC] shadow-[0_10px_30px_-18px_rgba(16,40,40,0.35)] ring-1 ring-black/5 ${slides ? `${anyMobileArt ? 'aspect-[4/5]' : 'aspect-[16/6]'} md:aspect-[16/6]` : ''}`}
+        className={`relative overflow-hidden rounded-2xl bg-[#F4F1EC] shadow-[0_10px_30px_-18px_rgba(16,40,40,0.35)] ring-1 ring-black/5 ${slides ? `${anyMobileArt ? 'aspect-[54/71]' : 'aspect-[16/6]'} md:aspect-[16/6]` : ''}`}
         onTouchStart={(e) => {
           setPaused(true);
           touch.current = { x: e.touches[0]?.clientX ?? 0, y: e.touches[0]?.clientY ?? 0 };
