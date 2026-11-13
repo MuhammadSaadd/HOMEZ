@@ -1,7 +1,7 @@
 'use client';
 
 import Script from 'next/script';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { getTrackingIds, trackPageView } from '@/lib/analytics';
 
@@ -9,10 +9,13 @@ export default function AnalyticsProvider() {
   const pathname = usePathname();
   const { pixelId, gaMeasurementId } = getTrackingIds();
   const enabled = process.env.NODE_ENV === 'production';
+  const firstView = useRef(true);
 
   useEffect(() => {
     if (!enabled) return;
-    trackPageView(pathname);
+    // The Pixel loads after hydration, so the landing PageView comes from its init snippet; later route changes are tracked here.
+    trackPageView(pathname, { meta: !firstView.current });
+    firstView.current = false;
   }, [enabled, pathname]);
 
   if (!enabled) return null;
@@ -48,6 +51,7 @@ export default function AnalyticsProvider() {
               t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}
               (window, document,'script','https://connect.facebook.net/en_US/fbevents.js');
               fbq('init', '${pixelId}');
+              fbq('track', 'PageView');
             `}
           </Script>
           <noscript>

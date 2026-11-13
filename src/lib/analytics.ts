@@ -89,13 +89,14 @@ export function getTrackingIds() {
   return { pixelId, gaMeasurementId };
 }
 
-export function trackPageView(path: string) {
+/** `meta: false` skips the Pixel: its init snippet already sends the landing page's PageView. */
+export function trackPageView(path: string, opts: { meta?: boolean } = {}) {
   if (hasGa()) {
     window.gtag?.('event', 'page_view', {
       page_path: path,
     });
   }
-  if (hasMeta()) {
+  if (opts.meta !== false && hasMeta()) {
     window.fbq?.('track', 'PageView');
   }
 }
