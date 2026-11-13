@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, ChevronRight, PackageSearch, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, PackageSearch, SlidersHorizontal, X } from 'lucide-react';
 import ProductCard from '@/components/ui/ProductCard';
 import ServiceState from '@/components/ui/ServiceState';
 import { seedDepartmentAvailability } from '@/lib/departmentAvailability';
@@ -236,6 +236,9 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
     const qs = p.toString();
     router.replace(qs ? `/products?${qs}` : '/products', { scroll: false });
   }, [router, searchParams]);
+
+  // Set by the pagination arrows; the scroll to the top happens once the new page has rendered (not before navigating).
+  const scrollTopAfterPageChange = useRef(false);
 
   const syncPageSearchParams = useCallback((page: number) => {
     const p = new URLSearchParams(searchParams.toString());
@@ -632,6 +635,13 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
   const listLengthForPaging = hasActiveTextSearch && normalizedSearchQuery.length > 0 ? searchResultTotal : filtered.length;
   const totalGridPages = Math.max(1, Math.ceil(listLengthForPaging / GRID_PAGE_SIZE));
   const effectiveGridPage = Math.min(gridPage, totalGridPages);
+
+  // After a pagination click, open the new page at the top once its products have rendered (search pages wait for the response).
+  useEffect(() => {
+    if (!scrollTopAfterPageChange.current || searchPending) return;
+    scrollTopAfterPageChange.current = false;
+    window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+  }, [visibleProducts, effectiveGridPage, searchPending]);
   const retailDeptNav = STOREFRONT_PARENT_NAV.find((d) => d.slug === selectedCategory);
   const parentGuideLine =
     !hasActiveTextSearch
@@ -1225,26 +1235,32 @@ function ProductsContent({ initialItems, initialCategories }: InitialCatalog) {
                       type="button"
                       onClick={() => {
                         const next = Math.max(1, gridPage - 1);
+                        scrollTopAfterPageChange.current = true;
                         setGridPage(next);
                         syncPageSearchParams(next);
                       }}
                       disabled={effectiveGridPage <= 1}
-                      className="btn-outline px-3 py-1 text-xs disabled:opacity-60"
+                      className="btn-outline h-11 w-11 p-0 disabled:opacity-40"
+                      aria-label={ar ? 'الصفحة السابقة' : 'Previous page'}
+                      title={ar ? 'الصفحة السابقة' : 'Previous page'}
                     >
-                      Previous
+                      <ChevronLeft size={20} className="rtl:rotate-180" aria-hidden />
                     </button>
-                    <span>{`Page ${effectiveGridPage}/${totalGridPages}`}</span>
+                    <span aria-live="polite">{ar ? `صفحة ${effectiveGridPage}/${totalGridPages}` : `Page ${effectiveGridPage}/${totalGridPages}`}</span>
                     <button
                       type="button"
                       onClick={() => {
                         const next = Math.min(totalGridPages, gridPage + 1);
+                        scrollTopAfterPageChange.current = true;
                         setGridPage(next);
                         syncPageSearchParams(next);
                       }}
                       disabled={effectiveGridPage >= totalGridPages}
-                      className="btn-outline px-3 py-1 text-xs disabled:opacity-60"
+                      className="btn-outline h-11 w-11 p-0 disabled:opacity-40"
+                      aria-label={ar ? 'الصفحة التالية' : 'Next page'}
+                      title={ar ? 'الصفحة التالية' : 'Next page'}
                     >
-                      Next
+                      <ChevronRight size={20} className="rtl:rotate-180" aria-hidden />
                     </button>
                   </div>
                 </div>

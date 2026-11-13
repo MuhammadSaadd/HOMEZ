@@ -70,7 +70,7 @@ async function readHomepageBanners(): Promise<PublicBanner[]> {
   return (data ?? []) as unknown as PublicBanner[];
 }
 
-const cachedHomepageBanners = unstable_cache(readHomepageBanners, ['storefront-homepage-banners-v1'], {
+const cachedHomepageBanners = unstable_cache(readHomepageBanners, ['storefront-homepage-banners-v2'], {
   revalidate: CATALOG_REVALIDATE_SECONDS,
   tags: [STOREFRONT_HOMEPAGE_TAG],
 });

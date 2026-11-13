@@ -11,7 +11,7 @@ import { BRAND_TAGLINE } from '@/lib/brand';
 import { normalizeBannerHref, type PublicBanner } from '@/lib/banners';
 import { isOptimizableImageUrl } from '@/lib/imageHosts';
 
-const AUTOPLAY_MS = 6500;
+const AUTOPLAY_MS = 5500;
 
 /** Keep only srcset candidates up to maxW (always keeps the smallest one). */
 function cap(srcSet: string | undefined, maxW: number) {
@@ -108,6 +108,8 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(true);
+  // Slides whose images may load: the first one eagerly, the neighbours of the visible slide on demand.
+  const [mounted, setMounted] = useState<Set<number>>(() => new Set([0]));
   const touch = useRef<{ x: number; y: number } | null>(null);
   const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
   const anyMobileArt = Boolean(slides?.some((b) => b.mobile_image));
@@ -126,6 +128,16 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
   const go = useCallback((n: number) => setIndex(((n % count) + count) % count), [count]);
 
   useEffect(() => {
+    setMounted((prev) => {
+      const want = [index, (index + 1) % count, (index - 1 + count) % count];
+      if (want.every((i) => prev.has(i))) return prev;
+      const next = new Set(prev);
+      want.forEach((i) => next.add(i));
+      return next;
+    });
+  }, [index, count]);
+
+  useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     setReduced(mq.matches);
     const on = () => setReduced(mq.matches);
@@ -135,14 +147,12 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
 
   useEffect(() => {
     if (count < 2 || paused || reduced) return;
+    // One timer per visible slide: any manual move restarts the full interval (no sudden jump right after a click).
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') setIndex((i) => (i + 1) % count);
     }, AUTOPLAY_MS);
     return () => window.clearInterval(id);
-  }, [count, paused, reduced]);
-
-  // In RTL the track runs right-to-left, so "next" moves the opposite way on screen.
-  const dir = ar ? 1 : -1;
+  }, [count, paused, reduced, index]);
 
   return (
     <section
@@ -167,6 +177,7 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
         onTouchEnd={(e) => {
           const s = touch.current;
           touch.current = null;
+          setPaused(false);
           if (!s || count < 2) return;
           const dx = (e.changedTouches[0]?.clientX ?? s.x) - s.x;
           const dy = (e.changedTouches[0]?.clientY ?? s.y) - s.y;
@@ -174,10 +185,8 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
           go(index + ((dx < 0) !== ar ? 1 : -1));
         }}
       >
-        <div
-          className={`flex h-full ${reduced ? '' : 'transition-transform duration-500 ease-out'}`}
-          style={{ transform: `translateX(${dir * index * 100}%)` }}
-        >
+        {/* Crossfade: every slide sits in the same box, so looping from the last slide to the first never rewinds. */}
+        <div className="relative h-full">
           {slides
             ? slides.map((b, i) => (
                 <div
@@ -185,13 +194,13 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
                   ref={(el) => {
                     slideRefs.current[i] = el;
                   }}
-                  className="h-full w-full shrink-0"
+                  className={`absolute inset-0 h-full w-full ${reduced ? '' : 'transition-opacity duration-700 ease-in-out'} ${i === index ? 'z-[1] opacity-100' : 'z-0 opacity-0'}`}
                   role="group"
                   aria-roledescription="slide"
                   aria-label={`${i + 1} / ${count}`}
                   aria-hidden={i !== index}
                 >
-                  <BannerSlide banner={b} ar={ar} priority={i === 0} />
+                  {mounted.has(i) ? <BannerSlide banner={b} ar={ar} priority={i === 0} /> : <div className="h-full w-full bg-[#F4F1EC]" />}
                 </div>
               ))
             : (
@@ -206,7 +215,7 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
             <button
               type="button"
               onClick={() => go(index - 1)}
-              className="absolute start-2 top-1/2 z-[2] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-store-navy shadow-md transition hover:bg-white sm:flex md:start-4"
+              className="absolute start-2 top-1/2 z-[2] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-store-navy shadow-md transition hover:bg-white sm:h-11 sm:w-11 md:start-4"
               aria-label={ar ? 'الشريحة السابقة' : 'Previous slide'}
             >
               <ChevronLeft size={20} className="rtl:rotate-180" aria-hidden />
@@ -214,28 +223,31 @@ export default function PromoCarousel({ banners }: { banners: PublicBanner[] }) 
             <button
               type="button"
               onClick={() => go(index + 1)}
-              className="absolute end-2 top-1/2 z-[2] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-store-navy shadow-md transition hover:bg-white sm:flex md:end-4"
+              className="absolute end-2 top-1/2 z-[2] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-store-navy shadow-md transition hover:bg-white sm:h-11 sm:w-11 md:end-4"
               aria-label={ar ? 'الشريحة التالية' : 'Next slide'}
             >
               <ChevronRight size={20} className="rtl:rotate-180" aria-hidden />
             </button>
-            <div className="absolute inset-x-0 bottom-2.5 z-[2] flex justify-center gap-1.5 md:bottom-4">
-              {Array.from({ length: count }).map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => go(i)}
-                  className="flex h-6 w-6 items-center justify-center"
-                  aria-label={ar ? `الشريحة ${i + 1}` : `Slide ${i + 1}`}
-                  aria-current={i === index ? 'true' : undefined}
-                >
-                  <span className={`block h-1.5 rounded-full shadow-sm transition-all ${i === index ? 'w-5 bg-white' : 'w-1.5 bg-white/60'}`} />
-                </button>
-              ))}
-            </div>
           </>
         ) : null}
       </div>
+
+      {count > 1 ? (
+        <div className="flex justify-center gap-1.5 py-1.5">
+          {Array.from({ length: count }).map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => go(i)}
+              className="flex h-6 w-6 items-center justify-center"
+              aria-label={ar ? `الشريحة ${i + 1}` : `Slide ${i + 1}`}
+              aria-current={i === index ? 'true' : undefined}
+            >
+              <span className={`block h-1.5 rounded-full transition-all ${i === index ? 'w-5 bg-store-navy' : 'w-1.5 bg-store-navy/30'}`} />
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {caption?.hasText ? (
         <div className="border-b border-store-divider bg-white px-4 py-3 md:hidden" aria-live="polite">
