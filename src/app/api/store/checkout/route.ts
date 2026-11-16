@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
       email: body.email != null ? String(body.email) : undefined,
       address: String(body.address ?? ''),
       city: String(body.city ?? ''),
+      governorate: typeof body.governorate === 'string' ? body.governorate : undefined,
       area: body.area != null ? String(body.area) : undefined,
       notes: body.notes != null ? String(body.notes) : undefined,
       paymentMethod,

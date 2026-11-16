@@ -1,5 +1,7 @@
 type AnalyticsItem = {
   id?: string;
+  /** Preferred GA4 item_id when present (Meta keeps the product UUID in content_ids). */
+  sku?: string;
   name?: string;
   category?: string;
   price?: number;
@@ -8,6 +10,7 @@ type AnalyticsItem = {
 
 type AnalyticsPayload = {
   product_id?: string;
+  sku?: string;
   product_name?: string;
   category?: string;
   price?: number;
@@ -51,7 +54,7 @@ function toGaItems(payload?: AnalyticsPayload) {
   if (!payload) return undefined;
   const baseItem = payload.product_id || payload.product_name
     ? {
-        item_id: payload.product_id,
+        item_id: payload.sku || payload.product_id,
         item_name: payload.product_name,
         item_category: payload.category,
         price: payload.price,
@@ -60,7 +63,7 @@ function toGaItems(payload?: AnalyticsPayload) {
     : undefined;
 
   const explicitItems = payload.items?.map((item) => ({
-    item_id: item.id,
+    item_id: item.sku || item.id,
     item_name: item.name,
     item_category: item.category,
     price: item.price,
@@ -89,14 +92,15 @@ export function getTrackingIds() {
   return { pixelId, gaMeasurementId };
 }
 
-/** `meta: false` skips the Pixel: its init snippet already sends the landing page's PageView. */
-export function trackPageView(path: string, opts: { meta?: boolean } = {}) {
+/** In-app route change (the landing view is sent by the GA4 config call and the Pixel init snippet). */
+export function trackPageView(path: string) {
   if (hasGa()) {
     window.gtag?.('event', 'page_view', {
       page_path: path,
+      page_location: window.location.href,
     });
   }
-  if (opts.meta !== false && hasMeta()) {
+  if (hasMeta()) {
     window.fbq?.('track', 'PageView');
   }
 }
@@ -127,7 +131,21 @@ export function trackAddToCart(payload: AnalyticsPayload) {
   }
 }
 
+/** Same cart contents → one begin_checkout per browser session (cart button + checkout page mount). */
+function firstCheckoutForCart(payload: AnalyticsPayload): boolean {
+  const signature = JSON.stringify((payload.items ?? []).map((i) => [i.id, i.quantity]));
+  try {
+    const key = 'hx_begin_checkout_sig';
+    if (window.sessionStorage.getItem(key) === signature) return false;
+    window.sessionStorage.setItem(key, signature);
+  } catch {
+    /* storage blocked: send anyway */
+  }
+  return true;
+}
+
 export function trackInitiateCheckout(payload: AnalyticsPayload) {
+  if (!shouldTrack() || !firstCheckoutForCart(payload)) return;
   if (hasGa()) {
     window.gtag?.('event', 'begin_checkout', {
       currency: payload.currency ?? 'EGP',
@@ -140,12 +158,13 @@ export function trackInitiateCheckout(payload: AnalyticsPayload) {
   }
 }
 
-export function trackPurchase(payload: AnalyticsPayload & { transaction_id?: string }) {
+export function trackPurchase(payload: AnalyticsPayload & { transaction_id?: string; shipping?: number }) {
   if (hasGa()) {
     window.gtag?.('event', 'purchase', {
       transaction_id: payload.transaction_id,
       currency: payload.currency ?? 'EGP',
       value: payload.value ?? 0,
+      shipping: payload.shipping,
       items: toGaItems(payload),
     });
   }

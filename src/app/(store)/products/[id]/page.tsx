@@ -424,6 +424,7 @@ export default function ProductDetailPage() {
     if (!product) return;
     trackViewContent({
       product_id: product.id,
+      sku: product.sku,
       product_name: product.name,
       category: product.category,
       price: displayPriceForTracking,
@@ -560,6 +561,7 @@ export default function ProductDetailPage() {
     addItem(cartProduct, quantity, buildCartOptions());
     trackAddToCart({
       product_id: cartProduct.id,
+      sku: cartProduct.sku,
       product_name: cartProduct.name,
       category: cartProduct.category,
       price: displayPrice,
@@ -898,6 +900,7 @@ export default function ProductDetailPage() {
                       addItem(cartProduct, quantity, buildCartOptions());
                       trackAddToCart({
                         product_id: cartProduct.id,
+                        sku: cartProduct.sku,
                         product_name: cartProduct.name,
                         category: cartProduct.category,
                         price: displayPrice,

@@ -4,6 +4,7 @@ import Script from 'next/script';
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { getTrackingIds, trackPageView } from '@/lib/analytics';
+import { captureLandingAttribution } from '@/lib/attribution';
 
 export default function AnalyticsProvider() {
   const pathname = usePathname();
@@ -13,9 +14,15 @@ export default function AnalyticsProvider() {
 
   useEffect(() => {
     if (!enabled) return;
-    // The Pixel loads after hydration, so the landing PageView comes from its init snippet; later route changes are tracked here.
-    trackPageView(pathname, { meta: !firstView.current });
-    firstView.current = false;
+    // Later in-app route changes are tracked here.
+    // Landing view: GA4's config call and the Pixel's init snippet each send it (with the entry URL, so ad
+    // click IDs and UTMs are attributed); here we only keep a first-party copy of the click IDs.
+    if (firstView.current) {
+      firstView.current = false;
+      captureLandingAttribution();
+      return;
+    }
+    trackPageView(pathname);
   }, [enabled, pathname]);
 
   if (!enabled) return null;
@@ -35,7 +42,7 @@ export default function AnalyticsProvider() {
               function gtag(){dataLayer.push(arguments);}
               window.gtag = gtag;
               gtag('js', new Date());
-              gtag('config', '${gaMeasurementId}', { send_page_view: false });
+              gtag('config', '${gaMeasurementId}');
             `}
           </Script>
         </>

@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next';
 
 import { SITE_URL as BASE_URL } from '@/lib/brand';
+import { getCatalogIndexRows } from '@/lib/server/catalogIndex';
+import { indexableShelves, shelfPath } from '@/lib/seo/categoryShelves';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -18,33 +20,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!supabaseUrl || !supabaseAnon) return staticRoutes;
 
   try {
-    const catEndpoint = new URL('/rest/v1/categories', supabaseUrl);
-    catEndpoint.searchParams.set('select', 'slug,updated_at');
-    catEndpoint.searchParams.set('is_active', 'eq.true');
-
-    let categoryUrls: MetadataRoute.Sitemap = [];
-    try {
-      const catRes = await fetch(catEndpoint.toString(), {
-        headers: {
-          apikey: supabaseAnon,
-          Authorization: `Bearer ${supabaseAnon}`,
-        },
-        next: { revalidate: 3600 },
-      });
-      if (catRes.ok) {
-        const catRows = (await catRes.json()) as Array<{ slug?: string; updated_at?: string }>;
-        categoryUrls = catRows
-          .filter((r) => typeof r.slug === 'string' && r.slug.trim())
-          .map((row) => ({
-            url: `${BASE_URL}/products?category=${encodeURIComponent(String(row.slug))}`,
-            lastModified: row.updated_at ? new Date(row.updated_at) : undefined,
-            changeFrequency: 'weekly',
-            priority: 0.65,
-          }));
-      }
-    } catch {
-      categoryUrls = [];
-    }
+    // Category shelves in the URL form the storefront uses, and only those that show products.
+    const categoryUrls: MetadataRoute.Sitemap = indexableShelves(await getCatalogIndexRows()).map((shelf) => ({
+      url: `${BASE_URL}${shelfPath(shelf.parent, shelf.child)}`.replace(/&/g, '&amp;'),
+      changeFrequency: 'weekly',
+      priority: shelf.child ? 0.6 : 0.7,
+    }));
 
     const endpoint = new URL('/rest/v1/products', supabaseUrl);
     endpoint.searchParams.set('select', 'id,updated_at');

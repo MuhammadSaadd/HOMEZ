@@ -124,6 +124,7 @@ function CartPageInner() {
                     value: grandTotal,
                     items: items.map(({ product, quantity }) => ({
                       id: product.id,
+                      sku: product.sku,
                       name: product.name,
                       category: product.category,
                       price: product.price,

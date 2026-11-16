@@ -13,8 +13,32 @@ import { trackPurchase } from '@/lib/analytics';
 const LAST_PURCHASE_KEY = 'imzone_last_purchase';
 const ORDER_ID_PATTERN = /^[A-Za-z0-9_-]{4,64}$/;
 
-type PurchaseItem = { id?: string; name?: string; category?: string; price?: number; quantity?: number };
-type PurchaseRecord = { orderId: string; value: number; items: PurchaseItem[] };
+type PurchaseItem = { id?: string; sku?: string; name?: string; category?: string; price?: number; quantity?: number };
+type PurchaseRecord = { orderId: string; value: number; shipping?: number; items: PurchaseItem[] };
+
+/** Orders already reported, kept in localStorage so reloads, back/forward and other tabs never resend. */
+const TRACKED_KEY = 'hx_purchases_tracked';
+
+function alreadyTracked(orderId: string): boolean {
+  try {
+    if (window.sessionStorage.getItem(`imzone_purchase_tracked_${orderId}`)) return true;
+    const list = JSON.parse(window.localStorage.getItem(TRACKED_KEY) ?? '[]') as unknown;
+    return Array.isArray(list) && list.includes(orderId);
+  } catch {
+    return false;
+  }
+}
+
+function markTracked(orderId: string) {
+  try {
+    window.sessionStorage.setItem(`imzone_purchase_tracked_${orderId}`, '1');
+    const raw = JSON.parse(window.localStorage.getItem(TRACKED_KEY) ?? '[]') as unknown;
+    const list = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
+    window.localStorage.setItem(TRACKED_KEY, JSON.stringify([...list.filter((x) => x !== orderId), orderId].slice(-20)));
+  } catch {
+    /* storage blocked */
+  }
+}
 
 /**
  * Returns the checkout record only when it matches the order reference in the URL.
@@ -27,11 +51,12 @@ function readMatchingPurchase(orderParam: string): PurchaseRecord | null {
   try {
     const raw = window.sessionStorage.getItem(LAST_PURCHASE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { orderId?: unknown; value?: unknown; items?: unknown };
+    const parsed = JSON.parse(raw) as { orderId?: unknown; value?: unknown; shipping?: unknown; items?: unknown };
     if (typeof parsed.orderId !== 'string' || parsed.orderId !== orderParam) return null;
     return {
       orderId: parsed.orderId,
       value: Number(parsed.value) || 0,
+      shipping: Number.isFinite(Number(parsed.shipping)) ? Number(parsed.shipping) : undefined,
       items: Array.isArray(parsed.items) ? (parsed.items as PurchaseItem[]) : [],
     };
   } catch {
@@ -68,17 +93,18 @@ function OrderSuccessContent() {
     setOrderTotal(record.value);
     setState('confirmed');
 
-    const eventKey = `imzone_purchase_tracked_${record.orderId}`;
-    if (window.sessionStorage.getItem(eventKey)) return;
+    if (alreadyTracked(record.orderId)) return;
+    // Mark first: a crash or fast reload after sending must not produce a second purchase.
+    markTracked(record.orderId);
     trackPurchase({
       transaction_id: record.orderId,
       currency: 'EGP',
       value: record.value,
+      shipping: record.shipping,
       items: record.items,
       content_ids: record.items.map((item) => item.id).filter(Boolean) as string[],
       content_type: 'product',
     });
-    window.sessionStorage.setItem(eventKey, '1');
   }, [orderParam]);
 
   if (state === 'checking') {

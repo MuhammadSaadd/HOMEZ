@@ -5,6 +5,7 @@
  */
 import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
+import { resolveDeliveryCity } from '@/lib/deliveryZones';
 
 const MAX_ITEMS = 80;
 const KNOWN_DB_CODES = new Set([
@@ -25,6 +26,8 @@ export type CheckoutCreateInput = {
   email?: string;
   address: string;
   city: string;
+  /** Governorate key from `deliveryZones` (empty from older checkout pages). */
+  governorate?: string;
   area?: string;
   notes?: string;
   paymentMethod: 'cod';
@@ -61,7 +64,8 @@ export async function executeTrustedCheckout(payload: CheckoutCreateInput): Prom
   const customerName = clampText(`${firstName} ${lastName}`.trim(), 160);
   const emailTrim = clampText(payload.email ?? '', 120);
   const addressTrim = clampText(payload.address, 750);
-  const cityTrim = clampText(payload.city, 80);
+  // Only destinations listed and enabled in deliveryZones can be ordered to.
+  const cityTrim = resolveDeliveryCity(payload.governorate ?? '', clampText(payload.city, 80)) ?? '';
   const areaTrim = payload.area ? clampText(payload.area, 120) : '';
   const notesTrim = payload.notes ? clampText(payload.notes, 2000) : '';
   if (!firstName || !lastName || !addressTrim || !cityTrim) {

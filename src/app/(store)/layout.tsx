@@ -29,6 +29,8 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <CartProvider>
         <DepartmentAvailabilityProvider initial={initialAvailability}>
           <IntroSplash enabled={settings.intro_enabled} />
+          {/* Records the entry URL (with any ad click IDs / UTMs) before hydration; read by src/lib/attribution.ts. */}
+          <script dangerouslySetInnerHTML={{ __html: 'window.__hxLanding=window.__hxLanding||location.href;' }} />
           <a href="#main-content" className="skip-link">Skip to content</a>
           <AnnouncementTicker settings={settings.announcement} />
           <AnalyticsProvider />

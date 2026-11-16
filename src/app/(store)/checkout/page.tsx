@@ -21,11 +21,10 @@ import ProductImage from '@/components/ui/ProductImage';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
 import { supabase } from '@/lib/supabase';
 import { trackInitiateCheckout } from '@/lib/analytics';
+import { enabledGovernorates } from '@/lib/deliveryZones';
 
-const egyptCities = [
-  'Cairo', 'Giza', 'Alexandria', 'Mansoura', 'Tanta', 'Zagazig', 'Ismailia', 'Suez',
-  'Port Said', 'Damietta', 'Asyut', 'Sohag', 'Qena', 'Fayoum', 'Minya',
-];
+const governorates = enabledGovernorates();
+const singleGovernorate = governorates.length === 1 ? governorates[0] : null;
 
 const emptyForm = {
   firstName: '',
@@ -34,7 +33,8 @@ const emptyForm = {
   phone2: '',
   email: '',
   address: '',
-  city: '',
+  governorate: singleGovernorate?.value ?? '',
+  city: singleGovernorate?.cities.length === 1 ? singleGovernorate.cities[0].value : '',
   area: '',
   building: '',
   floor: '',
@@ -79,6 +79,7 @@ function CheckoutPageInner() {
       value: grandTotal,
       items: items.map(({ product, quantity }) => ({
         id: product.id,
+        sku: product.sku,
         name: product.name,
         category: product.category,
         price: product.price,
@@ -103,13 +104,17 @@ function CheckoutPageInner() {
       }
     }
     if (!form.address.trim()) errs.address = required;
+    if (!form.governorate) errs.governorate = ar ? 'اختر المحافظة' : 'Select a governorate';
     if (!form.city) errs.city = ar ? 'اختر المدينة' : 'Select a city';
     return errs;
   }
 
   function handleChange(event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = event.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    // A new governorate clears the city so a city from another governorate cannot be submitted.
+    setForm((prev) => (name === 'governorate'
+      ? { ...prev, governorate: value, city: '' }
+      : { ...prev, [name]: value }));
     if (errors[name as keyof typeof errors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
     }
@@ -124,7 +129,7 @@ function CheckoutPageInner() {
 
     if (Object.keys(errs).length) {
       setErrors(errs);
-      const firstInvalid = (['firstName', 'lastName', 'phone', 'phone2', 'address', 'city'] as const).find((k) => errs[k]);
+      const firstInvalid = (['firstName', 'lastName', 'phone', 'phone2', 'address', 'governorate', 'city'] as const).find((k) => errs[k]);
       if (firstInvalid) {
         window.requestAnimationFrame(() => document.getElementById(`checkout-${firstInvalid}`)?.focus());
       }
@@ -154,6 +159,7 @@ function CheckoutPageInner() {
           email: form.email ? clampText(form.email, 120) : undefined,
           address: deliveryAddress,
           city: form.city.trim(),
+          governorate: form.governorate,
           area: form.area ? clampText(form.area, 120) : undefined,
           notes: deliveryNotes || undefined,
           paymentMethod: 'cod',
@@ -192,8 +198,10 @@ function CheckoutPageInner() {
           orderId,
           currency: 'EGP' as const,
           value: grandTotal,
+          shipping: shippingFee,
           items: items.map(({ product, quantity }) => ({
             id: product.id,
+            sku: product.sku,
             name: product.name,
             category: product.category,
             price: product.price,
@@ -286,25 +294,50 @@ function CheckoutPageInner() {
                   <Field label={ar ? 'الشقة' : 'Apartment'} name="apartment" value={form.apartment} onChange={handleChange} placeholder={ar ? 'رقم الشقة' : 'Apartment number'} required={false} autoComplete="off" />
                   <Field label={ar ? 'المنطقة / الحي' : 'Area / district'} name="area" value={form.area} onChange={handleChange} required={false} autoComplete="address-level3" />
                 </div>
-                <div>
-                  <label htmlFor="checkout-city" className="mb-1.5 block text-sm font-bold text-gray-800">
-                    {ar ? 'المحافظة / المدينة' : 'City'} <span className="text-red-700" aria-hidden>*</span>
-                  </label>
-                  <select
-                    id="checkout-city"
-                    name="city"
-                    required
-                    autoComplete="address-level2"
-                    value={form.city}
-                    onChange={handleChange}
-                    aria-invalid={errors.city ? true : undefined}
-                    aria-describedby={errors.city ? 'checkout-city-error' : undefined}
-                    className={`input-base min-h-11 ${errors.city ? 'border-red-500' : ''}`}
-                  >
-                    <option value="">{ar ? 'اختر المدينة' : 'Select city'}</option>
-                    {egyptCities.map((city) => <option key={city} value={city}>{city}</option>)}
-                  </select>
-                  {errors.city && <p id="checkout-city-error" className="mt-1 text-sm font-semibold text-red-700">{errors.city}</p>}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="checkout-governorate" className="mb-1.5 block text-sm font-bold text-gray-800">
+                      {ar ? 'المحافظة' : 'Governorate'} <span className="text-red-700" aria-hidden>*</span>
+                    </label>
+                    <select
+                      id="checkout-governorate"
+                      name="governorate"
+                      required
+                      autoComplete="address-level1"
+                      value={form.governorate}
+                      onChange={handleChange}
+                      aria-invalid={errors.governorate ? true : undefined}
+                      aria-describedby={errors.governorate ? 'checkout-governorate-error' : undefined}
+                      className={`input-base min-h-11 ${errors.governorate ? 'border-red-500' : ''}`}
+                    >
+                      {singleGovernorate ? null : <option value="">{ar ? 'اختر المحافظة' : 'Select governorate'}</option>}
+                      {governorates.map((g) => <option key={g.value} value={g.value}>{ar ? g.ar : g.en}</option>)}
+                    </select>
+                    {errors.governorate && <p id="checkout-governorate-error" className="mt-1 text-sm font-semibold text-red-700">{errors.governorate}</p>}
+                  </div>
+                  <div>
+                    <label htmlFor="checkout-city" className="mb-1.5 block text-sm font-bold text-gray-800">
+                      {ar ? 'المدينة' : 'City'} <span className="text-red-700" aria-hidden>*</span>
+                    </label>
+                    <select
+                      id="checkout-city"
+                      name="city"
+                      required
+                      autoComplete="address-level2"
+                      value={form.city}
+                      onChange={handleChange}
+                      disabled={!form.governorate}
+                      aria-invalid={errors.city ? true : undefined}
+                      aria-describedby={errors.city ? 'checkout-city-error' : undefined}
+                      className={`input-base min-h-11 ${errors.city ? 'border-red-500' : ''}`}
+                    >
+                      <option value="">{ar ? 'اختر المدينة' : 'Select city'}</option>
+                      {(governorates.find((g) => g.value === form.governorate)?.cities ?? []).map((c) => (
+                        <option key={c.value} value={c.value}>{ar ? c.ar : c.en}</option>
+                      ))}
+                    </select>
+                    {errors.city && <p id="checkout-city-error" className="mt-1 text-sm font-semibold text-red-700">{errors.city}</p>}
+                  </div>
                 </div>
                 <div>
                   <label htmlFor="checkout-notes" className="mb-1.5 block text-sm font-bold text-gray-800">{ar ? 'ملاحظات التوصيل' : 'Delivery notes'} <span className="font-medium text-gray-500">({ar ? 'اختياري' : 'optional'})</span></label>
