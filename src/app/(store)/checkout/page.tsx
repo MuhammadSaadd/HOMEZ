@@ -25,11 +25,8 @@ import { deliveryFeeFor, enabledGovernorates, findGovernorate, MAX_DELIVERY_FEE,
 const governorates = enabledGovernorates();
 const singleGovernorate = governorates.length === 1 ? governorates[0] : null;
 
-/** The one fixed city of a governorate (Alexandria), pre-selected so the customer does not pick it twice. */
-function defaultCityFor(governorate: string): string {
-  const cities = findGovernorate(governorate)?.cities;
-  return cities && cities.length === 1 ? cities[0].value : '';
-}
+/** City-dropdown value that reveals a free-text city field. */
+const OTHER_CITY = '__other__';
 
 const emptyForm = {
   firstName: '',
@@ -39,7 +36,7 @@ const emptyForm = {
   email: '',
   address: '',
   governorate: singleGovernorate?.value ?? '',
-  city: singleGovernorate ? defaultCityFor(singleGovernorate.value) : '',
+  city: '',
   area: '',
   building: '',
   floor: '',
@@ -55,6 +52,8 @@ function CheckoutPageInner() {
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const [submitError, setSubmitError] = useState('');
   const [form, setForm] = useState(emptyForm);
+  /** True when the customer chose "Other city" and types the city name. */
+  const [otherCity, setOtherCity] = useState(false);
   const [errors, setErrors] = useState<Partial<typeof form>>({});
 
   /** null until a governorate is chosen; the server charges the same per-governorate fee. */
@@ -62,7 +61,7 @@ function CheckoutPageInner() {
   const grandTotal = total + (shippingFee ?? 0);
   const ar = language === 'ar';
   const selectedGovernorate = findGovernorate(form.governorate);
-  const fixedCities = selectedGovernorate?.cities ?? null;
+  const governorateCities = selectedGovernorate?.cities ?? [];
 
   useEffect(() => {
     let active = true;
@@ -114,16 +113,26 @@ function CheckoutPageInner() {
     }
     if (!form.address.trim()) errs.address = required;
     if (!form.governorate) errs.governorate = ar ? 'اختر المحافظة' : 'Select a governorate';
-    if (!form.city.trim()) errs.city = fixedCities ? (ar ? 'اختر المدينة' : 'Select a city') : required;
+    if (!form.city.trim()) errs.city = otherCity ? required : (ar ? 'اختر المدينة' : 'Select a city');
     return errs;
   }
 
   function handleChange(event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
-    const { name, value } = event.target;
-    // A new governorate clears the city so a city from another governorate cannot be submitted.
-    setForm((prev) => (name === 'governorate'
-      ? { ...prev, governorate: value, city: defaultCityFor(value) }
-      : { ...prev, [name]: value }));
+    const { value } = event.target;
+    const name = event.target.name === 'citySelect' ? 'city' : event.target.name;
+    if (event.target.name === 'citySelect') {
+      // "Other city" opens a text field; picking a listed city closes it.
+      const other = value === OTHER_CITY;
+      setOtherCity(other);
+      setForm((prev) => ({ ...prev, city: other ? '' : value }));
+      if (other) window.requestAnimationFrame(() => document.getElementById('checkout-city-other')?.focus());
+    } else if (name === 'governorate') {
+      // A new governorate clears the city so a city from another governorate cannot be submitted.
+      setOtherCity(false);
+      setForm((prev) => ({ ...prev, governorate: value, city: '' }));
+    } else {
+      setForm((prev) => ({ ...prev, [name]: value }));
+    }
     if (errors[name as keyof typeof errors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
     }
@@ -140,7 +149,8 @@ function CheckoutPageInner() {
       setErrors(errs);
       const firstInvalid = (['firstName', 'lastName', 'phone', 'phone2', 'address', 'governorate', 'city'] as const).find((k) => errs[k]);
       if (firstInvalid) {
-        window.requestAnimationFrame(() => document.getElementById(`checkout-${firstInvalid}`)?.focus());
+        const focusId = firstInvalid === 'city' && otherCity ? 'checkout-city-other' : `checkout-${firstInvalid}`;
+        window.requestAnimationFrame(() => document.getElementById(focusId)?.focus());
       }
       return;
     }
@@ -330,38 +340,38 @@ function CheckoutPageInner() {
                     <label htmlFor="checkout-city" className="mb-1.5 block text-sm font-bold text-gray-800">
                       {ar ? 'المدينة' : 'City'} <span className="text-red-700" aria-hidden>*</span>
                     </label>
-                    {fixedCities ? (
-                      <select
-                        id="checkout-city"
-                        name="city"
-                        required
-                        autoComplete="address-level2"
-                        value={form.city}
-                        onChange={handleChange}
-                        aria-invalid={errors.city ? true : undefined}
-                        aria-describedby={errors.city ? 'checkout-city-error' : undefined}
-                        className={`input-base min-h-11 ${errors.city ? 'border-red-500' : ''}`}
-                      >
-                        <option value="">{ar ? 'اختر المدينة' : 'Select city'}</option>
-                        {fixedCities.map((c) => (
-                          <option key={c.value} value={c.value}>{ar ? c.ar : c.en}</option>
-                        ))}
-                      </select>
-                    ) : (
+                    <select
+                      id="checkout-city"
+                      name="citySelect"
+                      required
+                      autoComplete="address-level2"
+                      value={otherCity ? OTHER_CITY : form.city}
+                      onChange={handleChange}
+                      disabled={!form.governorate}
+                      aria-invalid={errors.city && !otherCity ? true : undefined}
+                      aria-describedby={errors.city && !otherCity ? 'checkout-city-error' : undefined}
+                      className={`input-base min-h-11 ${errors.city && !otherCity ? 'border-red-500' : ''}`}
+                    >
+                      <option value="">{form.governorate ? (ar ? 'اختر المدينة' : 'Select city') : (ar ? 'اختر المحافظة أولًا' : 'Select governorate first')}</option>
+                      {governorateCities.map((c) => (
+                        <option key={c.value} value={c.value}>{ar ? c.ar : c.en}</option>
+                      ))}
+                      {form.governorate && <option value={OTHER_CITY}>{ar ? 'مدينة أخرى…' : 'Other city…'}</option>}
+                    </select>
+                    {otherCity && (
                       <input
-                        id="checkout-city"
+                        id="checkout-city-other"
                         name="city"
                         type="text"
                         required
                         maxLength={50}
-                        autoComplete="address-level2"
                         value={form.city}
                         onChange={handleChange}
-                        disabled={!form.governorate}
-                        placeholder={form.governorate ? (ar ? 'مثال: كفر الدوار' : 'e.g. Kafr El Dawwar') : (ar ? 'اختر المحافظة أولًا' : 'Select governorate first')}
+                        placeholder={ar ? 'اكتب اسم المدينة أو القرية' : 'Type your city or village'}
+                        aria-label={ar ? 'اسم المدينة' : 'City name'}
                         aria-invalid={errors.city ? true : undefined}
                         aria-describedby={errors.city ? 'checkout-city-error' : undefined}
-                        className={`input-base min-h-11 ${errors.city ? 'border-red-500' : ''}`}
+                        className={`input-base mt-2 min-h-11 ${errors.city ? 'border-red-500' : ''}`}
                       />
                     )}
                     {errors.city && <p id="checkout-city-error" className="mt-1 text-sm font-semibold text-red-700">{errors.city}</p>}
