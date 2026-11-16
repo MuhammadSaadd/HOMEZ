@@ -13,7 +13,6 @@ import RetailIcon from '@/components/ui/RetailIcon';
 import PaymentBadges from '@/components/ui/PaymentBadges';
 import { Product } from '@/types';
 import { formatPrice } from '@/lib/format';
-import { shippingFor } from '@/lib/shipping';
 import { STORE_PHONE_DISPLAY, WHATSAPP_CHAT_URL, storePhoneHref } from '@/lib/sitePublic';
 import { RETURN_POLICY_HREF, returnsSummary } from '@/lib/returnsPolicy';
 import CartSkeleton from '@/components/ui/CartSkeleton';
@@ -21,10 +20,16 @@ import ProductImage from '@/components/ui/ProductImage';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
 import { supabase } from '@/lib/supabase';
 import { trackInitiateCheckout } from '@/lib/analytics';
-import { enabledGovernorates } from '@/lib/deliveryZones';
+import { deliveryFeeFor, enabledGovernorates, findGovernorate, MAX_DELIVERY_FEE, MIN_DELIVERY_FEE } from '@/lib/deliveryZones';
 
 const governorates = enabledGovernorates();
 const singleGovernorate = governorates.length === 1 ? governorates[0] : null;
+
+/** The one fixed city of a governorate (Alexandria), pre-selected so the customer does not pick it twice. */
+function defaultCityFor(governorate: string): string {
+  const cities = findGovernorate(governorate)?.cities;
+  return cities && cities.length === 1 ? cities[0].value : '';
+}
 
 const emptyForm = {
   firstName: '',
@@ -34,7 +39,7 @@ const emptyForm = {
   email: '',
   address: '',
   governorate: singleGovernorate?.value ?? '',
-  city: singleGovernorate?.cities.length === 1 ? singleGovernorate.cities[0].value : '',
+  city: singleGovernorate ? defaultCityFor(singleGovernorate.value) : '',
   area: '',
   building: '',
   floor: '',
@@ -52,9 +57,12 @@ function CheckoutPageInner() {
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<Partial<typeof form>>({});
 
-  const shippingFee = shippingFor(total);
-  const grandTotal = total + shippingFee;
+  /** null until a governorate is chosen; the server charges the same per-governorate fee. */
+  const shippingFee = deliveryFeeFor(form.governorate);
+  const grandTotal = total + (shippingFee ?? 0);
   const ar = language === 'ar';
+  const selectedGovernorate = findGovernorate(form.governorate);
+  const fixedCities = selectedGovernorate?.cities ?? null;
 
   useEffect(() => {
     let active = true;
@@ -76,7 +84,8 @@ function CheckoutPageInner() {
     if (!hydrated || items.length === 0) return;
     trackInitiateCheckout({
       currency: 'EGP',
-      value: grandTotal,
+      // Fired once on arrival, before a governorate is chosen: lowest delivery fee as the estimate.
+      value: total + MIN_DELIVERY_FEE,
       items: items.map(({ product, quantity }) => ({
         id: product.id,
         sku: product.sku,
@@ -86,7 +95,7 @@ function CheckoutPageInner() {
         quantity,
       })),
     });
-  }, [grandTotal, hydrated, items]);
+  }, [total, hydrated, items]);
 
   function validate() {
     const errs: Partial<typeof form> = {};
@@ -105,7 +114,7 @@ function CheckoutPageInner() {
     }
     if (!form.address.trim()) errs.address = required;
     if (!form.governorate) errs.governorate = ar ? 'اختر المحافظة' : 'Select a governorate';
-    if (!form.city) errs.city = ar ? 'اختر المدينة' : 'Select a city';
+    if (!form.city.trim()) errs.city = fixedCities ? (ar ? 'اختر المدينة' : 'Select a city') : required;
     return errs;
   }
 
@@ -113,7 +122,7 @@ function CheckoutPageInner() {
     const { name, value } = event.target;
     // A new governorate clears the city so a city from another governorate cannot be submitted.
     setForm((prev) => (name === 'governorate'
-      ? { ...prev, governorate: value, city: '' }
+      ? { ...prev, governorate: value, city: defaultCityFor(value) }
       : { ...prev, [name]: value }));
     if (errors[name as keyof typeof errors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
@@ -164,7 +173,7 @@ function CheckoutPageInner() {
           notes: deliveryNotes || undefined,
           paymentMethod: 'cod',
           subtotal: total,
-          shippingFee,
+          shippingFee: shippingFee ?? 0,
           total: grandTotal,
           items: items.map(({ product, quantity, variantId }) => ({ productId: product.id, quantity, variantId })),
       };
@@ -198,7 +207,7 @@ function CheckoutPageInner() {
           orderId,
           currency: 'EGP' as const,
           value: grandTotal,
-          shipping: shippingFee,
+          shipping: shippingFee ?? 0,
           items: items.map(({ product, quantity }) => ({
             id: product.id,
             sku: product.sku,
@@ -311,7 +320,9 @@ function CheckoutPageInner() {
                       className={`input-base min-h-11 ${errors.governorate ? 'border-red-500' : ''}`}
                     >
                       {singleGovernorate ? null : <option value="">{ar ? 'اختر المحافظة' : 'Select governorate'}</option>}
-                      {governorates.map((g) => <option key={g.value} value={g.value}>{ar ? g.ar : g.en}</option>)}
+                      {governorates.map((g) => (
+                        <option key={g.value} value={g.value}>{ar ? `${g.ar} (${g.feeEgp} ج.م شحن)` : `${g.en} (${g.feeEgp} EGP delivery)`}</option>
+                      ))}
                     </select>
                     {errors.governorate && <p id="checkout-governorate-error" className="mt-1 text-sm font-semibold text-red-700">{errors.governorate}</p>}
                   </div>
@@ -319,23 +330,40 @@ function CheckoutPageInner() {
                     <label htmlFor="checkout-city" className="mb-1.5 block text-sm font-bold text-gray-800">
                       {ar ? 'المدينة' : 'City'} <span className="text-red-700" aria-hidden>*</span>
                     </label>
-                    <select
-                      id="checkout-city"
-                      name="city"
-                      required
-                      autoComplete="address-level2"
-                      value={form.city}
-                      onChange={handleChange}
-                      disabled={!form.governorate}
-                      aria-invalid={errors.city ? true : undefined}
-                      aria-describedby={errors.city ? 'checkout-city-error' : undefined}
-                      className={`input-base min-h-11 ${errors.city ? 'border-red-500' : ''}`}
-                    >
-                      <option value="">{ar ? 'اختر المدينة' : 'Select city'}</option>
-                      {(governorates.find((g) => g.value === form.governorate)?.cities ?? []).map((c) => (
-                        <option key={c.value} value={c.value}>{ar ? c.ar : c.en}</option>
-                      ))}
-                    </select>
+                    {fixedCities ? (
+                      <select
+                        id="checkout-city"
+                        name="city"
+                        required
+                        autoComplete="address-level2"
+                        value={form.city}
+                        onChange={handleChange}
+                        aria-invalid={errors.city ? true : undefined}
+                        aria-describedby={errors.city ? 'checkout-city-error' : undefined}
+                        className={`input-base min-h-11 ${errors.city ? 'border-red-500' : ''}`}
+                      >
+                        <option value="">{ar ? 'اختر المدينة' : 'Select city'}</option>
+                        {fixedCities.map((c) => (
+                          <option key={c.value} value={c.value}>{ar ? c.ar : c.en}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id="checkout-city"
+                        name="city"
+                        type="text"
+                        required
+                        maxLength={50}
+                        autoComplete="address-level2"
+                        value={form.city}
+                        onChange={handleChange}
+                        disabled={!form.governorate}
+                        placeholder={form.governorate ? (ar ? 'مثال: كفر الدوار' : 'e.g. Kafr El Dawwar') : (ar ? 'اختر المحافظة أولًا' : 'Select governorate first')}
+                        aria-invalid={errors.city ? true : undefined}
+                        aria-describedby={errors.city ? 'checkout-city-error' : undefined}
+                        className={`input-base min-h-11 ${errors.city ? 'border-red-500' : ''}`}
+                      />
+                    )}
                     {errors.city && <p id="checkout-city-error" className="mt-1 text-sm font-semibold text-red-700">{errors.city}</p>}
                   </div>
                 </div>
@@ -389,10 +417,18 @@ function CheckoutPageInner() {
 
               <div className="mt-5 space-y-3 border-t border-gray-200 pt-4 text-sm">
                 <SummaryRow label={`${ar ? 'المجموع الفرعي' : 'Subtotal'} (${itemCount})`} value={formatPrice(total, language)} />
-                <SummaryRow label={ar ? 'الشحن' : 'Shipping'} value={shippingFee === 0 ? (ar ? 'شحن مجاني' : 'Free') : formatPrice(shippingFee, language)} positive={shippingFee === 0} />
+                <SummaryRow
+                  label={ar ? 'الشحن' : 'Shipping'}
+                  value={shippingFee === null
+                    ? (ar ? 'حسب المحافظة' : 'By governorate')
+                    : shippingFee === 0 ? (ar ? 'شحن مجاني' : 'Free') : formatPrice(shippingFee, language)}
+                  positive={shippingFee === 0}
+                />
                 <div className="flex justify-between border-t border-gray-200 pt-4 text-lg font-extrabold text-gray-950">
                   <span>{ar ? 'الإجمالي' : 'Total'}</span>
-                  <span>{formatPrice(grandTotal, language)}</span>
+                  <span>{shippingFee === null
+                    ? `${ar ? 'من' : 'From'} ${formatPrice(total + MIN_DELIVERY_FEE, language)}`
+                    : formatPrice(grandTotal, language)}</span>
                 </div>
               </div>
 
@@ -409,8 +445,8 @@ function CheckoutPageInner() {
                 </p>
                 <p className="mt-2 text-xs text-green-900">
                   {ar
-                    ? 'الدفع نقدًا عند الاستلام فقط. الشحن 90 جنيهًا للطلب داخل مناطق الخدمة المعتمدة. الأسعار بالجنيه المصري. بإتمام الطلب فأنت توافق على '
-                    : 'Cash on delivery only. Flat shipping of 90 EGP per order within approved service areas. Prices in EGP. By placing your order you agree to our '}
+                    ? `الدفع نقدًا عند الاستلام فقط. الشحن من ${MIN_DELIVERY_FEE} إلى ${MAX_DELIVERY_FEE} جنيهًا للطلب حسب المحافظة. الأسعار بالجنيه المصري. بإتمام الطلب فأنت توافق على `
+                    : `Cash on delivery only. Shipping ${MIN_DELIVERY_FEE}–${MAX_DELIVERY_FEE} EGP per order depending on governorate. Prices in EGP. By placing your order you agree to our `}
                   <Link href="/terms" className="font-bold underline">{ar ? 'الشروط' : 'terms'}</Link>
                   {ar ? ' و' : ' and '}
                   <Link href={RETURN_POLICY_HREF} className="font-bold underline">{ar ? 'سياسة الاسترجاع والاستبدال' : 'returns & exchanges policy'}</Link>.

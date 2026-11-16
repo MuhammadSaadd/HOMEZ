@@ -1,69 +1,98 @@
-import { FLAT_SHIPPING_FEE } from '@/lib/shipping';
-
 /**
- * Delivery destinations offered at checkout. Shared by the checkout form and the server, so a city
- * that is not listed here (or is listed but not enabled) cannot be ordered to.
+ * Delivery destinations and per-governorate shipping fees. Shared by the checkout form and the server,
+ * so a governorate that is not listed here cannot be ordered to, and the fee shown at checkout is the
+ * fee the server sends to `create_order_atomic` (which rejects the order if the client total differs).
  *
- * A governorate is offered only when it has a confirmed fee AND at least one confirmed city.
- * The database (`create_order_atomic`) still charges the single flat fee from
- * `store_settings.delivery`, so a governorate whose fee differs from FLAT_SHIPPING_FEE stays disabled
- * until per-zone pricing exists there too.
+ * Fee tiers (owner instruction 2026-11-16):
+ *  - 90 EGP:  Alexandria and Beheira (incl. Kafr El Dawwar)
+ *  - 110 EGP: beyond Alexandria/Beheira up to and including Cairo (Delta, Greater Cairo, Canal, Matrouh)
+ *  - 120 EGP: beyond Cairo (Upper Egypt, Red Sea, New Valley, Sinai)
  *
- * Beheira: the client has not yet confirmed which Beheira cities are served or the Beheira delivery
- * fee. Add the confirmed cities and fee below; nothing else needs to change for an EGP 90 fee.
+ * `cities`: a fixed list renders a dropdown; null means the customer types the city/town.
  */
 export type DeliveryCity = { value: string; en: string; ar: string };
 export type DeliveryGovernorate = {
   value: string;
   en: string;
   ar: string;
-  /** EGP per order; null = not confirmed (governorate disabled). */
-  feeEgp: number | null;
-  cities: DeliveryCity[];
+  /** EGP per order. */
+  feeEgp: number;
+  cities: DeliveryCity[] | null;
 };
 
+const g = (value: string, en: string, ar: string, feeEgp: number, cities: DeliveryCity[] | null = null): DeliveryGovernorate => (
+  { value, en, ar, feeEgp, cities }
+);
+
 export const DELIVERY_GOVERNORATES: DeliveryGovernorate[] = [
-  {
-    value: 'alexandria',
-    en: 'Alexandria',
-    ar: 'الإسكندرية',
-    feeEgp: 90,
-    cities: [{ value: 'Alexandria', en: 'Alexandria', ar: 'الإسكندرية' }],
-  },
-  {
-    value: 'beheira',
-    en: 'Beheira',
-    ar: 'البحيرة',
-    feeEgp: null, // awaiting client confirmation
-    cities: [], // awaiting client confirmation, e.g. { value: 'Damanhour', en: 'Damanhour', ar: 'دمنهور' }
-  },
+  g('alexandria', 'Alexandria', 'الإسكندرية', 90, [{ value: 'Alexandria', en: 'Alexandria', ar: 'الإسكندرية' }]),
+  g('beheira', 'Beheira', 'البحيرة', 90),
+
+  g('matrouh', 'Matrouh', 'مطروح', 110),
+  g('kafr_el_sheikh', 'Kafr El Sheikh', 'كفر الشيخ', 110),
+  g('gharbia', 'Gharbia', 'الغربية', 110),
+  g('menoufia', 'Menoufia', 'المنوفية', 110),
+  g('dakahlia', 'Dakahlia', 'الدقهلية', 110),
+  g('damietta', 'Damietta', 'دمياط', 110),
+  g('sharqia', 'Sharqia', 'الشرقية', 110),
+  g('qalyubia', 'Qalyubia', 'القليوبية', 110),
+  g('cairo', 'Cairo', 'القاهرة', 110),
+  g('giza', 'Giza', 'الجيزة', 110),
+  g('port_said', 'Port Said', 'بورسعيد', 110),
+  g('ismailia', 'Ismailia', 'الإسماعيلية', 110),
+  g('suez', 'Suez', 'السويس', 110),
+
+  g('fayoum', 'Fayoum', 'الفيوم', 120),
+  g('beni_suef', 'Beni Suef', 'بني سويف', 120),
+  g('minya', 'Minya', 'المنيا', 120),
+  g('assiut', 'Assiut', 'أسيوط', 120),
+  g('sohag', 'Sohag', 'سوهاج', 120),
+  g('qena', 'Qena', 'قنا', 120),
+  g('luxor', 'Luxor', 'الأقصر', 120),
+  g('aswan', 'Aswan', 'أسوان', 120),
+  g('red_sea', 'Red Sea', 'البحر الأحمر', 120),
+  g('new_valley', 'New Valley', 'الوادي الجديد', 120),
+  g('north_sinai', 'North Sinai', 'شمال سيناء', 120),
+  g('south_sinai', 'South Sinai', 'جنوب سيناء', 120),
 ];
 
-function isEnabled(g: DeliveryGovernorate): boolean {
-  return g.feeEgp === FLAT_SHIPPING_FEE && g.cities.length > 0;
-}
+export const MIN_DELIVERY_FEE = Math.min(...DELIVERY_GOVERNORATES.map((x) => x.feeEgp));
+export const MAX_DELIVERY_FEE = Math.max(...DELIVERY_GOVERNORATES.map((x) => x.feeEgp));
 
 export function enabledGovernorates(): DeliveryGovernorate[] {
-  return DELIVERY_GOVERNORATES.filter(isEnabled);
+  return DELIVERY_GOVERNORATES;
 }
 
-/** Value stored in `orders.city`: the city alone for Alexandria (unchanged), "City, Governorate" elsewhere. */
-function storedCity(g: DeliveryGovernorate, c: DeliveryCity): string {
-  return c.en === g.en ? c.en : `${c.en}, ${g.en}`;
+export function findGovernorate(value: string): DeliveryGovernorate | undefined {
+  const key = value.trim().toLowerCase();
+  return key ? DELIVERY_GOVERNORATES.find((x) => x.value === key) : undefined;
 }
+
+/** Shipping fee in EGP for a governorate key, or null when it is not served. */
+export function deliveryFeeFor(governorate: string): number | null {
+  return findGovernorate(governorate)?.feeEgp ?? null;
+}
+
+const MAX_CITY_LEN = 50;
 
 /**
- * Returns the stored city label for an enabled destination, or null when it is not served.
- * `governorate` may be empty for checkout pages loaded before the governorate field existed.
+ * Resolves a destination to the label stored in `orders.city` and its fee, or null when not served.
+ * Alexandria keeps the plain "Alexandria" label; elsewhere it is "City, Governorate".
+ * `governorate` may be empty for checkout pages loaded before the governorate field existed; only the
+ * fixed-list cities (Alexandria) resolve then.
  */
-export function resolveDeliveryCity(governorate: string, city: string): string | null {
-  const gov = governorate.trim().toLowerCase();
-  const cityKey = city.trim().toLowerCase();
-  if (!cityKey) return null;
-  for (const g of enabledGovernorates()) {
-    if (gov && g.value !== gov) continue;
-    const hit = g.cities.find((c) => c.value.toLowerCase() === cityKey);
-    if (hit) return storedCity(g, hit);
+export function resolveDelivery(governorate: string, city: string): { city: string; feeEgp: number } | null {
+  const cityText = city.replace(/\s+/g, ' ').trim();
+  if (!cityText) return null;
+  const candidates = governorate.trim() ? [findGovernorate(governorate)].filter(Boolean) as DeliveryGovernorate[] : DELIVERY_GOVERNORATES;
+  for (const gov of candidates) {
+    if (gov.cities) {
+      const hit = gov.cities.find((c) => c.value.toLowerCase() === cityText.toLowerCase());
+      if (hit) return { city: hit.en === gov.en ? hit.en : `${hit.en}, ${gov.en}`, feeEgp: gov.feeEgp };
+    } else if (governorate.trim()) {
+      const label = cityText.slice(0, MAX_CITY_LEN).trim();
+      return { city: label.toLowerCase() === gov.en.toLowerCase() ? gov.en : `${label}, ${gov.en}`, feeEgp: gov.feeEgp };
+    }
   }
   return null;
 }

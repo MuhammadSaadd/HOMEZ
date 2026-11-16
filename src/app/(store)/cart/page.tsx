@@ -14,7 +14,7 @@ import ProductImage from '@/components/ui/ProductImage';
 import RetailIcon from '@/components/ui/RetailIcon';
 import { Product } from '@/types';
 import { formatPrice } from '@/lib/format';
-import { shippingFor } from '@/lib/shipping';
+import { MIN_DELIVERY_FEE } from '@/lib/deliveryZones';
 import { trackInitiateCheckout } from '@/lib/analytics';
 import { stockStateOf, stockLabel } from '@/lib/pricing';
 
@@ -24,7 +24,8 @@ function CartPageInner() {
   const blocked = items.some((i) => !i.variantId && !(Number(i.product.stockCount) > 0));
   const { language, t } = useLanguage();
 
-  const shippingFee = shippingFor(total);
+  // Delivery depends on the governorate chosen at checkout; the cart shows the lowest fee as "from".
+  const shippingFee = MIN_DELIVERY_FEE;
   const grandTotal = total + shippingFee;
 
   if (!hydrated) return <CartSkeleton />;
@@ -105,11 +106,11 @@ function CartPageInner() {
               <h2 className="mb-4 text-lg font-extrabold text-gray-950">{t('orderSummary')}</h2>
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between text-gray-600"><span>{language === 'ar' ? 'المجموع الفرعي' : 'Subtotal'} ({itemCount})</span><span className="font-bold text-gray-950">{formatPrice(total, language)}</span></div>
-                <div className="flex justify-between text-gray-600"><span>{language === 'ar' ? 'الشحن' : 'Shipping'}</span><span className={shippingFee === 0 ? 'font-bold text-green-700' : 'font-bold text-gray-950'}>{shippingFee === 0 ? (language === 'ar' ? 'شحن مجاني' : 'Free') : formatPrice(shippingFee, language)}</span></div>
+                <div className="flex justify-between text-gray-600"><span>{language === 'ar' ? 'الشحن' : 'Shipping'}</span><span className="font-bold text-gray-950">{language === 'ar' ? 'من' : 'From'} {formatPrice(shippingFee, language)}</span></div>
               </div>
               <div className="mt-4 flex justify-between border-t border-gray-200 pt-4 text-lg font-extrabold text-gray-950">
                 <span>{language === 'ar' ? 'الإجمالي' : 'Total'}</span>
-                <span>{formatPrice(grandTotal, language)}</span>
+                <span>{language === 'ar' ? 'من' : 'From'} {formatPrice(grandTotal, language)}</span>
               </div>
               {blocked ? (
                 <p role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">

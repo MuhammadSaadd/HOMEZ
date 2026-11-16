@@ -5,7 +5,7 @@
  */
 import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
-import { resolveDeliveryCity } from '@/lib/deliveryZones';
+import { resolveDelivery } from '@/lib/deliveryZones';
 
 const MAX_ITEMS = 80;
 const KNOWN_DB_CODES = new Set([
@@ -64,11 +64,12 @@ export async function executeTrustedCheckout(payload: CheckoutCreateInput): Prom
   const customerName = clampText(`${firstName} ${lastName}`.trim(), 160);
   const emailTrim = clampText(payload.email ?? '', 120);
   const addressTrim = clampText(payload.address, 750);
-  // Only destinations listed and enabled in deliveryZones can be ordered to.
-  const cityTrim = resolveDeliveryCity(payload.governorate ?? '', clampText(payload.city, 80)) ?? '';
+  // Only destinations listed in deliveryZones can be ordered to; the zone sets the shipping fee.
+  const delivery = resolveDelivery(payload.governorate ?? '', clampText(payload.city, 80));
+  const cityTrim = delivery?.city ?? '';
   const areaTrim = payload.area ? clampText(payload.area, 120) : '';
   const notesTrim = payload.notes ? clampText(payload.notes, 2000) : '';
-  if (!firstName || !lastName || !addressTrim || !cityTrim) {
+  if (!firstName || !lastName || !addressTrim || !delivery || !cityTrim) {
     throw new Error('ORDER_DETAILS_INVALID');
   }
 
@@ -108,6 +109,7 @@ export async function executeTrustedCheckout(payload: CheckoutCreateInput): Prom
       idempotency_key: idempotencyKey,
       payment_method: payload.paymentMethod,
       expected_total_piastres: expectedTotalPiastres,
+      shipping_piastres: delivery.feeEgp * 100,
       customer: {
         first_name: firstName,
         last_name: lastName,

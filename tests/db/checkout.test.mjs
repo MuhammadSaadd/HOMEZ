@@ -42,6 +42,9 @@ try {
   }
   await a.query(migration);
   await a.query(migration);
+  const zoneMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261116000100_zone_shipping_fees.sql'), 'utf8');
+  await a.query(zoneMigration);
+  await a.query(zoneMigration);
   ok(true, 'migration applies and re-applies');
   if (process.env.HOMEX_BASELINE) {
     for (const f of ['20261019000200_launch_settings.sql', '20261019000300_staff_stock_rls.sql']) {
@@ -179,6 +182,12 @@ try {
     const ps = await seed({ stock: 15, price: 1000 });
     const oo = await rpc(a, req([{ product_id: ps, quantity: 2 }]));
     ok(oo.ok && oo.ok.shipping_piastres === 9000 && oo.ok.total_piastres === 209000, 'flat 90 EGP shipping, no tax line');
+    const pz = await seed({ stock: 15, price: 1000 });
+    const oz = await rpc(a, req([{ product_id: pz, quantity: 1 }], { shipping_piastres: 12000 }));
+    ok(oz.ok && oz.ok.shipping_piastres === 12000 && oz.ok.total_piastres === 112000, 'server-resolved zone fee (120 EGP) charged');
+    ok((await rpc(a, req([{ product_id: pz, quantity: 1 }], { shipping_piastres: 11000, expected_total_piastres: 109000 }))).err === 'TOTAL_MISMATCH', 'zone fee counted in total check');
+    ok((await rpc(a, req([{ product_id: pz, quantity: 1 }], { shipping_piastres: '-1' }))).err === 'DELIVERY_NOT_CONFIGURED', 'negative zone fee rejected');
+    ok((await rpc(a, req([{ product_id: pz, quantity: 1 }], { shipping_piastres: 200000 }))).err === 'DELIVERY_NOT_CONFIGURED', 'oversized zone fee rejected');
     ok((await asUser(owner, 'select id from orders')).rows?.length >= 1, 'owner can read orders');
     ok((await asUser(mod, 'select id from orders')).rows?.length >= 1, 'moderator can read orders');
     ok((await asUser(off, 'select id from orders')).rows?.length === 0, 'deactivated staff sees no orders');
