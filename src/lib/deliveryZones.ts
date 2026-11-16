@@ -5,8 +5,8 @@
  *
  * Fee tiers (owner instruction 2026-11-16):
  *  - 90 EGP:  Alexandria and Beheira (incl. Kafr El Dawwar)
- *  - 110 EGP: beyond Alexandria/Beheira up to and including Cairo (Delta, Greater Cairo, Canal, Matrouh)
- *  - 120 EGP: beyond Cairo (Upper Egypt, Red Sea, New Valley, Sinai)
+ *  - 110 EGP: beyond Alexandria/Beheira up to and including Cairo (Delta, Qalyubia, Cairo, Giza)
+ *  - 120 EGP: beyond Cairo (Canal, Matrouh, Upper Egypt, Red Sea, New Valley, Sinai) — owner confirmed 2026-11-16
  *
  * `cities`: dropdown at checkout. A city not in the list can be typed ("Other city"), so the server
  * accepts any city text once the governorate is valid; listed cities get their canonical spelling.
@@ -37,7 +37,7 @@ export const DELIVERY_GOVERNORATES: DeliveryGovernorate[] = [
   g('alexandria', 'Alexandria', 'الإسكندرية', 90, 'Alexandria|الإسكندرية;Borg El Arab|برج العرب;New Borg El Arab|برج العرب الجديدة;El Amreya|العامرية;King Mariout|كينج مريوط'),
   g('beheira', 'Beheira', 'البحيرة', 90, 'Damanhour|دمنهور;Kafr El Dawwar|كفر الدوار;Rashid|رشيد;Edku|إدكو;Abu El Matamir|أبو المطامير;Abu Hummus|أبو حمص;Delengat|الدلنجات;Mahmoudiyah|المحمودية;Rahmaniyah|الرحمانية;Itay El Barud|إيتاي البارود;Hosh Issa|حوش عيسى;Shubrakhit|شبراخيت;Kom Hamada|كوم حمادة;Badr|بدر;Wadi El Natrun|وادي النطرون;El Nubariya|النوبارية'),
 
-  g('matrouh', 'Matrouh', 'مطروح', 110, 'Marsa Matrouh|مرسى مطروح;El Hamam|الحمام;El Alamein|العلمين;El Dabaa|الضبعة;North Coast|الساحل الشمالي;Sidi Barrani|سيدي براني;El Salloum|السلوم;Siwa|سيوة'),
+  g('matrouh', 'Matrouh', 'مطروح', 120, 'Marsa Matrouh|مرسى مطروح;El Hamam|الحمام;El Alamein|العلمين;El Dabaa|الضبعة;North Coast|الساحل الشمالي;Sidi Barrani|سيدي براني;El Salloum|السلوم;Siwa|سيوة'),
   g('kafr_el_sheikh', 'Kafr El Sheikh', 'كفر الشيخ', 110, 'Kafr El Sheikh|كفر الشيخ;Desouk|دسوق;Fuwwah|فوه;Metoubes|مطوبس;Baltim|بلطيم;Burullus|البرلس;Sidi Salem|سيدي سالم;Qallin|قلين;Biyala|بيلا;El Hamool|الحامول;El Reyad|الرياض'),
   g('gharbia', 'Gharbia', 'الغربية', 110, 'Tanta|طنطا;El Mahalla El Kubra|المحلة الكبرى;Kafr El Zayat|كفر الزيات;Zefta|زفتى;El Santa|السنطة;Samannoud|سمنود;Basyoun|بسيون;Qutur|قطور'),
   g('menoufia', 'Menoufia', 'المنوفية', 110, 'Shebin El Kom|شبين الكوم;Menouf|منوف;Sadat City|مدينة السادات;Ashmoun|أشمون;El Bagour|الباجور;Quesna|قويسنا;Berket El Sabaa|بركة السبع;Tala|تلا;El Shohada|الشهداء;Sers El Layan|سرس الليان'),
@@ -47,9 +47,9 @@ export const DELIVERY_GOVERNORATES: DeliveryGovernorate[] = [
   g('qalyubia', 'Qalyubia', 'القليوبية', 110, 'Banha|بنها;Shubra El Kheima|شبرا الخيمة;Qalyub|قليوب;El Qanater El Khayreya|القناطر الخيرية;El Khanka|الخانكة;El Obour|العبور;Khosous|الخصوص;Kafr Shukr|كفر شكر;Toukh|طوخ;Shibin El Qanater|شبين القناطر;Qaha|قها'),
   g('cairo', 'Cairo', 'القاهرة', 110, 'Nasr City|مدينة نصر;Heliopolis|مصر الجديدة;New Cairo|القاهرة الجديدة;Maadi|المعادي;Downtown|وسط البلد;Zamalek|الزمالك;Shubra|شبرا;Ain Shams|عين شمس;El Marg|المرج;El Matareya|المطرية;El Salam|السلام;El Nozha|النزهة;Hadayek El Kobba|حدائق القبة;Abbassia|العباسية;El Zeitoun|الزيتون;Mokattam|المقطم;Sayeda Zeinab|السيدة زينب;Old Cairo|مصر القديمة;El Basatin|البساتين;Dar El Salam|دار السلام;Helwan|حلوان;15th of May City|مدينة 15 مايو;El Shorouk|الشروق;Badr City|مدينة بدر;Madinaty|مدينتي;El Rehab|الرحاب;New Administrative Capital|العاصمة الإدارية الجديدة'),
   g('giza', 'Giza', 'الجيزة', 110, 'Giza|الجيزة;Dokki|الدقي;Mohandessin|المهندسين;Agouza|العجوزة;Haram|الهرم;Faisal|فيصل;Imbaba|إمبابة;Boulaq El Dakrour|بولاق الدكرور;Omraniya|العمرانية;El Warraq|الوراق;6th of October|السادس من أكتوبر;Sheikh Zayed|الشيخ زايد;Hadayek El Ahram|حدائق الأهرام;Kerdasa|كرداسة;Abu Rawash|أبو رواش;Ausim|أوسيم;Manshiyat El Qanater|منشأة القناطر;Badrashin|البدرشين;Hawamdiya|الحوامدية;El Ayyat|العياط;El Saf|الصف;Atfih|أطفيح;El Wahat El Bahariya|الواحات البحرية'),
-  g('port_said', 'Port Said', 'بورسعيد', 110, 'Port Said|بورسعيد;Port Fouad|بورفؤاد'),
-  g('ismailia', 'Ismailia', 'الإسماعيلية', 110, 'Ismailia|الإسماعيلية;Fayed|فايد;El Qantara Sharq|القنطرة شرق;El Qantara Gharb|القنطرة غرب;El Tal El Kebir|التل الكبير;Abu Suwir|أبو صوير;El Qassasin|القصاصين'),
-  g('suez', 'Suez', 'السويس', 110, 'Suez|السويس;El Arbaeen|الأربعين;Ataka|عتاقة;El Ganayen|الجناين;Faisal|فيصل;Ain Sokhna|العين السخنة'),
+  g('port_said', 'Port Said', 'بورسعيد', 120, 'Port Said|بورسعيد;Port Fouad|بورفؤاد'),
+  g('ismailia', 'Ismailia', 'الإسماعيلية', 120, 'Ismailia|الإسماعيلية;Fayed|فايد;El Qantara Sharq|القنطرة شرق;El Qantara Gharb|القنطرة غرب;El Tal El Kebir|التل الكبير;Abu Suwir|أبو صوير;El Qassasin|القصاصين'),
+  g('suez', 'Suez', 'السويس', 120, 'Suez|السويس;El Arbaeen|الأربعين;Ataka|عتاقة;El Ganayen|الجناين;Faisal|فيصل;Ain Sokhna|العين السخنة'),
 
   g('fayoum', 'Fayoum', 'الفيوم', 120, 'Fayoum|الفيوم;New Fayoum|الفيوم الجديدة;Sinnuris|سنورس;Itsa|إطسا;Tamiya|طامية;Ibsheway|إبشواي;Yousef El Seddik|يوسف الصديق'),
   g('beni_suef', 'Beni Suef', 'بني سويف', 120, 'Beni Suef|بني سويف;New Beni Suef|بني سويف الجديدة;El Wasta|الواسطى;Nasser|ناصر;Ihnasia|إهناسيا;Biba|ببا;Somosta|سمسطا;El Fashn|الفشن'),
