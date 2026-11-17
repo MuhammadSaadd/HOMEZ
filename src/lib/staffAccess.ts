@@ -55,6 +55,7 @@ const READ_CAP_BY_SEGMENT: Record<string, string[]> = {
   homepage: ['catalog.read'],
   'product-reviews': ['catalog.read'],
   orders: ['orders.read'],
+  analytics: ['orders.read'],
   csrf: [],
 };
 

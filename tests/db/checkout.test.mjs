@@ -188,6 +188,19 @@ try {
     ok((await rpc(a, req([{ product_id: pz, quantity: 1 }], { shipping_piastres: 11000, expected_total_piastres: 109000 }))).err === 'TOTAL_MISMATCH', 'zone fee counted in total check');
     ok((await rpc(a, req([{ product_id: pz, quantity: 1 }], { shipping_piastres: '-1' }))).err === 'DELIVERY_NOT_CONFIGURED', 'negative zone fee rejected');
     ok((await rpc(a, req([{ product_id: pz, quantity: 1 }], { shipping_piastres: 200000 }))).err === 'DELIVERY_NOT_CONFIGURED', 'oversized zone fee rejected');
+    // Soft archive: hides only; status, stock, items and totals untouched; audited; owner path via service role.
+    await a.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261117000100_order_archive.sql'), 'utf8'));
+    const snap = async () => (await a.query(`select o.status, o.total_piastres, (select count(*)::int from order_items i where i.order_id = o.id::text) items, (select stock from products where id::text=$2) stock from orders o where o.id::text=$1`, [oz.ok.order_id, pz])).rows[0];
+    const before = JSON.stringify(await snap());
+    await a.query('select public.set_order_archived($1::uuid, true, $2::uuid)', [oz.ok.order_id, owner]);
+    ok((await a.query('select archived_at is not null a, archived_by::text b from orders where id::text=$1', [oz.ok.order_id])).rows[0].a, 'order archived');
+    ok(JSON.stringify(await snap()) === before, 'archive leaves status, totals, items and stock unchanged');
+    let ea = 'ok'; try { await a.query('select public.set_order_archived($1::uuid, true, $2::uuid)', [oz.ok.order_id, owner]); } catch (e) { ea = e.message; }
+    ok(ea === 'ARCHIVE_UNCHANGED', 'double archive rejected');
+    await a.query('select public.set_order_archived($1::uuid, false, $2::uuid)', [oz.ok.order_id, owner]);
+    ok((await a.query('select archived_at is null a from orders where id::text=$1', [oz.ok.order_id])).rows[0].a && JSON.stringify(await snap()) === before, 'order restored, records intact');
+    ok((await a.query(`select count(*)::int c from admin_audit_log where record_id=$1 and action in ('order.archive','order.restore')`, [oz.ok.order_id])).rows[0].c === 2, 'archive + restore audited');
+    ok((await asUser(mod, 'select public.set_order_archived($1::uuid, true, $2::uuid)', [oz.ok.order_id, mod])).err !== undefined, 'staff JWT cannot call set_order_archived');
     ok((await asUser(owner, 'select id from orders')).rows?.length >= 1, 'owner can read orders');
     ok((await asUser(mod, 'select id from orders')).rows?.length >= 1, 'moderator can read orders');
     ok((await asUser(off, 'select id from orders')).rows?.length === 0, 'deactivated staff sees no orders');

@@ -9,6 +9,15 @@ import {
 
 import { BRAND_NAME, SITE_URL as SITE } from '@/lib/brand';
 
+/**
+ * No product pages are prebuilt; each is rendered on first visit and then served from the ISR cache
+ * (revalidate 300 from the store layout) instead of running a function on every view. Product data,
+ * prices and stock on the page are fetched live in the browser, and checkout re-prices on the server.
+ */
+export function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params: paramsPromise }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const params = await paramsPromise;
   const row = await fetchProductMetaForSeo(params.id);

@@ -92,6 +92,8 @@ export const config = {
   matcher: [
     '/api/admin/:path*',
     '/api/admin-product-image-upload',
-    '/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)',
+    // Storefront sections and static files never need this middleware (it only guards /admin and the secret
+    // prefix), so they are excluded to avoid one middleware invocation per page view / asset request.
+    '/((?!api|_next|favicon\.ico|robots\.txt|sitemap\.xml|products|categories|offers|cart|checkout|account|about|contact|terms|privacy-policy|return-policy|order-success|staff-setup|.*\.(?:png|jpe?g|webp|avif|gif|svg|ico|woff2?|txt|xml|js|css|map)$).+)',
   ],
 };

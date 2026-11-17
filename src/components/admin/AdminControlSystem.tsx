@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, Bell, Boxes, CheckCircle, Clock, ExternalLink, Eye, EyeOff, LayoutDashboard, LogOut, Menu, Package, Pencil, Plus, Search, Settings, ShoppingCart, Star, Tag, Trash2, TrendingUp, Upload, Users, X } from 'lucide-react';
+import { AlertTriangle, Archive, ArchiveRestore, BarChart3, Bell, Boxes, CheckCircle, Clock, ExternalLink, Eye, EyeOff, LayoutDashboard, LogOut, Menu, Package, Pencil, Plus, Search, Settings, ShoppingCart, Star, Tag, Trash2, TrendingUp, Upload, Users, X } from 'lucide-react';
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Category, Product } from '@/types';
 import ProductVisual from '@/components/ui/ProductVisual';
@@ -15,6 +15,9 @@ import { adminLoginPublicPath, getPublicAdminBasePath } from '@/lib/adminBasePat
 import CatalogImportSection from '@/components/admin/CatalogImportSection';
 import CatalogQualitySection from '@/components/admin/CatalogQualitySection';
 import AdminBundlesPanel from '@/components/admin/AdminBundlesPanel';
+import dynamic from 'next/dynamic';
+
+const AdminAnalyticsPanel = dynamic(() => import('@/components/admin/AdminAnalyticsPanel'), { ssr: false });
 import { normalizeCategory, normalizeProduct } from '@/lib/storefront';
 import { formatPrice } from '@/lib/format';
 import { safeHref } from '@/lib/urlSafety';
@@ -52,7 +55,7 @@ type AdminCatalogStatusFilter =
   | 'missing_price'
   | 'archived_hidden';
 
-type Section = 'Dashboard' | 'Orders' | 'Products' | 'Import' | 'Categories' | 'Bundles' | 'Inventory' | 'Customers' | 'Contacts' | 'Offers' | 'Static Price Comparisons' | 'Reviews' | 'Homepage' | 'Settings';
+type Section = 'Dashboard' | 'Analytics' | 'Orders' | 'Products' | 'Import' | 'Categories' | 'Bundles' | 'Inventory' | 'Customers' | 'Contacts' | 'Offers' | 'Static Price Comparisons' | 'Reviews' | 'Homepage' | 'Settings';
 
 /** Dev-only and preview-only sections fall back to the dashboard when their flag is off. */
 function allowedSection(section: Section): Section {
@@ -95,6 +98,8 @@ interface AdminOrder {
   paymentMethod: string;
   status: OrderStatus;
   createdAt: string;
+  /** Soft-archived (hidden from active lists); records are untouched. */
+  archivedAt: string;
 }
 
 interface AdminCustomerProfile {
@@ -498,6 +503,7 @@ interface CmsSectionDraft {
 
 const navItems: { label: Section; labelAr: string; display?: string; icon: typeof LayoutDashboard }[] = [
   { label: 'Dashboard', labelAr: 'لوحة التحكم', icon: LayoutDashboard },
+  { label: 'Analytics', labelAr: 'التحليلات', icon: BarChart3 },
   { label: 'Orders', labelAr: 'الطلبات', icon: ShoppingCart },
   { label: 'Products', labelAr: 'المنتجات', icon: Package },
   { label: 'Import', labelAr: 'استيراد', icon: Upload },
@@ -614,6 +620,7 @@ function buildOrders(rows: Row[], itemRows: Row[]) {
       paymentMethod: asString(row, 'payment_method', 'paymentMethod') || 'cod',
       status: (asString(row, 'status') || 'pending') as OrderStatus,
       createdAt: asString(row, 'created_at', 'createdAt'),
+      archivedAt: asString(row, 'archived_at'),
     };
   });
 }
@@ -915,7 +922,18 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [showUnusedCategories, setShowUnusedCategories] = useState(false);
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [allOrders, setOrders] = useState<AdminOrder[]>([]);
+  /** Every existing dashboard/customer/KPI view uses active (non-archived) orders only. */
+  const orders = useMemo(() => allOrders.filter((o) => !o.archivedAt), [allOrders]);
+  const [staffRole, setStaffRole] = useState<'owner' | 'employee' | ''>('');
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/admin-session', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { role?: string } | null) => { if (alive && (d?.role === 'owner' || d?.role === 'employee')) setStaffRole(d.role); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const [contactMessages, setContactMessages] = useState<AdminContactMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingIds, setSavingIds] = useState<string[]>([]);
@@ -2256,6 +2274,25 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     }
   }
 
+  /** Owner-only soft archive/restore; never changes status, stock or totals. */
+  async function handleOrderArchive(orderId: string, archived: boolean) {
+    startSaving(orderId);
+    try {
+      const res = await adminApiJson<{ archivedAt: string | null }>(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+        method: 'POST',
+        body: JSON.stringify({ archived }),
+      });
+      setOrders((current) => current.map((order) => (order.id === orderId ? { ...order, archivedAt: res.archivedAt ?? '' } : order)));
+      showMessage(archived
+        ? (language === 'ar' ? 'تمت أرشفة الطلب.' : 'Order archived.')
+        : (language === 'ar' ? 'تمت استعادة الطلب.' : 'Order restored.'));
+    } catch (archiveError) {
+      setError(archiveError instanceof Error ? archiveError.message : 'Failed to update order.');
+    } finally {
+      stopSaving(orderId);
+    }
+  }
+
   function handleAddCategory() {
     setCategoryFormMode('add');
     setCategoryFormData(emptyCategoryForm);
@@ -2687,7 +2724,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       </div>
       <nav className="flex-1 overflow-y-auto p-3">
         {([
-          { group: adminUiLanguage === 'ar' ? 'لوحة التحكم' : 'Dashboard', items: navItems.filter((item) => item.label === 'Dashboard') },
+          { group: adminUiLanguage === 'ar' ? 'لوحة التحكم' : 'Dashboard', items: navItems.filter((item) => item.label === 'Dashboard' || item.label === 'Analytics') },
           { group: adminUiLanguage === 'ar' ? 'الكتالوج' : 'Catalog', items: navItems.filter((item) => (SHOW_DEV_IMPORT_META && item.label === 'Import') || ['Products', 'Categories', 'Inventory', 'Bundles', 'Reviews'].includes(item.label)) },
           { group: adminUiLanguage === 'ar' ? 'التسعير' : 'Pricing', items: navItems.filter((item) => item.label === 'Offers') },
           { group: adminUiLanguage === 'ar' ? 'الطلبات' : 'Orders', items: navItems.filter((item) => ['Orders', 'Customers', 'Contacts'].includes(item.label)) },
@@ -3106,7 +3143,19 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
               {active === 'Orders' && (
                 <ControlPanel title={adminUiLanguage === 'ar' ? 'إدارة الطلبات' : 'Orders Management'}>
-                  <OrdersTable orders={orders} savingIds={savingIds} onStatusChange={handleOrderStatus} dashLang={dashLang} />
+                  <OrdersTable
+                    orders={allOrders}
+                    savingIds={savingIds}
+                    onStatusChange={handleOrderStatus}
+                    onArchive={staffRole === 'owner' ? handleOrderArchive : undefined}
+                    dashLang={dashLang}
+                  />
+                </ControlPanel>
+              )}
+
+              {active === 'Analytics' && (
+                <ControlPanel title={adminUiLanguage === 'ar' ? 'التحليلات' : 'Analytics'}>
+                  <AdminAnalyticsPanel dashLang={dashLang} />
                 </ControlPanel>
               )}
 
@@ -4870,6 +4919,7 @@ function OrderDetailDrawer({
   allOrders,
   savingIds,
   onStatusChange,
+  onArchive,
   onClose,
   dashLang,
 }: {
@@ -4877,6 +4927,7 @@ function OrderDetailDrawer({
   allOrders: AdminOrder[];
   savingIds: string[];
   onStatusChange: (id: string, status: OrderStatus) => Promise<void>;
+  onArchive?: (id: string, archived: boolean) => Promise<void>;
   onClose: () => void;
   dashLang: 'en' | 'ar';
 }) {
@@ -5041,24 +5092,88 @@ function OrderDetailDrawer({
               </p>
             </div>
           </div>
+
+          {onArchive && (
+            <OrderArchiveControl order={order} busy={savingIds.includes(order.id)} onArchive={onArchive} ar={ar} />
+          )}
         </div>
       </div>
     </>
   );
 }
 
+/** Owner-only soft archive with an explicit confirmation step. Status, stock and totals are not changed. */
+function OrderArchiveControl({ order, busy, onArchive, ar }: {
+  order: AdminOrder;
+  busy: boolean;
+  onArchive: (id: string, archived: boolean) => Promise<void>;
+  ar: boolean;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const archived = Boolean(order.archivedAt);
+  if (archived) {
+    return (
+      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+        <p className="text-xs text-gray-600">
+          {ar ? 'هذا الطلب مؤرشف' : 'Archived'} {new Date(order.archivedAt).toLocaleString(ar ? 'ar-EG' : 'en-GB')}
+        </p>
+        <button type="button" disabled={busy} onClick={() => void onArchive(order.id, false)}
+          className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-800 hover:bg-slate-100 disabled:opacity-50">
+          <ArchiveRestore size={14} /> {ar ? 'استعادة إلى الطلبات النشطة' : 'Restore to active orders'}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-lg border border-slate-200 p-3 text-sm">
+      {!confirming ? (
+        <button type="button" disabled={busy} onClick={() => setConfirming(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-slate-50 disabled:opacity-50">
+          <Archive size={14} /> {ar ? 'أرشفة الطلب' : 'Archive order'}
+        </button>
+      ) : (
+        <div role="alertdialog" aria-label={ar ? 'تأكيد الأرشفة' : 'Confirm archive'}>
+          <p className="text-xs font-semibold text-gray-800">
+            {ar
+              ? 'سيُخفى الطلب من القائمة النشطة فقط. لن تتغير الحالة أو المخزون أو المبالغ، ويمكن استعادته لاحقًا.'
+              : 'This only hides the order from the active list. Status, stock and amounts do not change, and you can restore it later.'}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" disabled={busy} onClick={() => void onArchive(order.id, true)}
+              className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">
+              {ar ? 'تأكيد الأرشفة' : 'Archive'}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-gray-700">
+              {ar ? 'إلغاء' : 'Cancel'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OrdersTable({
-  orders,
+  orders: everyOrder,
   savingIds,
   onStatusChange,
+  onArchive,
   dashLang,
 }: {
   orders: AdminOrder[];
   savingIds: string[];
   onStatusChange: (orderId: string, status: OrderStatus) => Promise<void>;
+  /** Present only for the owner. */
+  onArchive?: (orderId: string, archived: boolean) => Promise<void>;
   dashLang: 'en' | 'ar';
 }) {
   const ar = dashLang === 'ar';
+  const [view, setView] = useState<'active' | 'archived'>('active');
+  const archivedCount = useMemo(() => everyOrder.filter((o) => o.archivedAt).length, [everyOrder]);
+  const orders = useMemo(
+    () => everyOrder.filter((o) => (view === 'archived' ? Boolean(o.archivedAt) : !o.archivedAt)),
+    [everyOrder, view],
+  );
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [cityFilter, setCityFilter] = useState('');
@@ -5190,6 +5305,10 @@ function OrdersTable({
             className="input-base ltr:pl-8 rtl:pr-8"
           />
         </div>
+        <select value={view} onChange={(e) => { setView(e.target.value as 'active' | 'archived'); setSelectedOrder(null); }} className="input-base w-auto min-w-[130px]" aria-label={ar ? 'عرض الطلبات' : 'Order view'}>
+          <option value="active">{ar ? 'الطلبات النشطة' : 'Active orders'}</option>
+          <option value="archived">{ar ? `المؤرشفة (${archivedCount})` : `Archived (${archivedCount})`}</option>
+        </select>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input-base w-auto min-w-[130px]">
           <option value="">{ar ? 'جميع الحالات' : 'All statuses'}</option>
           {(['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const).map((s) => (
@@ -5334,9 +5453,10 @@ function OrdersTable({
       {selectedOrder && (
         <OrderDetailDrawer
           order={selectedOrder}
-          allOrders={orders}
+          allOrders={everyOrder}
           savingIds={savingIds}
           onStatusChange={onStatusChange}
+          onArchive={onArchive ? async (id, archived) => { await onArchive(id, archived); setSelectedOrder(null); } : undefined}
           onClose={() => setSelectedOrder(null)}
           dashLang={dashLang}
         />
