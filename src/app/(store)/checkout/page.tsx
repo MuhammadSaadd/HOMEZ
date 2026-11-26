@@ -6,7 +6,7 @@ import { ORDERING_ENABLED } from '@/lib/sitePublic';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Banknote, CheckCircle, ChevronRight, Headphones, Lock, PhoneCall, RotateCcw, Shield, Truck } from 'lucide-react';
+import { AlertTriangle, Banknote, CheckCircle, ChevronRight, CreditCard, Headphones, Lock, PhoneCall, RotateCcw, Shield, Truck } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
 import RetailIcon from '@/components/ui/RetailIcon';
@@ -20,6 +20,7 @@ import ProductImage from '@/components/ui/ProductImage';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
 import { supabase } from '@/lib/supabase';
 import { trackInitiateCheckout } from '@/lib/analytics';
+import { openGeideaPopup } from '@/lib/geideaClient';
 import { deliveryFeeFor, enabledGovernorates, findGovernorate, MAX_DELIVERY_FEE, MIN_DELIVERY_FEE } from '@/lib/deliveryZones';
 
 const governorates = enabledGovernorates();
@@ -55,6 +56,11 @@ function CheckoutPageInner() {
   /** True when the customer chose "Other city" and types the city name. */
   const [otherCity, setOtherCity] = useState(false);
   const [errors, setErrors] = useState<Partial<typeof form>>({});
+  /** Card payment (Geidea) is offered only when the server says so (TEST: owner admin session only). */
+  const [cardEnv, setCardEnv] = useState<'test' | 'live' | null>(null);
+  const [payMethod, setPayMethod] = useState<'cod' | 'card'>('cod');
+  const [payPhase, setPayPhase] = useState<PayPhase>('idle');
+  const cardOrderRef = useRef<CardOrder | null>(null);
 
   /** null until a governorate is chosen; the server charges the same per-governorate fee. */
   const shippingFee = deliveryFeeFor(form.governorate);
@@ -78,6 +84,118 @@ function CheckoutPageInner() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/store/payments/geidea/availability', { credentials: 'include', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.card === true && (d.environment === 'test' || d.environment === 'live')) setCardEnv(d.environment);
+      })
+      .catch(() => { /* COD only */ });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const cardBusy = payPhase === 'opening' || payPhase === 'verifying';
+  const windowEndedMsg = ar ? 'انتهت مهلة الدفع لهذا الطلب. أعد إتمام الطلب من جديد.' : 'This payment window has ended. Please place the order again.';
+
+  /** Server-verified result only; the popup callback is never treated as proof of payment. */
+  async function verifyCardPayment(order: CardOrder) {
+    setPayPhase('verifying');
+    const delays = [0, 2500, 4000, 6000, 8000];
+    for (const delay of delays) {
+      if (delay) await new Promise((r) => window.setTimeout(r, delay));
+      try {
+        const res = await fetch('/api/store/payments/geidea/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ orderId: order.orderId, token: order.token }),
+        });
+        const d = await res.json().catch(() => null);
+        if (!res.ok || !d?.ok) continue;
+        if (d.paymentStatus === 'paid') {
+          finishCardOrder(order, d.isTest === true);
+          return;
+        }
+        if (d.paymentStatus === 'needs_review') {
+          setPayPhase('pending');
+          return;
+        }
+        if (d.paymentStatus !== 'awaiting_payment') {
+          // Released (expired / cancelled by the store): a new checkout is needed.
+          cardOrderRef.current = null;
+          setPayPhase('failed');
+          setSubmitError(windowEndedMsg);
+          return;
+        }
+        if (['failed', 'cancelled', 'expired', 'error'].includes(String(d.lastAttemptStatus))) {
+          setPayPhase('failed');
+          return;
+        }
+      } catch {
+        /* network: keep checking */
+      }
+    }
+    setPayPhase('pending');
+  }
+
+  function finishCardOrder(order: CardOrder, isTest: boolean) {
+    try {
+      window.sessionStorage.setItem('imzone_last_purchase', JSON.stringify({ ...order.purchase, paymentMethod: 'card', paid: true, test: isTest }));
+    } catch {
+      /* storage blocked */
+    }
+    cardOrderRef.current = null;
+    setPayPhase('idle');
+    clearCart();
+    router.push(`/order-success?order=${encodeURIComponent(order.orderId)}`);
+  }
+
+  async function runCardPopup(order: CardOrder, sessionId: string, scriptUrl: string) {
+    setPayPhase('opening');
+    try {
+      await openGeideaPopup(scriptUrl, sessionId);
+    } catch {
+      setPayPhase('failed');
+      setSubmitError(ar ? 'تعذّر فتح صفحة الدفع. تحقق من الاتصال وحاول مرة أخرى.' : 'Could not open the payment window. Check your connection and try again.');
+      return;
+    }
+    await verifyCardPayment(order);
+  }
+
+  async function retryCardPayment() {
+    const order = cardOrderRef.current;
+    if (!order || cardBusy) return;
+    setSubmitError('');
+    setPayPhase('opening');
+    try {
+      const res = await fetch('/api/store/payments/geidea/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ orderId: order.orderId, token: order.token, language: ar ? 'ar' : 'en' }),
+      });
+      const d = await res.json().catch(() => null);
+      if (res.ok && d?.status === 'paid') {
+        await verifyCardPayment(order);
+        return;
+      }
+      if (!res.ok || d?.status !== 'session' || typeof d.sessionId !== 'string') {
+        if (res.status === 409) cardOrderRef.current = null;
+        setPayPhase('failed');
+        setSubmitError(res.status === 409
+          ? windowEndedMsg
+          : (ar ? 'تعذّر بدء الدفع الآن. حاول مرة أخرى بعد قليل.' : 'Could not start the payment right now. Please try again shortly.'));
+        return;
+      }
+      await runCardPopup(order, d.sessionId, d.scriptUrl);
+    } catch {
+      setPayPhase('failed');
+    }
+  }
 
   useEffect(() => {
     if (!hydrated || items.length === 0) return;
@@ -155,6 +273,7 @@ function CheckoutPageInner() {
       return;
     }
 
+    if (cardBusy) return;
     setLoading(true);
     setSubmitError('');
 
@@ -181,7 +300,8 @@ function CheckoutPageInner() {
           governorate: form.governorate,
           area: form.area ? clampText(form.area, 120) : undefined,
           notes: deliveryNotes || undefined,
-          paymentMethod: 'cod',
+          paymentMethod: payMethod,
+          ...(payMethod === 'card' ? { language: ar ? 'ar' : 'en' } : {}),
           subtotal: total,
           shippingFee: shippingFee ?? 0,
           total: grandTotal,
@@ -199,6 +319,32 @@ function CheckoutPageInner() {
         body: JSON.stringify({ ...requestBody, idempotencyKey: idempotencyRef.current.key }),
       });
       const raw = await res.json().catch(() => ({}));
+      if (payMethod === 'card' && raw?.ok && typeof raw.orderId === 'string' && raw.payment && typeof raw.payment.token === 'string') {
+        const order: CardOrder = {
+          orderId: raw.orderId,
+          token: raw.payment.token,
+          purchase: {
+            orderId: raw.orderId,
+            currency: 'EGP',
+            value: typeof raw.total === 'number' ? raw.total : grandTotal,
+            shipping: shippingFee ?? 0,
+            items: items.map(({ product, quantity }) => ({
+              id: product.id, sku: product.sku, name: product.name, category: product.category, price: product.price, quantity,
+            })),
+          },
+        };
+        cardOrderRef.current = order;
+        setLoading(false);
+        if (raw.payment.status === 'session' && typeof raw.payment.sessionId === 'string') {
+          await runCardPopup(order, raw.payment.sessionId, raw.payment.scriptUrl);
+        } else if (raw.payment.status === 'paid') {
+          await verifyCardPayment(order);
+        } else {
+          setPayPhase('failed');
+          setSubmitError(ar ? 'تعذّر بدء الدفع بالبطاقة. حاول مرة أخرى أو اختر الدفع عند الاستلام.' : 'Card payment could not start. Try again or choose cash on delivery.');
+        }
+        return;
+      }
       if (!res.ok || !raw?.ok || typeof raw.orderId !== 'string') {
         throw new Error(
           typeof raw?.error === 'string' && raw.error.includes('out of date')
@@ -207,6 +353,8 @@ function CheckoutPageInner() {
               ? 'STOCK_UNAVAILABLE'
             : res.status === 429
               ? 'RATE_LIMIT'
+              : raw?.code === 'CARD_UNAVAILABLE'
+                ? 'CARD_UNAVAILABLE'
               : 'CHECKOUT_FAILED',
         );
       }
@@ -234,7 +382,11 @@ function CheckoutPageInner() {
       router.push(orderId ? `/order-success?order=${encodeURIComponent(orderId)}` : '/order-success');
     } catch (submitErr) {
       const code = submitErr instanceof Error ? submitErr.message : '';
-      if (code === 'RATE_LIMIT') {
+      if (code === 'CARD_UNAVAILABLE') {
+        setCardEnv(null);
+        setPayMethod('cod');
+        setSubmitError(ar ? 'الدفع بالبطاقة غير متاح الآن. اختر الدفع عند الاستلام.' : 'Card payment is not available right now. Please choose cash on delivery.');
+      } else if (code === 'RATE_LIMIT') {
         setSubmitError(ar ? 'محاولات كثيرة في وقت قصير. حاول مرة أخرى بعد قليل.' : 'Too many checkout attempts from this connection. Try again shortly.');
       } else if (code === 'TOTAL_MISMATCH') {
         setSubmitError(ar ? 'حدّث الصفحة وحاول مرة أخرى، فإجمالي السلة تغيّر.' : 'Please refresh the page — your cart total is out of date.');
@@ -400,6 +552,63 @@ function CheckoutPageInner() {
                 </div>
               </div>
             </CheckoutPanel>
+
+            {cardEnv && (
+              <CheckoutPanel number="3" title={ar ? 'طريقة الدفع' : 'Payment method'} subtitle={ar ? 'اختر كيف تريد الدفع' : 'Choose how you want to pay'}>
+                {cardEnv === 'test' && (
+                  <div className="mb-4 flex gap-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-sm font-bold text-amber-900" role="note">
+                    <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden />
+                    <span>
+                      {ar
+                        ? 'وضع تجريبي (Geidea Sandbox) — ظاهر للمالك فقط. استخدم بطاقات Geidea التجريبية فقط. لا يتم خصم أموال حقيقية، والطلب يُعلَّم TEST ولا يُشحن ولا يخصم من المخزون.'
+                        : 'TEST MODE (Geidea sandbox) — visible to the owner only. Use Geidea test cards only. No real money moves; the order is flagged TEST, never shipped and uses no stock.'}
+                    </span>
+                  </div>
+                )}
+                <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={ar ? 'طريقة الدفع' : 'Payment method'}>
+                  <PayOption
+                    selected={payMethod === 'cod'}
+                    disabled={cardBusy || loading}
+                    onSelect={() => { setPayMethod('cod'); setSubmitError(''); }}
+                    Icon={Banknote}
+                    title={ar ? 'الدفع عند الاستلام' : 'Cash on delivery'}
+                    detail={ar ? 'ادفع نقدًا عند وصول طلبك' : 'Pay in cash when your order arrives'}
+                  />
+                  <PayOption
+                    selected={payMethod === 'card'}
+                    disabled={cardBusy || loading}
+                    onSelect={() => { setPayMethod('card'); setSubmitError(''); }}
+                    Icon={CreditCard}
+                    title={`${ar ? 'الدفع بالبطاقة أونلاين' : 'Pay online by card'}${cardEnv === 'test' ? ' (TEST)' : ''}`}
+                    detail={ar ? 'دفع آمن عبر Geidea — لا نحتفظ ببيانات بطاقتك' : 'Secure payment by Geidea — we never store your card details'}
+                  />
+                </div>
+                {payPhase !== 'idle' && (
+                  <div className={`mt-4 rounded-xl border px-4 py-3 text-sm font-semibold ${payPhase === 'failed' ? 'border-red-200 bg-red-50 text-red-800' : 'border-blue-100 bg-blue-50 text-blue-900'}`} role="status" aria-live="polite">
+                    {payPhase === 'opening' && (ar ? 'جارٍ فتح صفحة الدفع الآمنة...' : 'Opening the secure payment window...')}
+                    {payPhase === 'verifying' && (ar ? 'جارٍ التحقق من الدفع مع Geidea... لا تغلق الصفحة.' : 'Confirming your payment with Geidea... please keep this page open.')}
+                    {payPhase === 'pending' && (
+                      <>
+                        <p>{ar ? 'لم يتم تأكيد الدفع بعد. لو أكملت الدفع سيظهر التأكيد خلال دقائق — لا تدفع مرة أخرى.' : 'Payment not confirmed yet. If you completed it, confirmation can take a few minutes — please do not pay again.'}</p>
+                        <button type="button" onClick={() => { if (cardOrderRef.current) void verifyCardPayment(cardOrderRef.current); }} className="mt-2 font-bold underline">
+                          {ar ? 'تحقق مرة أخرى' : 'Check again'}
+                        </button>
+                      </>
+                    )}
+                    {payPhase === 'failed' && (
+                      <>
+                        <p>{ar ? 'لم يكتمل الدفع. يمكنك المحاولة مرة أخرى أو اختيار الدفع عند الاستلام.' : 'The payment was not completed. You can try again or choose cash on delivery.'}</p>
+                        {cardOrderRef.current && payMethod === 'card' && (
+                          <button type="button" onClick={() => void retryCardPayment()} className="btn-primary mt-3 min-h-11 px-5 text-sm">
+                            <RotateCcw size={15} /> {ar ? 'إعادة محاولة الدفع' : 'Retry payment'}
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </CheckoutPanel>
+            )}
           </div>
 
           <aside>
@@ -464,13 +673,21 @@ function CheckoutPageInner() {
               </div>
 
               <div className="sticky bottom-3 z-10 mt-5 rounded-2xl bg-white/95 pt-2 backdrop-blur lg:static lg:rounded-none lg:bg-transparent lg:p-0">
-                <button type="submit" disabled={loading} className="btn-primary min-h-12 w-full text-base shadow-lg lg:shadow-sm">
-                  {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <Shield size={17} />}
-                  {loading ? (ar ? 'جاري تأكيد الطلب...' : 'Placing order...') : t('placeOrder')}
+                <button type="submit" disabled={loading || cardBusy} className="btn-primary min-h-12 w-full text-base shadow-lg lg:shadow-sm">
+                  {loading || cardBusy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : payMethod === 'card' ? <CreditCard size={17} /> : <Shield size={17} />}
+                  {loading
+                    ? (ar ? 'جاري تأكيد الطلب...' : 'Placing order...')
+                    : cardBusy
+                      ? (ar ? 'جاري المعالجة...' : 'Processing...')
+                      : payMethod === 'card'
+                        ? `${ar ? 'ادفع بالبطاقة' : 'Pay by card'}${shippingFee !== null ? ` · ${formatPrice(grandTotal, language)}` : ''}${cardEnv === 'test' ? ' (TEST)' : ''}`
+                        : t('placeOrder')}
                 </button>
                 <p className="mt-2 text-center text-xs font-semibold text-gray-500">
                   <Lock size={13} className="me-1 inline" />
-                  {ar ? 'لا يوجد دفع مسبق' : 'No upfront payment'}
+                  {payMethod === 'card'
+                    ? (ar ? 'الدفع يتم في نافذة Geidea الآمنة' : 'You pay in the secure Geidea window')
+                    : (ar ? 'لا يوجد دفع مسبق' : 'No upfront payment')}
                 </p>
               </div>
 
@@ -485,6 +702,34 @@ function CheckoutPageInner() {
         </form>
       </div>
     </div>
+  );
+}
+
+type PayPhase = 'idle' | 'opening' | 'verifying' | 'pending' | 'failed';
+type CardOrder = {
+  orderId: string;
+  token: string;
+  purchase: { orderId: string; currency: 'EGP'; value: number; shipping: number; items: Record<string, unknown>[] };
+};
+
+function PayOption({ selected, disabled, onSelect, Icon, title, detail }: {
+  selected: boolean; disabled: boolean; onSelect: () => void; Icon: typeof Truck; title: string; detail: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={disabled}
+      onClick={onSelect}
+      className={`flex min-h-16 items-start gap-3 rounded-xl border-2 p-3 text-start transition ${selected ? 'border-store-navy bg-ivory-50' : 'border-gray-200 bg-white hover:border-gray-300'} disabled:opacity-60`}
+    >
+      <Icon size={20} className="mt-0.5 shrink-0 text-store-navy" aria-hidden />
+      <span className="min-w-0">
+        <span className="block text-sm font-extrabold text-gray-950">{title}</span>
+        <span className="mt-0.5 block text-xs font-semibold text-gray-600">{detail}</span>
+      </span>
+    </button>
   );
 }
 

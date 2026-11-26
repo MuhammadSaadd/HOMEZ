@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { isAdminRequestAuthorized } from '@/lib/server/adminGuard';
 import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
@@ -10,6 +10,7 @@ import {
   REVIEW_ADMIN,
   homepageSectionSelectForAdmin,
 } from '@/lib/server/adminSnapshotSelect';
+import { reconcileStaleCardOrders } from '@/lib/server/geidea';
 
 const MAX_ORDERS = 100;
 /** Bounded to recent-order scope (paired with MAX_ORDERS); avoids huge payloads. */
@@ -69,6 +70,10 @@ export async function GET(request: NextRequest) {
     ? []
     : (((ordersRes.data ?? []) as unknown) as Record<string, unknown>[]);
   const orderIds = orderRows.map((o) => String(o.id ?? '')).filter(Boolean);
+  // Card orders still awaiting payment: verify with Geidea / release stale reservations after responding.
+  if (orderRows.some((o) => o.payment_status === 'awaiting_payment' && Date.now() - Date.parse(String(o.created_at)) > 2 * 60_000)) {
+    after(() => reconcileStaleCardOrders(5).then(() => undefined, () => undefined));
+  }
 
   let orderItems: Record<string, unknown>[] = [];
   let orderItemsError: string | null = null;

@@ -30,7 +30,9 @@ export type CheckoutCreateInput = {
   governorate?: string;
   area?: string;
   notes?: string;
-  paymentMethod: 'cod';
+  paymentMethod: 'cod' | 'card';
+  /** Required for card: gateway environment resolved by the server (never from the browser). */
+  paymentEnvironment?: 'test' | 'live';
   /** Client-generated per-attempt key; the database makes repeated requests return the same order. */
   idempotencyKey: string;
   lines: CheckoutLineInput[];
@@ -48,8 +50,25 @@ function asString(record: Record<string, unknown>, ...keys: string[]) {
   return '';
 }
 
+export type CheckoutResult = {
+  orderId: string;
+  reference: string | null;
+  totalPiastres: number;
+  replayed: boolean;
+  paymentMethod: 'cod' | 'card';
+  isTest: boolean;
+  paymentStatus: string | null;
+};
+
 /** Recomputes totals; throws on validation / price errors / client total mismatch. */
 export async function executeTrustedCheckout(payload: CheckoutCreateInput): Promise<string | null> {
+  return (await executeTrustedCheckoutDetailed(payload)).orderId;
+}
+
+export async function executeTrustedCheckoutDetailed(payload: CheckoutCreateInput): Promise<CheckoutResult> {
+  if (payload.paymentMethod === 'card' && payload.paymentEnvironment !== 'test' && payload.paymentEnvironment !== 'live') {
+    throw new Error('ORDER_ITEMS_INVALID');
+  }
   if (!payload.lines.length || payload.lines.length > MAX_ITEMS) {
     throw new Error('ORDER_ITEMS_INVALID');
   }
@@ -108,6 +127,7 @@ export async function executeTrustedCheckout(payload: CheckoutCreateInput): Prom
     p: {
       idempotency_key: idempotencyKey,
       payment_method: payload.paymentMethod,
+      ...(payload.paymentMethod === 'card' ? { payment_environment: payload.paymentEnvironment } : {}),
       expected_total_piastres: expectedTotalPiastres,
       shipping_piastres: delivery.feeEgp * 100,
       customer: {
@@ -132,7 +152,19 @@ export async function executeTrustedCheckout(payload: CheckoutCreateInput): Prom
     if (KNOWN_DB_CODES.has(code)) throw new Error(code === 'PAYMENT_UNSUPPORTED' || code === 'IDEMPOTENCY_CONFLICT' ? 'ORDER_ITEMS_INVALID' : code);
     throw new Error('ORDER_PERSIST_FAILED');
   }
-  const orderId = (data as { order_id?: unknown } | null)?.order_id;
+  const row = (data ?? {}) as Record<string, unknown>;
+  const orderId = row.order_id;
   if (typeof orderId !== 'string' || !orderId) throw new Error('ORDER_PERSIST_FAILED');
-  return orderId;
+  const method = row.payment_method === 'card' ? 'card' : 'cod';
+  // A replayed key must not switch payment method (e.g. a COD order answered as a card checkout).
+  if (method !== payload.paymentMethod) throw new Error('ORDER_ITEMS_INVALID');
+  return {
+    orderId,
+    reference: typeof row.reference === 'string' ? row.reference : null,
+    totalPiastres: Number(row.total_piastres) || 0,
+    replayed: row.replayed === true,
+    paymentMethod: method,
+    isTest: row.is_test === true,
+    paymentStatus: typeof row.payment_status === 'string' ? row.payment_status : null,
+  };
 }

@@ -17,11 +17,13 @@ const cairoDay = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: TZ });
 async function siteOrders(days: number) {
   const admin = getAdminServiceSupabase();
   const since = new Date(Date.now() - (days + 1) * 86_400_000).toISOString();
-  const { data, error } = await admin.from('orders').select('created_at,total,status,city').gte('created_at', since).limit(5000);
+  const { data, error } = await admin.from('orders').select('created_at,total,status,city,is_test,payment_method,payment_status').gte('created_at', since).limit(5000);
   if (error) throw new Error('ORDERS_UNAVAILABLE');
   const today = new Date();
   const keep = new Set(Array.from({ length: days }, (_, i) => cairoDay(new Date(today.getTime() - i * 86_400_000))));
-  const rows = (data ?? []).filter((o) => keep.has(cairoDay(new Date(String(o.created_at)))));
+  // TEST (sandbox) orders and card orders without a verified payment are never orders/revenue.
+  const rows = (data ?? []).filter((o) => keep.has(cairoDay(new Date(String(o.created_at))))
+    && o.is_test !== true && !(o.payment_method === 'card' && o.payment_status !== 'paid'));
   const valid = rows.filter((o) => o.status !== 'cancelled');
   const byDay = new Map<string, { orders: number; revenue: number }>();
   keep.forEach((day) => byDay.set(day, { orders: 0, revenue: 0 }));

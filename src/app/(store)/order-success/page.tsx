@@ -14,7 +14,7 @@ const LAST_PURCHASE_KEY = 'imzone_last_purchase';
 const ORDER_ID_PATTERN = /^[A-Za-z0-9_-]{4,64}$/;
 
 type PurchaseItem = { id?: string; sku?: string; name?: string; category?: string; price?: number; quantity?: number };
-type PurchaseRecord = { orderId: string; value: number; shipping?: number; items: PurchaseItem[] };
+type PurchaseRecord = { orderId: string; value: number; shipping?: number; items: PurchaseItem[]; card: boolean; test: boolean };
 
 /** Orders already reported, kept in localStorage so reloads, back/forward and other tabs never resend. */
 const TRACKED_KEY = 'hx_purchases_tracked';
@@ -51,13 +51,16 @@ function readMatchingPurchase(orderParam: string): PurchaseRecord | null {
   try {
     const raw = window.sessionStorage.getItem(LAST_PURCHASE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { orderId?: unknown; value?: unknown; shipping?: unknown; items?: unknown };
+    const parsed = JSON.parse(raw) as { orderId?: unknown; value?: unknown; shipping?: unknown; items?: unknown; paymentMethod?: unknown; paid?: unknown; test?: unknown };
     if (typeof parsed.orderId !== 'string' || parsed.orderId !== orderParam) return null;
     return {
       orderId: parsed.orderId,
       value: Number(parsed.value) || 0,
       shipping: Number.isFinite(Number(parsed.shipping)) ? Number(parsed.shipping) : undefined,
       items: Array.isArray(parsed.items) ? (parsed.items as PurchaseItem[]) : [],
+      // Card records are written only after the server verified the payment with Geidea.
+      card: parsed.paymentMethod === 'card' && parsed.paid === true,
+      test: parsed.test === true,
     };
   } catch {
     return null;
@@ -81,6 +84,8 @@ function OrderSuccessContent() {
   const [state, setState] = useState<'checking' | 'confirmed' | 'unconfirmed'>('checking');
   const [orderId, setOrderId] = useState('');
   const [orderTotal, setOrderTotal] = useState(0);
+  const [paidByCard, setPaidByCard] = useState(false);
+  const [isTestOrder, setIsTestOrder] = useState(false);
 
   useEffect(() => {
     const record = readMatchingPurchase(orderParam);
@@ -91,8 +96,12 @@ function OrderSuccessContent() {
     }
     setOrderId(record.orderId);
     setOrderTotal(record.value);
+    setPaidByCard(record.card);
+    setIsTestOrder(record.test);
     setState('confirmed');
 
+    // Sandbox (TEST) payments never reach GA4 / Meta revenue or conversions.
+    if (record.test) return;
     if (alreadyTracked(record.orderId)) return;
     // Mark first: a crash or fast reload after sending must not produce a second purchase.
     markTracked(record.orderId);
@@ -187,7 +196,17 @@ function OrderSuccessContent() {
             <p className="mb-0.5 text-xs text-gray-600">{ar ? 'رقم الطلب' : 'Order number'}</p>
             <p className="text-xl font-bold text-store-navy" dir="ltr">{orderId}</p>
           </div>
-          {orderTotal > 0 ? (
+          {isTestOrder ? (
+            <p className="mb-4 rounded-xl border-2 border-amber-400 bg-amber-50 px-4 py-2 text-sm font-bold text-amber-900">
+              {ar ? 'طلب تجريبي (TEST) — لن يُشحن ولم تُخصم أموال حقيقية.' : 'TEST order — it will not be shipped and no real money was charged.'}
+            </p>
+          ) : null}
+          {paidByCard && orderTotal > 0 ? (
+            <p className="mt-4 text-sm font-semibold text-green-800">
+              {ar ? 'تم تأكيد الدفع بالبطاقة: ' : 'Card payment confirmed: '}
+              <span dir="ltr">{formatPrice(orderTotal, language)}</span>
+            </p>
+          ) : orderTotal > 0 ? (
             <p className="mt-4 text-sm font-semibold text-store-navy">
               {ar ? 'الإجمالي المطلوب عند الاستلام (شامل الشحن): ' : 'Total to pay on delivery (shipping included): '}
               <span dir="ltr">{formatPrice(orderTotal, language)}</span>
@@ -202,8 +221,8 @@ function OrderSuccessContent() {
           <h2 className="mb-4 font-bold text-gray-900">{ar ? 'ماذا بعد؟' : 'What happens next'}</h2>
           <p className="mb-4 text-sm leading-relaxed text-gray-700">
             {ar
-              ? 'نتصل بك على رقم الموبايل الذي أدخلته لتأكيد الطلب، ثم نتفق معك على موعد التوصيل. الدفع نقدًا عند الاستلام.'
-              : 'We call the mobile number you entered to confirm the order, then agree the delivery timing with you. You pay in cash on delivery.'}
+              ? `نتصل بك على رقم الموبايل الذي أدخلته لتأكيد الطلب، ثم نتفق معك على موعد التوصيل. ${paidByCard ? 'تم الدفع بالبطاقة، فلا تدفع شيئًا عند الاستلام.' : 'الدفع نقدًا عند الاستلام.'}`
+              : `We call the mobile number you entered to confirm the order, then agree the delivery timing with you. ${paidByCard ? 'Your card payment is confirmed, so there is nothing to pay on delivery.' : 'You pay in cash on delivery.'}`}
           </p>
           {helpBlock}
         </div>

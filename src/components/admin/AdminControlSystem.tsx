@@ -100,6 +100,15 @@ interface AdminOrder {
   createdAt: string;
   /** Soft-archived (hidden from active lists); records are untouched. */
   archivedAt: string;
+  reference: string;
+  /** Sandbox order: never fulfilled, never counted as revenue. */
+  isTest: boolean;
+  /** Card only: awaiting_payment | paid | failed | expired | cancelled | needs_review (null for COD). */
+  paymentStatus: string;
+  paymentEnvironment: string;
+  paymentReference: string;
+  gatewayOrderId: string;
+  paidAt: string;
 }
 
 interface AdminCustomerProfile {
@@ -142,6 +151,39 @@ const DEAD_STOCK_MIN_ON_HAND = 10;
 const DEAD_STOCK_MAX_UNITS_SOLD = 1;
 
 type OrderIntelFlagKey = 'highValue' | 'risky' | 'repeat' | 'codPending';
+
+/** Counts toward sales/revenue: not cancelled, not TEST, and card orders only once the payment is verified. */
+function countsAsSale(o: AdminOrder): boolean {
+  if (o.status === 'cancelled' || o.isTest) return false;
+  return o.paymentMethod !== 'card' || o.paymentStatus === 'paid';
+}
+
+const PAYMENT_STATUS_LABEL: Record<string, { en: string; ar: string; className: string }> = {
+  awaiting_payment: { en: 'Awaiting payment', ar: 'بانتظار الدفع', className: 'border-amber-200 bg-amber-50 text-amber-800' },
+  paid: { en: 'Paid', ar: 'مدفوع', className: 'border-green-200 bg-green-50 text-green-800' },
+  failed: { en: 'Payment failed', ar: 'فشل الدفع', className: 'border-red-200 bg-red-50 text-red-700' },
+  expired: { en: 'Payment expired', ar: 'انتهت مهلة الدفع', className: 'border-gray-200 bg-gray-50 text-gray-600' },
+  cancelled: { en: 'Payment cancelled', ar: 'أُلغي الدفع', className: 'border-gray-200 bg-gray-50 text-gray-600' },
+  needs_review: { en: 'Paid - needs review', ar: 'مدفوع - يحتاج مراجعة', className: 'border-purple-200 bg-purple-50 text-purple-800' },
+};
+
+function PaymentBadges({ order, ar }: { order: AdminOrder; ar: boolean }) {
+  const card = order.paymentMethod === 'card';
+  const st = card ? PAYMENT_STATUS_LABEL[order.paymentStatus] : null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <span className="inline-flex rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-black text-gray-700">
+        {card ? (ar ? 'بطاقة' : 'Card') : 'COD'}
+      </span>
+      {st && (
+        <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-black ${st.className}`}>{ar ? st.ar : st.en}</span>
+      )}
+      {order.isTest && (
+        <span className="inline-flex rounded-full border-2 border-amber-400 bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-900">TEST</span>
+      )}
+    </span>
+  );
+}
 
 function normalizeOrderPhone(phone: string | undefined): string {
   return (phone ?? '').replace(/\s/g, '');
@@ -621,6 +663,13 @@ function buildOrders(rows: Row[], itemRows: Row[]) {
       status: (asString(row, 'status') || 'pending') as OrderStatus,
       createdAt: asString(row, 'created_at', 'createdAt'),
       archivedAt: asString(row, 'archived_at'),
+      reference: asString(row, 'reference'),
+      isTest: row.is_test === true,
+      paymentStatus: asString(row, 'payment_status'),
+      paymentEnvironment: asString(row, 'payment_environment'),
+      paymentReference: asString(row, 'payment_reference'),
+      gatewayOrderId: asString(row, 'gateway_order_id'),
+      paidAt: asString(row, 'paid_at'),
     };
   });
 }
@@ -1289,9 +1338,13 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     void loadData();
   }, [loadData]);
 
-  const customerProfiles = useMemo(() => deriveCustomerProfiles(orders), [orders]);
+  const customerProfiles = useMemo(() => deriveCustomerProfiles(orders.filter((o) => !o.isTest)), [orders]);
 
-  const productSalesById = useMemo(() => aggregateOrderItemsByProduct(orderItemRows), [orderItemRows]);
+  const productSalesById = useMemo(() => {
+    // TEST and unpaid card orders are not sales.
+    const excluded = new Set(allOrders.filter((o) => o.isTest || (o.paymentMethod === 'card' && o.paymentStatus !== 'paid')).map((o) => o.id));
+    return aggregateOrderItemsByProduct(excluded.size ? orderItemRows.filter((r) => !excluded.has(asString(r, 'order_id', 'orderId'))) : orderItemRows);
+  }, [orderItemRows, allOrders]);
   const bestSellerRows = useMemo(() => deriveBestSellers(products, productSalesById, 5), [products, productSalesById]);
   const slowMoverRows = useMemo(() => deriveSlowMovers(products, productSalesById, 5), [products, productSalesById]);
 
@@ -1370,7 +1423,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     [inventoryBaseProducts],
   );
   // Order value excludes cancelled orders (COD: value is collected on delivery, so this is not cash received).
-  const totalSales = useMemo(() => orders.filter((o) => o.status !== 'cancelled').reduce((sum, order) => sum + Number(order.total || 0), 0), [orders]);
+  const totalSales = useMemo(() => orders.filter(countsAsSale).reduce((sum, order) => sum + Number(order.total || 0), 0), [orders]);
   const pendingOrdersCount = useMemo(() => orders.filter((o) => o.status === 'pending').length, [orders]);
   const shippedOrdersCount = useMemo(() => orders.filter((o) => o.status === 'shipped').length, [orders]);
   const completedOrdersCount = useMemo(() => orders.filter((o) => o.status === 'delivered' || (o.status as string) === 'completed').length, [orders]);
@@ -1381,7 +1434,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     const todayStr = new Date().toDateString();
     return orders.filter((o) => o.createdAt && new Date(o.createdAt).toDateString() === todayStr);
   }, [orders]);
-  const todaySales = useMemo(() => todayOrders.filter((o) => o.status !== 'cancelled').reduce((sum, o) => sum + Number(o.total || 0), 0), [todayOrders]);
+  const todaySales = useMemo(() => todayOrders.filter(countsAsSale).reduce((sum, o) => sum + Number(o.total || 0), 0), [todayOrders]);
 
   const productCategories = useMemo(() => (
     catalogFacetCategories.length > 0
@@ -5087,9 +5140,11 @@ function OrderDetailDrawer({
               </div>
               <p className="pt-1 text-xs text-gray-500">
                 Method: <span className="font-bold text-gray-800">
-                  {order.paymentMethod === 'cod' ? 'Cash on Delivery' : order.paymentMethod === 'online' ? 'Online Payment' : order.paymentMethod}
+                  {order.paymentMethod === 'cod' ? 'Cash on Delivery' : order.paymentMethod === 'card' ? 'Online Card (Geidea)' : order.paymentMethod === 'online' ? 'Online Payment' : order.paymentMethod}
                 </span>
               </p>
+              <div className="pt-1"><PaymentBadges order={order} ar={ar} /></div>
+              {order.paymentMethod === 'card' && <CardPaymentInfo order={order} ar={ar} />}
             </div>
           </div>
 
@@ -5216,7 +5271,7 @@ function OrdersTable({
     const today = new Date().toDateString();
     return orders.filter((o) => o.createdAt && new Date(o.createdAt).toDateString() === today);
   }, [orders]);
-  const revenueToday = useMemo(() => ordersToday.reduce((sum, o) => sum + Number(o.total || 0), 0), [ordersToday]);
+  const revenueToday = useMemo(() => ordersToday.filter(countsAsSale).reduce((sum, o) => sum + Number(o.total || 0), 0), [ordersToday]);
   const pendingOrders = useMemo(() => orders.filter((o) => o.status === 'pending').length, [orders]);
   const cancelRate = useMemo(() => {
     if (orders.length === 0) return 0;
@@ -5405,6 +5460,7 @@ function OrdersTable({
                 <td className="px-4 py-3 text-gray-600">{order.city}</td>
                 <td className="px-4 py-3 font-black text-gray-950" dir="ltr">{formatPrice(order.total, dashLang)}</td>
                 <td className="min-w-0 max-w-[15rem] px-4 py-3 align-top">
+                  <div className="mb-1"><PaymentBadges order={order} ar={ar} /></div>
                   <OrderIntelBadges order={order} allOrders={orders} ar={ar} />
                 </td>
                 <td className="px-4 py-3">
@@ -5523,6 +5579,45 @@ const statusConfig: Record<string, { label: string; labelAr: string; className: 
   completed: { label: 'Completed', labelAr: 'مكتمل',        className: 'border-green-300 bg-green-50 text-green-800' },
   cancelled: { label: 'Cancelled', labelAr: 'ملغي',         className: 'border-red-300 bg-red-50 text-red-800' },
 };
+
+function CardPaymentInfo({ order, ar }: { order: AdminOrder; ar: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  async function verify() {
+    setBusy(true);
+    setNote('');
+    try {
+      const res = await adminApiJson<{ state?: { paymentStatus?: string | null } | null }>('/api/admin/payments/reconcile', {
+        method: 'POST',
+        body: JSON.stringify({ orderId: order.id }),
+      });
+      setNote(`${ar ? 'حالة الدفع من Geidea' : 'Geidea verified status'}: ${res.state?.paymentStatus ?? '-'} ${ar ? '(حدّث الصفحة)' : '(refresh to update)'}`);
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-2 space-y-1 rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs text-gray-700">
+      <p>{ar ? 'البيئة' : 'Environment'}: <b>{(order.paymentEnvironment || '-').toUpperCase()}</b>{order.isTest ? (ar ? ' — طلب تجريبي، لا يُشحن' : ' — test order, do not ship') : ''}</p>
+      {order.reference && <p>{ar ? 'رقم الطلب' : 'Order ref'}: <b dir="ltr">{order.reference}</b></p>}
+      {order.paymentReference && <p>{ar ? 'مرجع الدفع' : 'Merchant ref'}: <b dir="ltr">{order.paymentReference}</b></p>}
+      {order.gatewayOrderId && <p>Geidea order ID: <b dir="ltr" className="break-all">{order.gatewayOrderId}</b></p>}
+      {order.paidAt && <p>{ar ? 'وقت التحقق من الدفع' : 'Payment verified at'}: <b dir="ltr">{new Date(order.paidAt).toLocaleString()}</b></p>}
+      {order.paymentStatus === 'needs_review' && (
+        <p className="font-bold text-purple-800">{ar ? 'تم استلام دفعة لطلب ملغي أو مدفوع مسبقًا — راجع واسترد المبلغ من بوابة Geidea إذا لزم.' : 'Payment received for a cancelled or already-paid order — review and refund in the Geidea portal if needed.'}</p>
+      )}
+      {order.paymentStatus === 'awaiting_payment' && (
+        <p className="font-bold text-amber-800">{ar ? 'لا تشحن قبل تأكيد الدفع.' : 'Do not ship until payment is verified.'}</p>
+      )}
+      <button type="button" disabled={busy} onClick={() => void verify()} className="mt-1 rounded-md border border-gray-300 bg-white px-2 py-1 font-bold disabled:opacity-60">
+        {busy ? '...' : (ar ? 'تحقق من Geidea' : 'Verify with Geidea')}
+      </button>
+      {note && <p className="font-semibold">{note}</p>}
+    </div>
+  );
+}
 
 function OrderStatusBadge({ status, dashLang }: { status: string; dashLang: 'en' | 'ar' }) {
   const config = statusConfig[status] ?? { label: status, labelAr: status, className: 'border-gray-200 bg-gray-50 text-gray-500' };

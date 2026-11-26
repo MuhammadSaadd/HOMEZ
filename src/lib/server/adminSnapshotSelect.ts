@@ -136,6 +136,14 @@ const ORDER_ADMIN_SAFE = [
   'item_count',
   'created_at',
   'archived_at',
+  'reference',
+  'is_test',
+  'payment_provider',
+  'payment_status',
+  'payment_environment',
+  'payment_reference',
+  'gateway_order_id',
+  'paid_at',
 ].join(',');
 
 /** Notes/address minimized in UI — still needed for dashboard intel; no source columns exist on orders table. */

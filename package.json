@@ -14,6 +14,7 @@
     "test:pricing": "tsx tests/pricing-stock-banners.test.ts",
     "test:search-variants": "tsx tests/search-variants.test.ts",
     "test:offers-pricing": "tsx tests/offers-pricing.test.ts",
+    "test:geidea": "tsx tests/geidea-payments.test.ts",
     "test:images": "tsx --tsconfig tests/tsconfig.live.json tests/product-image-processing.test.ts"
   },
   "dependencies": {

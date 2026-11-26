@@ -15,8 +15,10 @@ function contentSecurityPolicy() {
       'https://connect.facebook.net',
       'https://vercel.live',
       'https://va.vercel-scripts.com',
+      // Geidea Checkout V2 hosted payment popup (Egypt).
+      'https://www.merchant.geidea.net',
     ].join(' '),
-    ["style-src", "'self'", "'unsafe-inline'"].join(' '),
+    ["style-src", "'self'", "'unsafe-inline'", 'https://www.merchant.geidea.net'].join(' '),
     ["img-src", "'self'", 'data:', 'blob:', 'https:'].join(' '),
     ["font-src", "'self'", 'data:', 'https:'].join(' '),
     [
@@ -36,8 +38,11 @@ function contentSecurityPolicy() {
       'https://www.googleadservices.com',
       'https://www.facebook.com',
       'https://connect.facebook.net',
+      'https://www.merchant.geidea.net',
+      'https://api.merchant.geidea.net',
     ].join(' '),
-    ["frame-src", "'self'", 'https://www.facebook.com', 'https://td.doubleclick.net', 'https://www.googletagmanager.com'].join(' '),
+    // Card 3-D Secure (issuer ACS pages) can navigate the Geidea frame to bank domains, so frames allow https:.
+    ["frame-src", 'https:', "'self'", 'https://www.facebook.com', 'https://td.doubleclick.net', 'https://www.googletagmanager.com'].join(' '),
     ["frame-ancestors", "'none'"].join(' '),
     ["base-uri", "'self'"].join(' '),
     ["form-action", "'self'"].join(' '),

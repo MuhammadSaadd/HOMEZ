@@ -3,11 +3,13 @@ import type { NextRequest } from 'next/server';
 import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { parseJsonBody, sanitizeApiError } from '@/lib/server/httpJson';
 import { guardRateLimitedApi } from '@/lib/server/rateLimit';
-import { executeTrustedCheckout, type CheckoutLineInput } from '@/lib/server/storeCheckout';
+import { executeTrustedCheckoutDetailed, type CheckoutLineInput } from '@/lib/server/storeCheckout';
 import { revalidateStorefrontCatalog } from '@/lib/server/storefrontCacheInvalidation';
+import { cardAvailabilityFor, paymentTokenFor, startCardPayment, GEIDEA_SCRIPT_URL } from '@/lib/server/geidea';
+import { resolveGeideaConfig } from '@/lib/server/geideaCore';
 
-function isCodOnly(method: unknown): method is 'cod' {
-  return method === 'cod';
+function isSupportedMethod(method: unknown): method is 'cod' | 'card' {
+  return method === 'cod' || method === 'card';
 }
 
 export async function POST(request: NextRequest) {
@@ -58,12 +60,21 @@ export async function POST(request: NextRequest) {
   }
 
   const paymentMethod = body.paymentMethod;
-  if (!isCodOnly(paymentMethod)) {
+  if (!isSupportedMethod(paymentMethod)) {
     return NextResponse.json({ ok: false, error: 'Unsupported payment method.' }, { status: 400 });
+  }
+  // Card: server-side gate (TEST = owner admin session only; LIVE = explicit approval flag). Fails closed.
+  let cardEnvironment: 'test' | 'live' | undefined;
+  if (paymentMethod === 'card') {
+    const availability = await cardAvailabilityFor(request);
+    if (!availability.available || !availability.environment) {
+      return NextResponse.json({ ok: false, code: 'CARD_UNAVAILABLE', error: 'Card payment is not available.' }, { status: 403 });
+    }
+    cardEnvironment = availability.environment;
   }
 
   try {
-    const orderId = await executeTrustedCheckout({
+    const result = await executeTrustedCheckoutDetailed({
       firstName: String(body.firstName ?? ''),
       lastName: String(body.lastName ?? ''),
       phone: String(body.phone ?? ''),
@@ -74,15 +85,41 @@ export async function POST(request: NextRequest) {
       area: body.area != null ? String(body.area) : undefined,
       notes: body.notes != null ? String(body.notes) : undefined,
       paymentMethod,
+      paymentEnvironment: cardEnvironment,
       idempotencyKey: typeof body.idempotencyKey === 'string' ? body.idempotencyKey : '',
       lines,
       expectedSubtotal: typeof body.subtotal === 'number' ? body.subtotal : undefined,
       expectedShipping: typeof body.shippingFee === 'number' ? body.shippingFee : undefined,
       expectedGrandTotal: typeof body.total === 'number' ? body.total : undefined,
     });
+    const orderId = result.orderId;
     // Stock just changed: refresh cached listings so sold-out products stop showing as available.
-    revalidateStorefrontCatalog();
-    return NextResponse.json({ ok: true, orderId });
+    if (!result.isTest && !result.replayed) revalidateStorefrontCatalog();
+    if (result.paymentMethod !== 'card') return NextResponse.json({ ok: true, orderId });
+
+    const { config } = resolveGeideaConfig();
+    const token = paymentTokenFor(orderId);
+    const base = { ok: true, orderId, reference: result.reference, total: result.totalPiastres / 100 };
+    if (!config) {
+      return NextResponse.json({ ...base, payment: { status: 'unavailable', token } }, { status: 503 });
+    }
+    const started = await startCardPayment(orderId, config, { language: body.language === 'ar' ? 'ar' : 'en' });
+    if (started.kind === 'already_paid') {
+      return NextResponse.json({ ...base, payment: { status: 'paid', token, environment: config.environment } });
+    }
+    if (started.kind === 'error') {
+      return NextResponse.json({ ...base, payment: { status: 'error', code: started.code, token, environment: config.environment } }, { status: 502 });
+    }
+    return NextResponse.json({
+      ...base,
+      payment: {
+        status: 'session',
+        sessionId: started.sessionId,
+        environment: started.environment,
+        token,
+        scriptUrl: GEIDEA_SCRIPT_URL,
+      },
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
     const code = e instanceof Error ? e.message : '';
     if (code === 'PHONE_INVALID' || code === 'ORDER_DETAILS_INVALID' || code === 'ORDER_ITEMS_INVALID') {

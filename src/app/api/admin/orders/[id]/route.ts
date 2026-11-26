@@ -44,6 +44,9 @@ export async function PATCH(request: NextRequest, context: Ctx) {
     if (code === 'TRANSITION_NOT_ALLOWED') {
       return NextResponse.json({ ok: false, error: 'That status change is not allowed.' }, { status: 409 });
     }
+    if (code === 'PAYMENT_NOT_VERIFIED') {
+      return NextResponse.json({ ok: false, error: 'Card payment is not verified yet. Only cancelling is allowed.' }, { status: 409 });
+    }
     if (code === 'ORDER_NOT_FOUND') {
       return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 });
     }
