@@ -649,7 +649,6 @@ export default function ProductDetailPage() {
                     <ProductImage
                       src={lineImage}
                       alt={name}
-                      variant="detail"
                       priority
                       className="object-contain transition-transform duration-300 ease-in-out motion-safe:group-hover:scale-[1.2]"
                     />

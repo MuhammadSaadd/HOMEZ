@@ -26,15 +26,18 @@ function cap(srcSet: string | undefined, maxW: number) {
 /** Art-directed banner image: dedicated mobile artwork when provided, otherwise the desktop artwork uncropped. */
 function BannerPicture({ banner, alt, priority }: { banner: PublicBanner; alt: string; priority: boolean }) {
   const optimize = isOptimizableImageUrl(banner.desktop_image);
-  const common = { alt, sizes: '100vw', quality: 70, unoptimized: !optimize, loading: priority ? undefined : ('lazy' as const) };
+  // Banners are stored as sized WebP (desktop <=2400 px, mobile <=1200 px), so they are served as uploaded: zero Vercel
+  // image transformations, and the mobile art keeps its full 1080+ px detail (prices stay sharp).
+  const common = { alt, sizes: '100vw', quality: 70, unoptimized: true, loading: priority ? undefined : ('lazy' as const) };
   const desktop = getImageProps({ ...common, src: banner.desktop_image, width: 2400, height: 900 }).props;
   // Mobile art is composed at 1080 x 1420 with the small price text pixel-for-pixel from the originals: serve it up to
   // 1080 px (a 3x phone shows the hero ~358 css px wide) at higher quality, so prices are never upscaled or blurred.
   const mobile = banner.mobile_image
     ? getImageProps({ ...common, quality: 88, src: banner.mobile_image, width: 1080, height: 1420 }).props
     : null;
-  const mobileSet = cap(mobile?.srcSet, 1080);
-  const desktopSet = cap(desktop.srcSet, 1920);
+  // Unoptimized images have no srcset: fall back to the single stored file.
+  const mobileSet = cap(mobile?.srcSet, 1080) || mobile?.src;
+  const desktopSet = cap(desktop.srcSet, 1920) || desktop.src;
   if (priority && optimize) {
     if (mobile && mobileSet) preload(mobile.src, { as: 'image', imageSrcSet: mobileSet, imageSizes: '100vw', media: '(max-width: 767px)', fetchPriority: 'high' });
     if (desktopSet) preload(desktop.src, { as: 'image', imageSrcSet: desktopSet, imageSizes: '100vw', media: mobile ? '(min-width: 768px)' : undefined, fetchPriority: 'high' });

@@ -5,23 +5,9 @@ import { useState } from 'react';
 import SafeImage, { BrandedPlaceholder } from '@/components/ui/SafeImage';
 import { isOptimizableImageUrl } from '@/lib/imageHosts';
 
-/**
- * Fixed optimizer widths. Each stored image is transformed at most once per variant and every device and page reuses the
- * same cached file: 'card' (640 px) covers grid cards, cart/checkout/gallery thumbnails at 3x on phones; 'detail'
- * (1080 px) is the product page's main image. Both widths must stay in next.config.js deviceSizes.
- * (A responsive srcset produced up to 7 widths per image, each a separate billable Vercel image transformation.)
- */
-export const PRODUCT_IMAGE_WIDTHS = { card: 640, detail: 1080 } as const;
-const PRODUCT_IMAGE_QUALITY = 75;
-
-export function productImageUrl(src: string, variant: keyof typeof PRODUCT_IMAGE_WIDTHS = 'card'): string {
-  return `/_next/image?url=${encodeURIComponent(src)}&w=${PRODUCT_IMAGE_WIDTHS[variant]}&q=${PRODUCT_IMAGE_QUALITY}`;
-}
-
 interface ProductImageProps {
   src?: string | null;
   alt: string;
-  variant?: keyof typeof PRODUCT_IMAGE_WIDTHS;
   /** Above-the-fold image: preloaded, never lazy. Use for at most one or two images per page. */
   priority?: boolean;
   loading?: 'eager' | 'lazy';
@@ -31,10 +17,11 @@ interface ProductImageProps {
 
 /**
  * Responsive product image. Fills its (relative, explicitly sized) parent, so it cannot cause layout
- * shift. Storage-hosted images go through the Next.js optimizer at one fixed width per variant (see above); other URLs
- * fall back to a plain lazy image, and failures show the branded placeholder.
+ * shift. Storage images are served as uploaded: the upload route already converts them to WebP of at most 1600 px
+ * (median ~37 KB), so they never go through Vercel's image optimizer (Hobby quota exhausted on 2026-12-02 → HTTP 402).
+ * Other URLs fall back to a plain lazy image, and failures show the branded placeholder.
  */
-export default function ProductImage({ src, alt, variant = 'card', priority = false, loading = 'lazy', className = '', onLoad }: ProductImageProps) {
+export default function ProductImage({ src, alt, priority = false, loading = 'lazy', className = '', onLoad }: ProductImageProps) {
   const [failed, setFailed] = useState(false);
   const url = src?.trim() ?? '';
 
@@ -48,7 +35,7 @@ export default function ProductImage({ src, alt, variant = 'card', priority = fa
 
   return (
     <Image
-      src={productImageUrl(url, variant)}
+      src={url}
       alt={alt}
       fill
       unoptimized

@@ -70,6 +70,9 @@ function imageRemotePatterns() {
 
 const nextConfig = {
   images: {
+    // Every stored image is already WebP sized at upload (products <=1600 px, banners <=2400/1200 px), so next/image
+    // serves the files as-is: zero Vercel image transformations (the Hobby quota was exhausted -> HTTP 402).
+    unoptimized: true,
     remotePatterns: imageRemotePatterns(),
     formats: ['image/webp'],
     // Fewer distinct widths = fewer billable image transformations (Vercel Hobby quota); covers phone to 1920px desktop.
