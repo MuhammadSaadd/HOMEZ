@@ -649,7 +649,7 @@ export default function ProductDetailPage() {
                     <ProductImage
                       src={lineImage}
                       alt={name}
-                      sizes="(min-width: 768px) 50vw, 100vw"
+                      variant="detail"
                       priority
                       className="object-contain transition-transform duration-300 ease-in-out motion-safe:group-hover:scale-[1.2]"
                     />
@@ -707,7 +707,7 @@ export default function ProductDetailPage() {
                         aria-label={language === 'ar' ? `صورة ${i + 1}` : `Image ${i + 1}`}
                       >
                         <div className="absolute inset-1">
-                          <ProductImage src={url} alt="" sizes="56px" className="object-contain" />
+                          <ProductImage src={url} alt="" className="object-contain" />
                         </div>
                       </button>
                     ))}

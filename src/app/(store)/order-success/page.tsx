@@ -14,7 +14,7 @@ const LAST_PURCHASE_KEY = 'imzone_last_purchase';
 const ORDER_ID_PATTERN = /^[A-Za-z0-9_-]{4,64}$/;
 
 type PurchaseItem = { id?: string; sku?: string; name?: string; category?: string; price?: number; quantity?: number };
-type PurchaseRecord = { orderId: string; value: number; shipping?: number; items: PurchaseItem[]; card: boolean; test: boolean };
+type PurchaseRecord = { orderId: string; value: number; shipping?: number; items: PurchaseItem[]; card: boolean; test: boolean; noTrack: boolean };
 
 /** Orders already reported, kept in localStorage so reloads, back/forward and other tabs never resend. */
 const TRACKED_KEY = 'hx_purchases_tracked';
@@ -51,7 +51,7 @@ function readMatchingPurchase(orderParam: string): PurchaseRecord | null {
   try {
     const raw = window.sessionStorage.getItem(LAST_PURCHASE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { orderId?: unknown; value?: unknown; shipping?: unknown; items?: unknown; paymentMethod?: unknown; paid?: unknown; test?: unknown };
+    const parsed = JSON.parse(raw) as { orderId?: unknown; value?: unknown; shipping?: unknown; items?: unknown; paymentMethod?: unknown; paid?: unknown; test?: unknown; noTrack?: unknown };
     if (typeof parsed.orderId !== 'string' || parsed.orderId !== orderParam) return null;
     return {
       orderId: parsed.orderId,
@@ -61,6 +61,7 @@ function readMatchingPurchase(orderParam: string): PurchaseRecord | null {
       // Card records are written only after the server verified the payment with Geidea.
       card: parsed.paymentMethod === 'card' && parsed.paid === true,
       test: parsed.test === true,
+      noTrack: parsed.test === true || parsed.noTrack === true,
     };
   } catch {
     return null;
@@ -100,8 +101,8 @@ function OrderSuccessContent() {
     setIsTestOrder(record.test);
     setState('confirmed');
 
-    // Sandbox (TEST) payments never reach GA4 / Meta revenue or conversions.
-    if (record.test) return;
+    // Sandbox (TEST) payments and the owner's staged LIVE test never reach GA4 / Meta revenue or conversions.
+    if (record.noTrack) return;
     if (alreadyTracked(record.orderId)) return;
     // Mark first: a crash or fast reload after sending must not produce a second purchase.
     markTracked(record.orderId);

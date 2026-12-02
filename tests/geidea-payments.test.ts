@@ -9,6 +9,7 @@ import {
   formatAmount,
   geideaTimestamp,
   GEIDEA_LIVE_APPROVAL_VALUE,
+  GEIDEA_LIVE_OWNER_TEST_VALUE,
   interpretOrderLookup,
   merchantReferenceFor,
   orderPaymentToken,
@@ -35,6 +36,13 @@ eq(resolveGeideaConfig({ GEIDEA_MODE: 'live', GEIDEA_LIVE_APPROVED: GEIDEA_LIVE_
 eq(resolveGeideaConfig({ GEIDEA_MODE: 'live', GEIDEA_LIVE_APPROVED: GEIDEA_LIVE_APPROVAL_VALUE, ...testCreds, GEIDEA_LIVE_PUBLIC_KEY: 'pk_test', GEIDEA_LIVE_API_PASSWORD: 'x' }).reason,
   'LIVE_USES_TEST_CREDENTIALS', 'test creds can never be used for live');
 eq(resolveGeideaConfig({ GEIDEA_MODE: 'live', GEIDEA_LIVE_APPROVED: GEIDEA_LIVE_APPROVAL_VALUE, ...liveCreds }).config?.environment, 'live', 'live when fully approved');
+eq(resolveGeideaConfig({ GEIDEA_MODE: 'live', GEIDEA_LIVE_APPROVED: GEIDEA_LIVE_APPROVAL_VALUE, ...liveCreds }).config?.audience, 'public', 'approved live is public');
+eq(resolveGeideaConfig({ GEIDEA_MODE: 'live', GEIDEA_LIVE_APPROVED: GEIDEA_LIVE_OWNER_TEST_VALUE, ...liveCreds }).config?.audience, 'owner', 'staged live test is owner-only');
+eq(resolveGeideaConfig({ GEIDEA_MODE: 'live', GEIDEA_LIVE_APPROVED: GEIDEA_LIVE_OWNER_TEST_VALUE, ...liveCreds }).config?.publicKey, 'pk_live', 'staged live test uses live creds');
+eq(resolveGeideaConfig({ GEIDEA_MODE: 'live', GEIDEA_LIVE_APPROVED: GEIDEA_LIVE_OWNER_TEST_VALUE, ...testCreds, GEIDEA_LIVE_PUBLIC_KEY: 'pk_live', GEIDEA_LIVE_API_PASSWORD: 'pw_test' }).reason,
+  'LIVE_USES_TEST_CREDENTIALS', 'test password can never be used for live');
+eq(resolveGeideaConfig({ GEIDEA_MODE: 'test', ...testCreds }).config?.audience, 'owner', 'test is always owner-only');
+eq(resolveGeideaConfig({ GEIDEA_MODE: 'test', ...testCreds, GEIDEA_LIVE_APPROVED: GEIDEA_LIVE_APPROVAL_VALUE, ...liveCreds }).config?.audience, 'owner', 'live approval never opens test mode to the public');
 eq(resolveGeideaConfig({ GEIDEA_MODE: 'test', ...testCreds, GEIDEA_API_BASE: 'https://evil.example.com' }).reason, 'API_BASE_INVALID', 'gateway host pinned to geidea.net');
 eq(resolveGeideaConfig({ GEIDEA_MODE: 'test', ...testCreds, GEIDEA_CALLBACK_URL: 'http://x.test/cb' }).reason, 'CALLBACK_URL_NOT_HTTPS', 'callback must be https');
 eq(resolveGeideaConfig({ GEIDEA_MODE: 'test', ...testCreds }).config?.callbackUrl, 'https://www.homex-eg.com/api/payments/geidea/callback', 'default callback');

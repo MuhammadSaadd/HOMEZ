@@ -30,22 +30,26 @@ const EXPIRY_GRACE_MS = 5 * 60_000;
 /** Minimum gap between gateway lookups for the same attempt (bounds function + API usage). */
 const LOOKUP_THROTTLE_MS = 4_000;
 
-export type CardAvailability = { available: boolean; environment: GeideaEnvironment | null; reason: string };
+export type CardStage = 'test' | 'live_owner_test' | 'live';
+export type CardAvailability = { available: boolean; environment: GeideaEnvironment | null; stage: CardStage | null; reason: string };
 
 /**
- * Whether this request may pay by card. TEST (sandbox) is restricted to an active owner admin session
- * (server-side check of the signed admin cookie + staff_profiles). LIVE needs the explicit approval flag.
+ * Whether this request may pay by card. TEST (sandbox) and the staged LIVE owner test are restricted to an active
+ * owner admin session (server-side check of the signed admin cookie + staff_profiles). Public LIVE needs
+ * GEIDEA_LIVE_APPROVED=approved-by-owner.
  */
 export async function cardAvailabilityFor(request: NextRequest | Request): Promise<CardAvailability> {
-  if (process.env.NEXT_PUBLIC_ORDERING_ENABLED !== 'true') return { available: false, environment: null, reason: 'ORDERING_CLOSED' };
+  const off = (reason: string): CardAvailability => ({ available: false, environment: null, stage: null, reason });
+  if (process.env.NEXT_PUBLIC_ORDERING_ENABLED !== 'true') return off('ORDERING_CLOSED');
   const { config, reason } = resolveGeideaConfig();
-  if (!config) return { available: false, environment: null, reason };
-  if (config.environment === 'test') {
+  if (!config) return off(reason);
+  if (config.audience === 'owner') {
     const uid = readAdminSessionUid(readAdminCookieToken(request));
     const staff = uid ? await lookupActiveStaff(uid) : null;
-    if (!staff || staff.role !== 'owner') return { available: false, environment: null, reason: 'SANDBOX_OWNER_ONLY' };
+    if (!staff || staff.role !== 'owner') return off(config.environment === 'test' ? 'SANDBOX_OWNER_ONLY' : 'LIVE_OWNER_TEST_ONLY');
   }
-  return { available: true, environment: config.environment, reason: 'OK' };
+  const stage: CardStage = config.environment === 'test' ? 'test' : config.audience === 'owner' ? 'live_owner_test' : 'live';
+  return { available: true, environment: config.environment, stage, reason: 'OK' };
 }
 
 function tokenSecret(): string {

@@ -13,6 +13,8 @@ export type GeideaConfig = {
   apiPassword: string;
   apiBase: string;
   callbackUrl: string;
+  /** Who may pay: 'owner' = active owner admin session only (TEST, or LIVE staged test); 'public' = every customer. */
+  audience: 'owner' | 'public';
 };
 
 /** Egypt host (docs: "Egypt Environment: https://api.merchant.geidea.net/"); TEST vs LIVE is set by the credentials. */
@@ -20,8 +22,10 @@ export const GEIDEA_EGYPT_API_BASE = 'https://api.merchant.geidea.net';
 export const GEIDEA_EGYPT_HPP_SCRIPT = 'https://www.merchant.geidea.net/hpp/geideaCheckout.min.js';
 export const GEIDEA_CURRENCY = 'EGP';
 const DEFAULT_CALLBACK_URL = 'https://www.homex-eg.com/api/payments/geidea/callback';
-/** Exact value required in GEIDEA_LIVE_APPROVED before LIVE card payments can start. */
+/** Exact value in GEIDEA_LIVE_APPROVED that opens LIVE card payments to every customer. */
 export const GEIDEA_LIVE_APPROVAL_VALUE = 'approved-by-owner';
+/** Staged step: LIVE credentials (real money) but card payment shown ONLY to an owner admin session. */
+export const GEIDEA_LIVE_OWNER_TEST_VALUE = 'owner-test-only';
 
 type Env = Record<string, string | undefined>;
 
@@ -31,8 +35,9 @@ const clean = (v: string | undefined) => (v ?? '').trim();
  * Fail-closed mode resolution.
  * - GEIDEA_MODE unset/anything else → card payments OFF.
  * - GEIDEA_MODE=test → sandbox, TEST credentials only (and only for authorised staff, enforced by callers).
- * - GEIDEA_MODE=live → only when GEIDEA_LIVE_APPROVED has the exact approval value, LIVE credentials exist and
- *   they are not the TEST credentials. Credentials alone never enable LIVE.
+ * - GEIDEA_MODE=live → only with LIVE credentials that are not the TEST credentials, and GEIDEA_LIVE_APPROVED set to
+ *   'owner-test-only' (real-money test, owner admin session only) or 'approved-by-owner' (all customers).
+ *   Credentials alone never enable LIVE.
  */
 export function resolveGeideaConfig(env: Env = process.env): { config: GeideaConfig | null; reason: string } {
   const mode = clean(env.GEIDEA_MODE).toLowerCase();
@@ -45,15 +50,17 @@ export function resolveGeideaConfig(env: Env = process.env): { config: GeideaCon
     const publicKey = clean(env.GEIDEA_TEST_PUBLIC_KEY);
     const apiPassword = clean(env.GEIDEA_TEST_API_PASSWORD);
     if (!publicKey || !apiPassword) return { config: null, reason: 'TEST_CREDENTIALS_MISSING' };
-    return { config: { environment: 'test', publicKey, apiPassword, apiBase, callbackUrl }, reason: 'OK' };
+    return { config: { environment: 'test', publicKey, apiPassword, apiBase, callbackUrl, audience: 'owner' }, reason: 'OK' };
   }
   if (mode === 'live') {
-    if (clean(env.GEIDEA_LIVE_APPROVED) !== GEIDEA_LIVE_APPROVAL_VALUE) return { config: null, reason: 'LIVE_NOT_APPROVED' };
+    const approval = clean(env.GEIDEA_LIVE_APPROVED);
+    if (approval !== GEIDEA_LIVE_APPROVAL_VALUE && approval !== GEIDEA_LIVE_OWNER_TEST_VALUE) return { config: null, reason: 'LIVE_NOT_APPROVED' };
     const publicKey = clean(env.GEIDEA_LIVE_PUBLIC_KEY);
     const apiPassword = clean(env.GEIDEA_LIVE_API_PASSWORD);
     if (!publicKey || !apiPassword) return { config: null, reason: 'LIVE_CREDENTIALS_MISSING' };
-    if (publicKey === clean(env.GEIDEA_TEST_PUBLIC_KEY)) return { config: null, reason: 'LIVE_USES_TEST_CREDENTIALS' };
-    return { config: { environment: 'live', publicKey, apiPassword, apiBase, callbackUrl }, reason: 'OK' };
+    if (publicKey === clean(env.GEIDEA_TEST_PUBLIC_KEY) || apiPassword === clean(env.GEIDEA_TEST_API_PASSWORD)) return { config: null, reason: 'LIVE_USES_TEST_CREDENTIALS' };
+    const audience = approval === GEIDEA_LIVE_APPROVAL_VALUE ? 'public' : 'owner';
+    return { config: { environment: 'live', publicKey, apiPassword, apiBase, callbackUrl, audience }, reason: 'OK' };
   }
   return { config: null, reason: 'OFF' };
 }
@@ -66,7 +73,7 @@ export function credentialsFor(environment: GeideaEnvironment, env: Env = proces
   const publicKey = clean(environment === 'test' ? env.GEIDEA_TEST_PUBLIC_KEY : env.GEIDEA_LIVE_PUBLIC_KEY);
   const apiPassword = clean(environment === 'test' ? env.GEIDEA_TEST_API_PASSWORD : env.GEIDEA_LIVE_API_PASSWORD);
   if (!publicKey || !apiPassword) return null;
-  return { environment, publicKey, apiPassword, apiBase, callbackUrl };
+  return { environment, publicKey, apiPassword, apiBase, callbackUrl, audience: 'owner' };
 }
 
 export function basicAuthHeader(cfg: Pick<GeideaConfig, 'publicKey' | 'apiPassword'>): string {

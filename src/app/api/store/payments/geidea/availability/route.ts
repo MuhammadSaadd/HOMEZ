@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
       ok: true,
       card: a.available,
       environment: a.available ? a.environment : null,
+      stage: a.available ? a.stage : null,
       // Setup diagnostics (e.g. TEST_CREDENTIALS_MISSING) only for a signed-in admin session.
       ...(readAdminSessionUid(readAdminCookieToken(request)) ? { reason: a.reason } : {}),
     },

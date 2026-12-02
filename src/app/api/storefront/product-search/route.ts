@@ -314,7 +314,9 @@ export async function GET(request: NextRequest) {
       closestMatches: total > 0 && total < 6,
     },
     {
-      headers: { 'Cache-Control': 'private, max-age=0, must-revalidate' },
+      // Public, sanitized catalogue data (anon client, no user input beyond the query): let the CDN serve repeat
+      // searches for a minute instead of re-running the function and its 2-4 Supabase queries.
+      headers: { 'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=300' },
     },
   );
 }

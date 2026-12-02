@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import ProductImage from '@/components/ui/ProductImage';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
@@ -229,7 +229,7 @@ export default function Header() {
                         <Link key={product.id} href={`/products/${product.id}`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium hover:bg-ivory-50">
                           <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border border-store-divider bg-ivory-50">
                             {(product.imageUrl ?? (product as unknown as { image?: string }).image) ? (
-                              <Image src={product.imageUrl ?? (product as unknown as { image?: string }).image ?? ''} alt="" fill className="object-contain p-1" sizes="36px" unoptimized loading="lazy" />
+                              <ProductImage src={product.imageUrl ?? (product as unknown as { image?: string }).image ?? ''} alt="" className="object-contain p-1" />
                             ) : (
                               <div className="h-full w-full skeleton-shimmer" />
                             )}

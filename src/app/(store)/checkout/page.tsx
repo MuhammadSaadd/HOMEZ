@@ -58,6 +58,8 @@ function CheckoutPageInner() {
   const [errors, setErrors] = useState<Partial<typeof form>>({});
   /** Card payment (Geidea) is offered only when the server says so (TEST: owner admin session only). */
   const [cardEnv, setCardEnv] = useState<'test' | 'live' | null>(null);
+  /** 'live_owner_test' = real-money LIVE test visible only to the owner (excluded from ad conversions). */
+  const [cardStage, setCardStage] = useState<'test' | 'live_owner_test' | 'live' | null>(null);
   const [payMethod, setPayMethod] = useState<'cod' | 'card'>('cod');
   const [payPhase, setPayPhase] = useState<PayPhase>('idle');
   const cardOrderRef = useRef<CardOrder | null>(null);
@@ -90,7 +92,10 @@ function CheckoutPageInner() {
     fetch('/api/store/payments/geidea/availability', { credentials: 'include', cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (active && d?.card === true && (d.environment === 'test' || d.environment === 'live')) setCardEnv(d.environment);
+        if (active && d?.card === true && (d.environment === 'test' || d.environment === 'live')) {
+          setCardEnv(d.environment);
+          setCardStage(d.stage === 'test' || d.stage === 'live_owner_test' || d.stage === 'live' ? d.stage : null);
+        }
       })
       .catch(() => { /* COD only */ });
     return () => {
@@ -144,7 +149,9 @@ function CheckoutPageInner() {
 
   function finishCardOrder(order: CardOrder, isTest: boolean) {
     try {
-      window.sessionStorage.setItem('imzone_last_purchase', JSON.stringify({ ...order.purchase, paymentMethod: 'card', paid: true, test: isTest }));
+      window.sessionStorage.setItem('imzone_last_purchase', JSON.stringify({ ...order.purchase, paymentMethod: 'card', paid: true, test: isTest,
+        // Owner's staged real-money LIVE test: a real order, but never an advertising/GA4 conversion.
+        noTrack: isTest || cardStage === 'live_owner_test' }));
     } catch {
       /* storage blocked */
     }
@@ -565,6 +572,16 @@ function CheckoutPageInner() {
                     </span>
                   </div>
                 )}
+                {cardStage === 'live_owner_test' && (
+                  <div className="mb-4 flex gap-2 rounded-xl border-2 border-red-400 bg-red-50 px-3 py-2.5 text-sm font-bold text-red-900" role="note">
+                    <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden />
+                    <span>
+                      {ar
+                        ? 'دفع LIVE حقيقي — ظاهر للمالك فقط (اختبار تفعيل). سيتم خصم مبلغ حقيقي من البطاقة. العملاء لا يرون هذا الخيار بعد.'
+                        : 'LIVE payment, real money — visible to the owner only (activation test). Your card will really be charged. Customers do not see this option yet.'}
+                    </span>
+                  </div>
+                )}
                 <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={ar ? 'طريقة الدفع' : 'Payment method'}>
                   <PayOption
                     selected={payMethod === 'cod'}
@@ -818,7 +835,7 @@ function LineItemThumb({ product, alt }: { product: Product; alt: string }) {
     <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-100 bg-white">
       {product.imageUrl && !failed ? (
         <div className="absolute inset-2">
-          <ProductImage src={product.imageUrl} alt={alt} sizes="64px" className="object-contain" />
+          <ProductImage src={product.imageUrl} alt={alt} className="object-contain" />
         </div>
       ) : (
         <RetailIcon name={product.icon} size={25} className="text-gray-400" />

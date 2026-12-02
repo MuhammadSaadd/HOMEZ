@@ -213,7 +213,7 @@ export function JustAdded({ section, products }: Props) {
               <li key={p.id}>
                 <Link href={`/products/${p.id}`} className="flex h-full items-center gap-3 rounded-xl border border-store-divider bg-white p-3 transition-colors hover:border-store-navy/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-store-navy">
                   <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-white">
-                    <ProductImage src={imageOf(p)} alt={name} sizes="80px" className="object-contain" />
+                    <ProductImage src={imageOf(p)} alt={name} className="object-contain" />
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[11px] font-semibold uppercase tracking-wide text-homex-terracotta-ink">{p.brand}</span>

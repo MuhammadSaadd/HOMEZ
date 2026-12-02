@@ -26,7 +26,6 @@ interface ProductCardProps {
 }
 
 
-const CARD_IMAGE_SIZES = '(min-width: 1280px) 18vw, (min-width: 768px) 30vw, 50vw';
 
 function CardImage({
   product,
@@ -62,7 +61,6 @@ function CardImage({
             <ProductImage
               src={product.imageUrl}
               alt={alt}
-              sizes={CARD_IMAGE_SIZES}
               priority={imagePriority}
               loading={imageLoading ?? 'lazy'}
               className={`object-contain transition-opacity duration-300 ease-in-out ${secondLoaded ? 'group-hover:opacity-0' : ''}`}
@@ -71,7 +69,6 @@ function CardImage({
               <ProductImage
                 src={second}
                 alt=""
-                sizes={CARD_IMAGE_SIZES}
                 loading="lazy"
                 onLoad={() => setSecondLoaded(true)}
                 className={`object-contain opacity-0 transition-opacity duration-300 ease-in-out ${secondLoaded ? 'group-hover:opacity-100' : ''}`}

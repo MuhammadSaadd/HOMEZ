@@ -163,7 +163,7 @@ function CartThumb({ product, alt }: { product: Product; alt: string }) {
     <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
       {product.imageUrl && !failed ? (
         <div className="absolute inset-2">
-          <ProductImage src={product.imageUrl} alt={alt} sizes="80px" className="object-contain" />
+          <ProductImage src={product.imageUrl} alt={alt} className="object-contain" />
         </div>
       ) : (
         <RetailIcon name={product.icon} size={32} className="text-gray-600" />
