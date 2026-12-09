@@ -1,6 +1,6 @@
-// Local-only checks for order archive permissions and the analytics endpoint. Never modifies a real order:
+// Local-only checks for order archive permissions. Never modifies a real order:
 // the owner archive call targets a random (non-existent) order ID; archive semantics are covered by tests/db.
-//   BASE=http://localhost:3131 npx tsx --env-file=.env.local tests/live/live-archive-analytics.mjs
+//   BASE=http://localhost:3131 npx tsx --env-file=.env.local tests/live/live-archive.mjs
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import * as adminAuth from '../../src/lib/adminAuth';
@@ -34,16 +34,7 @@ ok((await call(o, 'POST', `/api/admin/orders/${randomUUID()}`, { archived: 'yes'
 if (mod) {
   const m = cookieFor(mod);
   ok((await call(m, 'POST', `/api/admin/orders/${randomUUID()}`, { archived: true })).status === 403, 'moderator archive forbidden (403)');
-  const ma = await call(m, 'GET', '/api/admin/analytics?range=7d');
-  const caps = (await sb.from('staff_permissions').select('capability').eq('user_id', mod)).data?.map((r) => r.capability) ?? [];
-  ok(caps.includes('orders.read') ? ma.status === 200 : ma.status === 403, `moderator analytics follows orders.read (${ma.status})`);
 } else console.log('SKIP no active moderator');
-ok((await call('', 'GET', '/api/admin/analytics?range=7d')).status === 401, 'anonymous analytics rejected');
-for (const range of ['today', '7d', '30d']) {
-  const r = await call(o, 'GET', `/api/admin/analytics?range=${range}`);
-  ok(r.status === 200 && r.json?.ok && Array.isArray(r.json.orders?.daily) && r.json.orders.daily.length === { today: 1, '7d': 7, '30d': 30 }[range], `analytics ${range}: ${r.json?.orders?.orders} orders, ga4 connected=${r.json?.ga4?.connected} ${JSON.stringify(r.json?.ga4?.missing ?? r.json?.ga4?.error ?? '')}`);
-}
-ok((await call(o, 'GET', '/api/admin/analytics?range=1y')).status === 400, 'bad range rejected');
 const after = (await sb.from('orders').select('id,status,total,archived_at').order('created_at')).data;
 ok(JSON.stringify(before) === JSON.stringify(after), 'live orders unchanged by tests');
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, Archive, ArchiveRestore, BarChart3, Bell, Boxes, CheckCircle, Clock, ExternalLink, Eye, EyeOff, LayoutDashboard, LogOut, Menu, Package, Pencil, Plus, Search, Settings, ShoppingCart, Star, Tag, Trash2, TrendingUp, Upload, Users, X } from 'lucide-react';
+import { AlertTriangle, Archive, ArchiveRestore, Bell, Boxes, CheckCircle, Clock, ExternalLink, Eye, EyeOff, LayoutDashboard, LogOut, Menu, Package, Pencil, Plus, Search, Settings, ShoppingCart, Star, Tag, Trash2, TrendingUp, Upload, Users, X } from 'lucide-react';
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Category, Product } from '@/types';
 import ProductVisual from '@/components/ui/ProductVisual';
@@ -17,7 +17,6 @@ import CatalogQualitySection from '@/components/admin/CatalogQualitySection';
 import AdminBundlesPanel from '@/components/admin/AdminBundlesPanel';
 import dynamic from 'next/dynamic';
 
-const AdminAnalyticsPanel = dynamic(() => import('@/components/admin/AdminAnalyticsPanel'), { ssr: false });
 import { normalizeCategory, normalizeProduct } from '@/lib/storefront';
 import { formatPrice } from '@/lib/format';
 import { safeHref } from '@/lib/urlSafety';
@@ -55,7 +54,7 @@ type AdminCatalogStatusFilter =
   | 'missing_price'
   | 'archived_hidden';
 
-type Section = 'Dashboard' | 'Analytics' | 'Orders' | 'Products' | 'Import' | 'Categories' | 'Bundles' | 'Inventory' | 'Customers' | 'Contacts' | 'Offers' | 'Static Price Comparisons' | 'Reviews' | 'Homepage' | 'Settings';
+type Section = 'Dashboard' | 'Orders' | 'Products' | 'Import' | 'Categories' | 'Bundles' | 'Inventory' | 'Customers' | 'Contacts' | 'Offers' | 'Static Price Comparisons' | 'Reviews' | 'Homepage' | 'Settings';
 
 /** Dev-only and preview-only sections fall back to the dashboard when their flag is off. */
 function allowedSection(section: Section): Section {
@@ -545,7 +544,6 @@ interface CmsSectionDraft {
 
 const navItems: { label: Section; labelAr: string; display?: string; icon: typeof LayoutDashboard }[] = [
   { label: 'Dashboard', labelAr: 'لوحة التحكم', icon: LayoutDashboard },
-  { label: 'Analytics', labelAr: 'التحليلات', icon: BarChart3 },
   { label: 'Orders', labelAr: 'الطلبات', icon: ShoppingCart },
   { label: 'Products', labelAr: 'المنتجات', icon: Package },
   { label: 'Import', labelAr: 'استيراد', icon: Upload },
@@ -2777,7 +2775,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       </div>
       <nav className="flex-1 overflow-y-auto p-3">
         {([
-          { group: adminUiLanguage === 'ar' ? 'لوحة التحكم' : 'Dashboard', items: navItems.filter((item) => item.label === 'Dashboard' || item.label === 'Analytics') },
+          { group: adminUiLanguage === 'ar' ? 'لوحة التحكم' : 'Dashboard', items: navItems.filter((item) => item.label === 'Dashboard') },
           { group: adminUiLanguage === 'ar' ? 'الكتالوج' : 'Catalog', items: navItems.filter((item) => (SHOW_DEV_IMPORT_META && item.label === 'Import') || ['Products', 'Categories', 'Inventory', 'Bundles', 'Reviews'].includes(item.label)) },
           { group: adminUiLanguage === 'ar' ? 'التسعير' : 'Pricing', items: navItems.filter((item) => item.label === 'Offers') },
           { group: adminUiLanguage === 'ar' ? 'الطلبات' : 'Orders', items: navItems.filter((item) => ['Orders', 'Customers', 'Contacts'].includes(item.label)) },
@@ -3203,12 +3201,6 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                     onArchive={staffRole === 'owner' ? handleOrderArchive : undefined}
                     dashLang={dashLang}
                   />
-                </ControlPanel>
-              )}
-
-              {active === 'Analytics' && (
-                <ControlPanel title={adminUiLanguage === 'ar' ? 'التحليلات' : 'Analytics'}>
-                  <AdminAnalyticsPanel dashLang={dashLang} />
                 </ControlPanel>
               )}
 

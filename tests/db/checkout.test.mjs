@@ -1,5 +1,5 @@
 // Real-Postgres checkout/RLS/concurrency tests. Run: node tests/db/checkout.test.mjs
-// Requires `embedded-postgres` and `pg` resolvable (see tests/db/README.md).
+// Requires `embedded-postgres` and `pg` resolvable (see DEVELOPER_HANDOVER.md section 4).
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 import fs from 'node:fs';

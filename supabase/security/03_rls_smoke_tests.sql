@@ -1,5 +1,5 @@
 -- IM ZONE RLS smoke tests
--- READ ONLY. Run after applying RLS. Also run the app QA commands in ADMIN.md.
+-- READ ONLY. Run after applying RLS. Also run the app QA commands in DEVELOPER_HANDOVER.md.
 
 select count(*) as storefront_visible_products
 from public.products
