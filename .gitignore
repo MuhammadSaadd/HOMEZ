@@ -6,15 +6,11 @@
 node_modules/
 supabase/.temp/
 
-# local tooling / AI working folders (archived outside the repo)
-.claude/
-.codex/
-graphify-out/
+# local working folders (kept outside the repo)
 homeX_Final_Images/
 catalog/final-images/
 tsconfig.tsbuildinfo
 supabase/.temp/
 
 homex final/
-homeX_Client_Sources_For_Claude/
 client_sources/
