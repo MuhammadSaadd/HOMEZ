@@ -92,7 +92,13 @@ export interface ProductVariant {
   id: string;
   productId: string;
   variantName: string;
+  variantNameAr?: string;
   color?: string;
+  colorAr?: string;
+  sku?: string;
+  /** This color's own gallery (public URLs); empty = use the product gallery. */
+  images?: string[];
+  sortOrder?: number;
   size?: string;
   capacity?: string;
   price?: number;
@@ -130,4 +136,4 @@ export type CartAction =
   | { type: 'UPDATE_QUANTITY'; productId: string; quantity: number; cartKey?: string }
   | { type: 'CLEAR_CART' }
   | { type: 'LOAD_CART'; items: CartItem[] }
-  | { type: 'SYNC_LIVE'; rows: Map<string, unknown> };
+  | { type: 'SYNC_LIVE'; rows: unknown };

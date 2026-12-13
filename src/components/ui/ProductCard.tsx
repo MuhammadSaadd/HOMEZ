@@ -211,6 +211,7 @@ export default function ProductCard({
                 <span className="text-sm font-semibold text-store-muted">{priceComingSoon(ar)}</span>
               ) : (
                 <span className="font-display text-[1.15rem] font-extrabold tracking-tight text-store-navy md:text-[1.35rem]">
+                  {product.hasVariants ? <span className="me-1 text-[11px] font-semibold text-store-muted md:text-xs">{ar ? 'يبدأ من' : 'From'}</span> : null}
                   {formatPrice(product.price, language)}
                 </span>
               )}
@@ -241,7 +242,15 @@ export default function ProductCard({
           </div>
 
           <div className="mt-auto flex flex-col gap-1.5 pt-3">
-            {contactForPrice || !ORDERING_ENABLED ? null : (
+            {contactForPrice || !ORDERING_ENABLED ? null : product.hasVariants && isAvail ? (
+              // Sold in colors: the color is chosen on the product page.
+              <Link
+                href={`/products/${product.id}`}
+                className="inline-flex min-h-[40px] w-full items-center justify-center rounded-lg border border-store-petrol bg-white px-2 text-[13px] font-semibold text-store-petrol transition-colors duration-200 hover:bg-ivory-50"
+              >
+                {ar ? 'اختر اللون' : 'Choose color'}
+              </Link>
+            ) : (
               <button
                 type="button"
                 onClick={() => {

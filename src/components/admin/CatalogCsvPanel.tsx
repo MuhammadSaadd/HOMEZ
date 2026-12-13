@@ -133,14 +133,14 @@ export default function CatalogCsvPanel({ ar, selectedIds, collectFilteredIds, o
     setBusy('apply');
     setError('');
     try {
-      const res = await adminApiJson<{ ok: boolean; result?: { inserted: number; updated: number; stock_changes: number } }>(
+      const res = await adminApiJson<{ ok: boolean; result?: { inserted: number; updated: number; colors?: number; stock_changes: number } }>(
         '/api/admin/catalog-io/apply',
         { method: 'POST', body: JSON.stringify({ csv: csv.text, filename: csv.name, fingerprint: preview.fingerprint, confirm: true }) },
       );
       const r = res.result ?? { inserted: 0, updated: 0, stock_changes: 0 };
       setNotice(tx(
-        `Import complete: ${r.inserted} added (as drafts), ${r.updated} updated, ${r.stock_changes} stock changes recorded.`,
-        `اكتمل الاستيراد: ${r.inserted} مضاف (كمسودة)، ${r.updated} محدَّث، ${r.stock_changes} تعديل مخزون مسجل.`,
+        `Import complete: ${r.inserted} added (as drafts), ${r.updated} updated, ${r.colors ?? 0} colors saved, ${r.stock_changes} stock changes recorded.`,
+        `اكتمل الاستيراد: ${r.inserted} مضاف (كمسودة)، ${r.updated} محدَّث، ${r.colors ?? 0} لون محفوظ، ${r.stock_changes} تعديل مخزون مسجل.`,
       ));
       setPreview(null);
       setCsv(null);
@@ -195,6 +195,10 @@ export default function CatalogCsvPanel({ ar, selectedIds, collectFilteredIds, o
           <li>{tx('New products are added as drafts. Stock changes are recorded in the inventory history.', 'المنتجات الجديدة تضاف كمسودة، وتعديلات المخزون تسجل في سجل المخزون.')}</li>
           <li>{tx('Only columns in your file are changed. Empty price or stock cells leave the value unchanged.', 'تتغير فقط الأعمدة الموجودة في ملفك. خانة السعر أو المخزون الفارغة لا تغير القيمة.')}</li>
           <li>{tx('Compare-at price must be higher than the selling price; leave it empty for no discount.', 'السعر قبل الخصم يجب أن يكون أعلى من سعر البيع؛ اتركه فارغًا إذا لا يوجد خصم.')}</li>
+          <li>{tx(
+            'Colors: put each color on its own row under the product, with parent_sku (the product SKU), color, color_ar and optionally its own sku, price_egp, stock and image_urls. A product with colors takes its stock (total) and price (cheapest) from them. Removing a color is done in the product editor.',
+            'الألوان: كل لون في صف مستقل تحت المنتج، فيه parent_sku (رمز المنتج) و color و color_ar واختياريًا sku خاص به و price_egp و stock و image_urls. المنتج اللي له ألوان مخزونه مجموع الألوان وسعره أرخص لون. حذف لون يتم من محرر المنتج.',
+          )}</li>
         </ul>
         <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm font-semibold text-gray-700 hover:border-slate-400">
           <Upload size={15} aria-hidden />

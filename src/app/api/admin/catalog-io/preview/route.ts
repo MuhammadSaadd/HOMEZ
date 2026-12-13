@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
       ignoredColumns: plan.ignoredColumns,
       summary: plan.summary,
       rows: plan.rows,
-      fingerprint: plan.headerErrors.length || plan.summary.error ? null : planFingerprint(plan, catalog.products),
+      fingerprint: plan.headerErrors.length || plan.summary.error ? null : planFingerprint(plan, catalog.products, catalog.variants),
     });
   } catch {
     return NextResponse.json({ ok: false, error: 'Could not read the catalogue.' }, { status: 500 });

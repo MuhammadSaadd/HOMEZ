@@ -32,6 +32,12 @@ export const CSV_COLUMNS = [
   'key_features_json',
   'image_urls',
   'updated_at',
+  // Colors: a row with parent_sku + color is one color of the product whose SKU is parent_sku. On such a row only
+  // sku (the color's SKU), price_egp, stock, image_urls, color, color_ar and color_id apply.
+  'parent_sku',
+  'color',
+  'color_ar',
+  'color_id',
 ] as const;
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
@@ -66,6 +72,25 @@ export type DbProduct = {
   image: string | null;
   updated_at: string | null;
 };
+
+export type DbVariant = {
+  id: string;
+  product_id: string;
+  color: string | null;
+  variant_name: string | null;
+  color_ar: string | null;
+  variant_name_ar: string | null;
+  sku: string | null;
+  price: number | string | null;
+  stock: number | null;
+  images: unknown;
+  image: string | null;
+  sort_order: number | null;
+  updated_at: string | null;
+};
+
+/** Active colors only; removing a color is done in the product editor (it is kept for order history). */
+export const DB_VARIANT_COLUMNS = 'id,product_id,color,variant_name,color_ar,variant_name_ar,sku,price,stock,images,image,sort_order,updated_at';
 
 export const DB_PRODUCT_COLUMNS =
   'id,sku,model,brand,name_en,name,name_ar,category_slug,subcategory,category,price,old_price_egp,stock,stock_count,is_active,client_approved,is_featured,featured_homepage,description_en,description,description_ar,specifications,key_features,images,image,updated_at';
@@ -221,11 +246,59 @@ export function exportRow(p: DbProduct): Record<CsvColumn, string> {
     key_features_json: stableJson(p.key_features),
     image_urls: imagesOf(p).join(' | '),
     updated_at: str(p.updated_at),
+    parent_sku: '',
+    color: '',
+    color_ar: '',
+    color_id: '',
   };
 }
 
-export function buildExportCsv(products: DbProduct[]): string {
-  return toCsv(CSV_COLUMNS, products.map(exportRow));
+function colorName(v: DbVariant): string {
+  return str(v.color || v.variant_name);
+}
+
+function variantImages(v: DbVariant): string[] {
+  const list = Array.isArray(v.images) ? v.images.filter((u): u is string => typeof u === 'string' && !!u.trim()) : [];
+  if (list.length) return list;
+  return v.image ? [v.image] : [];
+}
+
+/** One color of `parent`: only the color columns are filled (the rest belongs to the product row above it). */
+export function exportColorRow(parent: DbProduct, v: DbVariant): Record<CsvColumn, string> {
+  const price = num(v.price);
+  const stock = Math.max(0, Number(v.stock ?? 0) || 0);
+  const empty = Object.fromEntries(CSV_COLUMNS.map((c) => [c, ''])) as Record<CsvColumn, string>;
+  return {
+    ...empty,
+    sku: str(v.sku),
+    name_en: `${str(parent.name_en || parent.name)} — ${colorName(v)}`,
+    price_egp: price == null || price <= 0 ? '' : String(price),
+    stock: String(stock),
+    availability: availabilityOf(stock),
+    image_urls: variantImages(v).join(' | '),
+    updated_at: str(v.updated_at),
+    parent_sku: str(parent.sku),
+    color: colorName(v),
+    color_ar: str(v.color_ar || v.variant_name_ar),
+    color_id: v.id,
+  };
+}
+
+export function buildExportCsv(products: DbProduct[], variants: DbVariant[] = []): string {
+  const byProduct = groupVariants(variants);
+  const rows: Record<string, string>[] = [];
+  for (const p of products) {
+    rows.push(exportRow(p));
+    for (const v of byProduct.get(p.id) ?? []) rows.push(exportColorRow(p, v));
+  }
+  return toCsv(CSV_COLUMNS, rows);
+}
+
+function groupVariants(variants: DbVariant[]): Map<string, DbVariant[]> {
+  const out = new Map<string, DbVariant[]>();
+  for (const v of variants) out.set(v.product_id, [...(out.get(v.product_id) ?? []), v]);
+  out.forEach((list) => list.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)));
+  return out;
 }
 
 export function buildTemplateCsv(): string {
@@ -270,7 +343,15 @@ export type PlannedRow = {
   errors: string[];
   warnings: string[];
 };
-export type ImportOp = { op: 'insert' | 'update'; id?: string; fields: Record<string, unknown>; stock?: number };
+/** insert/update: a product (id = product id). color: one color (id = color id when it exists, else parent_id / parent_sku). */
+export type ImportOp = {
+  op: 'insert' | 'update' | 'color';
+  id?: string;
+  parent_id?: string;
+  parent_sku?: string;
+  fields: Record<string, unknown>;
+  stock?: number;
+};
 export type ImportPlan = {
   rows: PlannedRow[];
   ops: ImportOp[];
@@ -308,7 +389,13 @@ function validImageUrl(u: string, prefix: string): boolean {
   }
 }
 
-export function planImport(text: string, current: DbProduct[], categories: CategoryRef[], opts: PlanOptions): ImportPlan {
+export function planImport(
+  text: string,
+  current: DbProduct[],
+  categories: CategoryRef[],
+  opts: PlanOptions,
+  variants: DbVariant[] = [],
+): ImportPlan {
   const plan: ImportPlan = {
     rows: [],
     ops: [],
@@ -348,19 +435,31 @@ export function planImport(text: string, current: DbProduct[], categories: Categ
   );
 
   // First pass: duplicates inside the file.
-  const records = table.slice(1).map((cells, i) => {
+  const allRecords = table.slice(1).map((cells, i) => {
     const rec: Record<string, string> = {};
     header.forEach((h, j) => {
       rec[h] = unguard((cells[j] ?? '').replace(/\r\n?/g, '\n').trim());
     });
     return { line: i + 2, rec };
   });
+  const isColorRow = (rec: Record<string, string>) => !!((rec.parent_sku ?? '').trim() || (rec.color_id ?? '').trim());
+  const records = allRecords.filter(({ rec }) => !isColorRow(rec));
+  const colorRecords = allRecords.filter(({ rec }) => isColorRow(rec));
+  const variantsByProduct = groupVariants(variants);
+  const colorParents = new Set(colorRecords.map(({ rec }) => (rec.parent_sku ?? '').trim().toUpperCase()).filter(Boolean));
+  const productOps: ImportOp[] = [];
+  const createSkus = new Set<string>();
   const skuCount = new Map<string, number>();
   const idCount = new Map<string, number>();
   const modelSkus = new Map<string, Set<string>>();
-  for (const { rec } of records) {
+  // Product rows and color rows are counted apart: a merged product's own color keeps the product's SKU, so the
+  // same SKU on a product row and on its own color row is expected (see planColorRows).
+  const colorSkuCount = new Map<string, number>();
+  for (const { rec } of allRecords) {
     const sku = (rec.sku ?? '').toUpperCase();
-    if (sku) skuCount.set(sku, (skuCount.get(sku) ?? 0) + 1);
+    const counts = isColorRow(rec) ? colorSkuCount : skuCount;
+    if (sku) counts.set(sku, (counts.get(sku) ?? 0) + 1);
+    if (isColorRow(rec)) continue;
     const id = (rec.id ?? '').toLowerCase();
     if (id) idCount.set(id, (idCount.get(id) ?? 0) + 1);
     const m = normModel(rec.model ?? '');
@@ -398,6 +497,8 @@ export function planImport(text: string, current: DbProduct[], categories: Categ
     }
     const isCreate = !existing;
     if (isCreate && !skuKey) errors.push('New products need a SKU.');
+    const hasColorsNow = !!existing && (variantsByProduct.get(existing.id)?.length ?? 0) > 0;
+    const soldInColors = hasColorsNow || colorParents.has(skuKey) || (!!existing?.sku && colorParents.has(existing.sku.toUpperCase()));
 
     const cur = existing ? exportRow(existing) : null;
     const set = (field: string, csvCol: CsvColumn, dbVal: unknown, display: string) => {
@@ -493,12 +594,22 @@ export function planImport(text: string, current: DbProduct[], categories: Categ
       errors.push('compare_at_price_egp must be greater than the selling price (leave it empty for no discount).');
     }
 
+    // A product sold in colors takes its price (cheapest color) and stock (sum) from its colors.
+    if (soldInColors && !isCreate && fields.price !== undefined) {
+      errors.push('This product is sold in colors: set price_egp on each color row (the product shows the cheapest).');
+    }
+    if (soldInColors && !hasColorsNow && existing) {
+      warnings.push(`This file adds colors: the product's stock (${stockOf(existing)}) and price will come from its colors from now on.`);
+    }
+
     // Stock (empty = unchanged)
     let stockTarget: number | undefined;
     if (has('stock') && (rec.stock ?? '') !== '') {
       const s = parseIntStrict(rec.stock);
       if (!Number.isFinite(s) || s < 0 || s > MAX_STOCK) errors.push(`stock must be a whole number from 0 to ${MAX_STOCK}.`);
-      else if (isCreate ? s > 0 : s !== stockOf(existing!)) {
+      else if (soldInColors && (isCreate ? s > 0 : s !== stockOf(existing!))) {
+        errors.push('This product is sold in colors: set stock on each color row (the product shows the total).');
+      } else if (isCreate ? s > 0 : s !== stockOf(existing!)) {
         stockTarget = s;
         changes.push({ field: 'stock', from: existing ? String(stockOf(existing)) : '', to: String(s) });
       }
@@ -595,11 +706,180 @@ export function planImport(text: string, current: DbProduct[], categories: Categ
     if (kind === 'create' || kind === 'update') {
       const op: ImportOp = isCreate ? { op: 'insert', fields } : { op: 'update', id: existing!.id, fields };
       if (stockTarget !== undefined) op.stock = stockTarget;
-      plan.ops.push(op);
+      productOps.push(op);
       if (stockTarget !== undefined) plan.summary.stockChanges += 1;
     }
+    if (isCreate && kind !== 'error') createSkus.add(skuKey);
   }
+
+  const colorOps = planColorRows(colorRecords, { header, current, bySku, variants, variantsByProduct, createSkus, skuCount: colorSkuCount, plan, opts });
+  // Color ops last: a product and its colors can be created by the same file.
+  plan.ops = [...productOps, ...colorOps];
+  plan.rows.sort((a, b) => a.line - b.line);
   for (const r of plan.rows) plan.summary[r.kind] += 1;
   plan.summary.total = plan.rows.length;
   return plan;
+}
+
+// ---------------------------------------------------------------------------
+// Color rows (parent_sku + color): one color of a product, with its own SKU, price, stock and photos.
+// ---------------------------------------------------------------------------
+
+type ColorCtx = {
+  header: string[];
+  current: DbProduct[];
+  bySku: Map<string, DbProduct>;
+  variants: DbVariant[];
+  variantsByProduct: Map<string, DbVariant[]>;
+  /** SKUs of products this file creates (valid parents for new colors). */
+  createSkus: Set<string>;
+  /** SKU counts among color rows only. */
+  skuCount: Map<string, number>;
+  plan: ImportPlan;
+  opts: PlanOptions;
+};
+
+const COLOR_MAX = 60;
+
+function planColorRows(records: { line: number; rec: Record<string, string> }[], ctx: ColorCtx): ImportOp[] {
+  const { header, bySku, variants, variantsByProduct, createSkus, skuCount, plan, opts } = ctx;
+  const has = (c: CsvColumn) => header.includes(c);
+  const variantById = new Map(variants.map((v) => [v.id.toLowerCase(), v]));
+  const variantBySku = new Map<string, DbVariant>();
+  for (const v of variants) if (v.sku) variantBySku.set(v.sku.trim().toUpperCase(), v);
+  const seenColor = new Map<string, number>();
+  const ops: ImportOp[] = [];
+
+  for (const { line, rec } of records) {
+    const errors: string[] = [];
+    const warnings: string[] = [];
+    const changes: FieldChange[] = [];
+    const fields: Record<string, unknown> = {};
+    const parentSku = (rec.parent_sku ?? '').trim();
+    const parentKey = parentSku.toUpperCase();
+    const colorIdRaw = (rec.color_id ?? '').trim();
+    const skuRaw = (rec.sku ?? '').trim();
+    const skuKey = skuRaw.toUpperCase();
+    const color = (rec.color ?? '').trim();
+    const colorAr = (rec.color_ar ?? '').trim();
+
+    // Which product, and which of its colors.
+    const parent = parentKey ? bySku.get(parentKey) : undefined;
+    const parentIsNew = !parent && createSkus.has(parentKey);
+    if (!parentSku) errors.push('parent_sku is required on a color row (the SKU of the product the color belongs to).');
+    else if (!parent && !parentIsNew) {
+      errors.push(`parent_sku ${parentSku} is not an existing product and no valid product row in this file has that SKU.`);
+    }
+    let existing: DbVariant | undefined;
+    if (colorIdRaw) {
+      if (!UUID_RE.test(colorIdRaw)) errors.push('color_id is not a valid ID. Leave it empty for a new color.');
+      else {
+        existing = variantById.get(colorIdRaw.toLowerCase());
+        if (!existing) errors.push('color_id not found (the color was removed?). Leave it empty to add it as a new color.');
+        else if (parent && existing.product_id !== parent.id) errors.push(`color_id belongs to another product, not ${parentSku}.`);
+      }
+    } else if (parent && color) {
+      existing = (variantsByProduct.get(parent.id) ?? []).find((v) => colorName(v).trim().toLowerCase() === color.toLowerCase());
+    }
+    const isCreate = !existing;
+
+    // Color names
+    const checkText = (label: string, v: string) => {
+      if (v.length > COLOR_MAX) errors.push(`${label} is longer than ${COLOR_MAX} characters.`);
+      else if (/[\u0000-\u001f]/.test(v)) errors.push(`${label} contains control characters.`);
+    };
+    if (!color && (isCreate || has('color'))) errors.push('color is required on a color row.');
+    checkText('color', color);
+    checkText('color_ar', colorAr);
+    const colorKey = `${parentKey}|${color.toLowerCase()}`;
+    if (color) {
+      if (seenColor.has(colorKey)) errors.push(`Color "${color}" of ${parentSku} appears more than once (also line ${seenColor.get(colorKey)}).`);
+      else seenColor.set(colorKey, line);
+      const clash = parent && (variantsByProduct.get(parent.id) ?? []).find((v) => v.id !== existing?.id && colorName(v).trim().toLowerCase() === color.toLowerCase());
+      if (clash) errors.push(`${parentSku} already has a color named "${color}".`);
+    }
+    const before = existing ? exportColorRow(parent ?? ctx.current.find((p) => p.id === existing!.product_id)!, existing) : null;
+    const setText = (field: string, col: CsvColumn, v: string) => {
+      const from = before ? before[col] : '';
+      if (isCreate ? !!v : has(col) && from !== v) {
+        fields[field] = v;
+        changes.push({ field: col, from, to: v });
+      }
+    };
+    if (color) setText('color', 'color', color);
+    if (has('color_ar')) setText('color_ar', 'color_ar', colorAr);
+
+    // The color's own SKU (optional).
+    if (skuRaw) {
+      if (!SKU_RE.test(skuRaw)) errors.push('SKU may contain only letters, numbers and . _ - / (2-80 characters).');
+      if ((skuCount.get(skuKey) ?? 0) > 1) errors.push(`Duplicate SKU in file: ${skuRaw}.`);
+      // A color may share its own product's SKU (a merge keeps the surviving product's SKU on its color), never another product's.
+      if (skuKey !== parentKey && (bySku.has(skuKey) || createSkus.has(skuKey))) errors.push(`SKU ${skuRaw} is another product's SKU; give the color its own SKU or leave it empty.`);
+      const owner = variantBySku.get(skuKey);
+      if (owner && owner.id !== existing?.id) errors.push(`SKU ${skuRaw} already belongs to another color.`);
+    }
+    if (has('sku')) setText('sku', 'sku', skuRaw);
+
+    // Price (empty = unchanged; a color without a price sells at the product price).
+    if (has('price_egp') && (rec.price_egp ?? '') !== '') {
+      const p = parseMoney(rec.price_egp);
+      if (!Number.isFinite(p) || p <= 0 || p >= MAX_PRICE) errors.push('price_egp must be a positive EGP amount (max 2 decimals).');
+      else {
+        const cur = existing ? num(existing.price) : null;
+        if (cur !== p) {
+          fields.price = p;
+          changes.push({ field: 'price_egp', from: cur == null || cur <= 0 ? '' : String(cur), to: String(p) });
+        }
+      }
+    }
+
+    // Stock (empty = unchanged); applied through adjust_stock so it is logged.
+    let stockTarget: number | undefined;
+    if (has('stock') && (rec.stock ?? '') !== '') {
+      const s = parseIntStrict(rec.stock);
+      const cur = existing ? Math.max(0, Number(existing.stock ?? 0) || 0) : 0;
+      if (!Number.isFinite(s) || s < 0 || s > MAX_STOCK) errors.push(`stock must be a whole number from 0 to ${MAX_STOCK}.`);
+      else if (isCreate ? s > 0 : s !== cur) {
+        stockTarget = s;
+        changes.push({ field: 'stock', from: existing ? String(cur) : '', to: String(s) });
+      }
+    }
+
+    // Photos of this color (store images only).
+    if (has('image_urls')) {
+      const list = (rec.image_urls ?? '').split(/\s*\|\s*|\n/).map((u) => u.trim()).filter(Boolean);
+      const bad = list.filter((u) => !validImageUrl(u, opts.imagePrefix));
+      if (bad.length) errors.push(`Image URLs must be uploaded store images (${bad.length} not allowed).`);
+      else if (list.length > MAX_IMAGES) errors.push(`At most ${MAX_IMAGES} images per color.`);
+      else if (new Set(list).size !== list.length) errors.push('image_urls contains the same image twice.');
+      else {
+        const from = before?.image_urls ?? '';
+        const to = list.join(' | ');
+        if (isCreate ? list.length > 0 : from !== to) {
+          fields.images = list;
+          changes.push({ field: 'image_urls', from, to });
+        }
+      }
+    }
+    if (isCreate && parent && !(variantsByProduct.get(parent.id)?.length)) {
+      warnings.push(`First color of ${parentSku}: the product's stock and price will come from its colors from now on.`);
+    }
+
+    const kind: PlannedRow['kind'] = errors.length ? 'error' : isCreate ? 'create' : changes.length ? 'update' : 'unchanged';
+    const name = `${parent?.name_en || parent?.name || parentSku} — ${color || (existing ? colorName(existing) : '?')}`;
+    plan.rows.push({ line, kind, id: existing?.id ?? null, sku: skuRaw || existing?.sku || parentSku, name, changes, errors, warnings });
+    if (kind === 'create' || kind === 'update') {
+      const op: ImportOp = existing
+        ? { op: 'color', id: existing.id, fields }
+        : parent
+          ? { op: 'color', parent_id: parent.id, fields }
+          : { op: 'color', parent_sku: parentSku, fields };
+      if (stockTarget !== undefined) {
+        op.stock = stockTarget;
+        plan.summary.stockChanges += 1;
+      }
+      ops.push(op);
+    }
+  }
+  return ops;
 }

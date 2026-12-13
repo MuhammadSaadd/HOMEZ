@@ -34,6 +34,9 @@ export async function POST(request: NextRequest) {
     if (error) {
       const code = String(error.message ?? '');
       if (code === 'NOT_FOUND') return NextResponse.json({ ok: false, error: 'Product not found.' }, { status: 404 });
+      if (code === 'VARIANT_REQUIRED') {
+        return NextResponse.json({ ok: false, error: 'This product has colors: adjust the stock of each color instead.' }, { status: 409 });
+      }
       return NextResponse.json({ ok: false, error: 'Could not update stock.' }, { status: 400 });
     }
     revalidateStorefrontCatalog();

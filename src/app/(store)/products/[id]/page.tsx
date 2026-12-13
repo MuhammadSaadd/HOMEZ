@@ -98,11 +98,19 @@ function asBoolean(row: VariantRow, key: string) {
 }
 
 function normalizeVariant(row: VariantRow): ProductVariant {
+  const images = Array.isArray(row.images)
+    ? (row.images as unknown[]).filter((u): u is string => typeof u === 'string' && Boolean(u.trim()))
+    : [];
   return {
     id: asString(row, 'id'),
     productId: asString(row, 'product_id'),
     variantName: asString(row, 'variant_name') || 'Variant',
+    variantNameAr: asString(row, 'variant_name_ar') || undefined,
     color: asString(row, 'color') || undefined,
+    colorAr: asString(row, 'color_ar') || undefined,
+    sku: asString(row, 'sku') || undefined,
+    images,
+    sortOrder: asNumber(row, 'sort_order'),
     size: asString(row, 'size') || undefined,
     capacity: asString(row, 'capacity') || undefined,
     price: 'price' in row && row.price !== null ? asNumber(row, 'price') : undefined,
@@ -111,6 +119,19 @@ function normalizeVariant(row: VariantRow): ProductVariant {
     isActive: asBoolean(row, 'is_active'),
     createdAt: asString(row, 'created_at') || undefined,
   };
+}
+
+/** Color label in the active language (Arabic falls back to English when no Arabic label is set). */
+function variantLabelOf(variant: ProductVariant, ar: boolean): string {
+  const en = variant.color || variant.variantName || [variant.size, variant.capacity].filter(Boolean).join(' / ');
+  return ar ? variant.colorAr || variant.variantNameAr || en : en;
+}
+
+/** Initial color: the one in the URL (?variant=, used by redirects from old per-color product URLs), else the first in stock. */
+function initialVariantId(variants: ProductVariant[]): string {
+  const fromUrl = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('variant') : null;
+  if (fromUrl && variants.some((v) => v.id === fromUrl)) return fromUrl;
+  return (variants.find((v) => v.stock > 0) ?? variants[0])?.id ?? '';
 }
 
 /** Catalogue text may carry both languages as "English|العربية"; show the active one (single-language text is unchanged). */
@@ -226,6 +247,7 @@ export default function ProductDetailPage() {
             .select(VARIANT_PUBLIC_SELECT)
             .eq('product_id', resolvedProductId)
             .eq('is_active', true)
+            .order('sort_order', { ascending: true })
             .order('created_at', { ascending: true }),
           supabase
             .from('product_images')
@@ -252,7 +274,7 @@ export default function ProductDetailPage() {
       } else {
         const nextVariants = ((variantsData ?? []) as unknown as VariantRow[]).map(normalizeVariant);
         setVariants(nextVariants);
-        setSelectedVariantId(nextVariants[0]?.id ?? '');
+        setSelectedVariantId(initialVariantId(nextVariants));
       }
 
       if (productImagesError) {
@@ -489,7 +511,10 @@ export default function ProductDetailPage() {
   // Compare-at applies to the product's own selling price only, never to a differently priced variant.
   const comparePrice = !contactForPrice && displayPrice === product.price ? validCompareAt(displayPrice, product.oldPrice) : null;
   const discountPercent = comparePrice ? discountPercentOf(displayPrice, comparePrice) : 0;
-  const buttonsOff = contactForPrice || !ORDERING_ENABLED;
+  // Sold in colors but the colors did not load (network/database error): a line without a color cannot be ordered,
+  // so hide the order buttons and say so instead of letting "Add to cart" do nothing.
+  const colorsUnavailable = Boolean(product.hasVariants) && variants.length === 0;
+  const buttonsOff = contactForPrice || !ORDERING_ENABLED || colorsUnavailable;
   const galleryPoolOrdered = Array.from(
     new Set(
       [product.imageUrl, ...(galleryImages ?? []), ...(product.images ?? [])].filter(
@@ -497,12 +522,18 @@ export default function ProductDetailPage() {
       ),
     ),
   );
-  const galleryForNav =
-    !selectedVariant?.image && galleryPoolOrdered.length > 1 ? galleryPoolOrdered : null;
+  // A color with its own photos shows only those; otherwise the product gallery.
+  const variantGallery = selectedVariant
+    ? Array.from(new Set([selectedVariant.image, ...(selectedVariant.images ?? [])].filter(
+      (url): url is string => typeof url === 'string' && !!url.trim(),
+    )))
+    : [];
+  const activeGallery = variantGallery.length ? variantGallery : galleryPoolOrdered;
+  const galleryForNav = activeGallery.length > 1 ? activeGallery : null;
   const thumbCount = galleryForNav?.length ?? 0;
   const safeGalleryIdx = thumbCount ? ((galleryIdx % thumbCount) + thumbCount) % thumbCount : 0;
   const lineImage =
-    selectedVariant?.image || (galleryForNav ? galleryForNav[safeGalleryIdx] : product.imageUrl ?? undefined);
+    (galleryForNav ? galleryForNav[safeGalleryIdx] : activeGallery[0]) ?? product.imageUrl ?? undefined;
   const displayStockState = stockStateOf(displayStock);
   const isDisplayInStock = displayStockState !== 'sold_out';
   const savingsEGP = comparePrice ? comparePrice - displayPrice : 0;
@@ -576,9 +607,8 @@ export default function ProductDetailPage() {
     setTimeout(() => setAdded(false), 2200);
   }
 
-  function getVariantLabel() {
-    if (!selectedVariant) return '';
-    return selectedVariant.variantName || [selectedVariant.color, selectedVariant.size, selectedVariant.capacity].filter(Boolean).join(' / ');
+  function getVariantLabel(ar = language === 'ar') {
+    return selectedVariant ? variantLabelOf(selectedVariant, ar) : '';
   }
 
   function buildCartOptions() {
@@ -593,14 +623,16 @@ export default function ProductDetailPage() {
 
   function buildCartProduct(): Product {
     if (!selectedVariant) return product!;
-    const suffix = getVariantLabel();
+    const suffix = getVariantLabel(false);
+    const suffixAr = getVariantLabel(true);
     return {
       ...product!,
       id: product!.id,
+      sku: selectedVariant.sku || product!.sku,
       name: suffix ? `${product!.name} - ${suffix}` : product!.name,
       name_en: suffix ? `${product!.name_en} - ${suffix}` : product!.name_en,
-      nameAr: suffix ? `${product!.nameAr ?? product!.name} - ${suffix}` : product!.nameAr,
-      name_ar: suffix ? `${product!.name_ar} - ${suffix}` : product!.name_ar,
+      nameAr: suffixAr ? `${product!.nameAr ?? product!.name} - ${suffixAr}` : product!.nameAr,
+      name_ar: suffixAr ? `${product!.name_ar ?? product!.name_en} - ${suffixAr}` : product!.name_ar,
       price: displayPrice,
       priceEGP: displayPrice,
       stockCount: displayStock,
@@ -722,9 +754,9 @@ export default function ProductDetailPage() {
               <p className="mb-2 text-xs font-semibold tracking-wide text-store-muted">{shelfBrand}</p>
             ) : null}
             <h1 className="font-display text-2xl font-semibold leading-tight text-store-ink md:text-3xl">{name}</h1>
-            {product.sku && (
+            {(selectedVariant?.sku || product.sku) && (
               <p className="mt-1 font-mono text-xs text-store-muted">
-                SKU: <span dir="ltr">{product.sku}</span>
+                SKU: <span dir="ltr">{selectedVariant?.sku || product.sku}</span>
               </p>
             )}
 
@@ -844,24 +876,46 @@ export default function ProductDetailPage() {
               </p>
             )}
 
+            {colorsUnavailable && !contactForPrice && ORDERING_ENABLED && (
+              <div className="mt-5 border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900" role="status">
+                {language === 'ar'
+                  ? 'تعذّر تحميل الألوان المتاحة. حدّث الصفحة لاختيار اللون والطلب.'
+                  : 'The available colors could not be loaded. Refresh the page to choose a color and order.'}
+                <button type="button" onClick={() => window.location.reload()} className="ms-2 underline">
+                  {language === 'ar' ? 'تحديث' : 'Refresh'}
+                </button>
+              </div>
+            )}
+
             {variants.length > 0 && (
               <div className="mt-5 border border-store-divider bg-white p-4">
-                <p className="mb-3 text-sm font-bold text-gray-900">{language === 'ar' ? 'اختر الخيار' : 'Choose variant'}</p>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <p className="mb-3 text-sm font-bold text-gray-900">
+                  {variants.every((v) => v.color)
+                    ? (language === 'ar' ? 'اختر اللون' : 'Choose color')
+                    : (language === 'ar' ? 'اختر الخيار' : 'Choose variant')}
+                  {selectedVariant ? <span className="ms-2 font-semibold text-store-muted">{getVariantLabel()}</span> : null}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={language === 'ar' ? 'اللون' : 'Color'}>
                   {variants.map((variant) => (
                     <button
                       key={variant.id}
                       type="button"
+                      role="radio"
+                      aria-checked={selectedVariantId === variant.id}
                       onClick={() => {
                         setSelectedVariantId(variant.id);
                         setQuantity(1);
+                        // Shareable link to this color, without reloading the page.
+                        const url = new URL(window.location.href);
+                        url.searchParams.set('variant', variant.id);
+                        window.history.replaceState(window.history.state, '', url.toString());
                       }}
-                      className={`border p-3 text-start transition ${selectedVariantId === variant.id ? 'border-store-navy bg-ivory-50' : 'border-store-divider hover:border-store-wood/40'}`}
+                      className={`border p-3 text-start transition ${selectedVariantId === variant.id ? 'border-store-navy bg-ivory-50' : 'border-store-divider hover:border-store-wood/40'} ${variant.stock > 0 ? '' : 'opacity-60'}`}
                     >
-                      <p className="text-sm font-bold text-gray-950">{variant.variantName}</p>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {[variant.color, variant.size, variant.capacity].filter(Boolean).join(' / ') || (language === 'ar' ? 'خيار متاح' : 'Available option')}
-                      </p>
+                      <p className="text-sm font-bold text-gray-950">{variantLabelOf(variant, language === 'ar')}</p>
+                      {[variant.size, variant.capacity].some(Boolean) ? (
+                        <p className="mt-1 text-xs text-gray-500">{[variant.size, variant.capacity].filter(Boolean).join(' / ')}</p>
+                      ) : null}
                       <p className="mt-2 text-xs font-bold text-gray-700">
                         {formatPrice(variant.price ?? product.price, language)}
                         <span className="block pt-1 text-[11px] font-semibold text-store-muted md:inline md:ms-2 md:text-xs">

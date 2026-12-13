@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     if (plan.headerErrors.length || plan.summary.error) {
       return NextResponse.json({ ok: false, error: 'The file has errors. Run the preview again.' }, { status: 400 });
     }
-    if (planFingerprint(plan, catalog.products) !== d.fingerprint) {
+    if (planFingerprint(plan, catalog.products, catalog.variants) !== d.fingerprint) {
       return NextResponse.json({ ok: false, error: 'Products changed since the preview. Run the preview again.' }, { status: 409 });
     }
     if (!plan.ops.length) return NextResponse.json({ ok: true, result: { inserted: 0, updated: 0, stock_changes: 0 } });
@@ -47,7 +47,11 @@ export async function POST(request: NextRequest) {
         ? 'A SKU in the file is already used by another product. Nothing was changed.'
         : /products_compare_at_valid/.test(msg)
           ? 'A compare-at price is not above its selling price. Nothing was changed.'
-          : 'Import failed; nothing was changed.';
+          : /VARIANT_REQUIRED/.test(msg)
+            ? 'A product sold in colors got a product-level stock change; set stock on its color rows. Nothing was changed.'
+            : /COLOR_NOT_FOUND|PARENT_NOT_FOUND/.test(msg)
+              ? 'A color or its product no longer exists. Run the preview again. Nothing was changed.'
+              : 'Import failed; nothing was changed.';
       return NextResponse.json({ ok: false, error: reason }, { status: 400 });
     }
     revalidateStorefrontCatalog();

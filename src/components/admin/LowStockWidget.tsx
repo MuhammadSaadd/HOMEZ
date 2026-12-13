@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { adminApiJson } from '@/lib/adminApiClient';
 
-type Item = { id: string; sku: string; name: string; nameAr: string; image: string; stock: number };
+/** id is the product id, or "<product id>::<color id>" for one color of a product sold in colors. */
+type Item = {
+  id: string; productId?: string; variantId?: string | null; sku: string; name: string; nameAr: string;
+  color?: string; colorAr?: string; image: string; stock: number;
+};
 type Resp = { ok: boolean; counts: { soldOut: number; one: number; two: number }; items: Item[]; checkedAt: string };
 
 /** Dashboard notification centre for published products at 2, 1 or 0 units (live database values). */
@@ -43,7 +47,12 @@ export default function LowStockWidget({ ar, onOpenProduct }: { ar: boolean; onO
     try {
       await adminApiJson('/api/admin/inventory/adjust', {
         method: 'POST',
-        body: JSON.stringify({ product_id: item.id, new_stock: n, reason: 'Low-stock restock (dashboard)' }),
+        body: JSON.stringify({
+          product_id: item.productId ?? item.id,
+          ...(item.variantId ? { variant_id: item.variantId } : {}),
+          new_stock: n,
+          reason: 'Low-stock restock (dashboard)',
+        }),
       });
       setEdit((e) => ({ ...e, [item.id]: '' }));
       await load();
@@ -99,7 +108,10 @@ export default function LowStockWidget({ ar, onOpenProduct }: { ar: boolean; onO
                 {i.stock}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-gray-900">{ar && i.nameAr ? i.nameAr : i.name}</p>
+                <p className="truncate text-sm font-semibold text-gray-900">
+                  {ar && i.nameAr ? i.nameAr : i.name}
+                  {i.color ? <span className="ms-1 font-bold text-store-navy">— {ar ? i.colorAr || i.color : i.color}</span> : null}
+                </p>
                 <p className="font-mono text-[11px] text-gray-500" dir="ltr">{i.sku}</p>
               </div>
               <label className="sr-only" htmlFor={`ls-${i.id}`}>{tx('New stock', 'المخزون الجديد')}</label>

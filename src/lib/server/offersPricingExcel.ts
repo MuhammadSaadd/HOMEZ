@@ -27,9 +27,15 @@ const COLS = [
   { key: 'savings', header: 'Customer saving (EGP)', width: 12, edit: false },
   { key: 'percent', header: 'Saving %', width: 9, edit: false },
   { key: 'version', header: 'Row version (do not edit)', width: 12, edit: false },
+  // Added for products sold in colors. Optional on upload, so files exported before colors existed still work.
+  { key: 'variant_id', header: 'Color ID (do not edit)', width: 38, edit: false },
+  { key: 'color', header: 'Color', width: 16, edit: false },
 ] as const;
 type ColKey = (typeof COLS)[number]['key'];
 const colIndex = (k: ColKey) => COLS.findIndex((c) => c.key === k) + 1;
+const OPTIONAL_COLS = new Set<ColKey>(['variant_id', 'color']);
+/** Offer cells: only meaningful on a product row (a color row carries just its own selling price). */
+const OFFER_KEYS: ColKey[] = ['type', 'enabled', 'market_price', 'retailer', 'url', 'observed_date', 'previous_price', 'discount_since', 'discount_evidence'];
 
 function cellText(v: ExcelJS.CellValue): string {
   if (v === null || v === undefined) return '';
@@ -55,6 +61,8 @@ export async function buildPricingWorkbook(rows: PricingRow[]): Promise<Buffer> 
     'homeX — Prices & Offers workbook',
     `Exported ${new Date().toISOString().replace('T', ' ').slice(0, 16)} UTC · ${rows.length} products`,
     '',
+    'Products sold in colors: the product row is followed by one row per color (with "Color ID" and "Color" filled in). Change each color\'s selling price on its own row; the product shows the cheapest color. Offers (market comparison / homeX discount) stay on the product row; its price cell is read-only.',
+    '',
     'Edit only the YELLOW columns on the "Prices & Offers" sheet. Grey columns are read-only and ignored on upload.',
     'Rows are matched by Product ID (column A), never by row order or name. Do not edit Product ID, SKU, Model or Row version.',
     'BLANK cell = keep the current value. To delete a value write CLEAR (reference price → removes the market comparison; previous homeX price → removes the homeX discount).',
@@ -68,8 +76,9 @@ export async function buildPricingWorkbook(rows: PricingRow[]): Promise<Buffer> 
 
   const ws = wb.addWorksheet(SHEET, { views: [{ state: 'frozen', xSplit: 4, ySplit: 1 }] });
   ws.columns = COLS.map((c) => ({ header: c.header, key: c.key, width: c.width }));
+  const lockedCells: { row: number; key: ColKey }[] = [];
   for (const r of rows) {
-    ws.addRow({
+    const productRow = ws.addRow({
       id: r.id, sku: r.sku, brand: r.brand, model: r.model, name: r.name, published: r.published ? 'Yes' : 'No',
       shown: r.shown === 'NONE' ? (r.hidden_reason ? `None (${r.hidden_reason})` : 'None') : OFFER_TYPE_LABEL[r.shown],
       price: r.price ?? '', type: OFFER_TYPE_LABEL[r.type], enabled: r.enabled ? 'Yes' : 'No',
@@ -77,6 +86,15 @@ export async function buildPricingWorkbook(rows: PricingRow[]): Promise<Buffer> 
       previous_price: r.discount?.regular ?? '', discount_since: r.discount?.since ?? '', discount_evidence: r.discount?.evidence ?? '',
       savings: r.savings || '', percent: r.percent ? r.percent / 100 : '', version: r.version,
     });
+    if (!r.colors?.length) continue;
+    lockedCells.push({ row: productRow.number, key: 'price' });
+    for (const c of r.colors) {
+      const colorRow = ws.addRow({
+        id: r.id, sku: c.sku || r.sku, brand: r.brand, model: r.model, name: `${r.name} — ${c.color}`, published: r.published ? 'Yes' : 'No',
+        shown: '', price: c.price ?? '', version: c.version, variant_id: c.variant_id, color: c.color,
+      });
+      for (const key of OFFER_KEYS) lockedCells.push({ row: colorRow.number, key });
+    }
   }
   const header = ws.getRow(1);
   header.height = 42;
@@ -96,10 +114,18 @@ export async function buildPricingWorkbook(rows: PricingRow[]): Promise<Buffer> 
       col.eachCell((cell2, rowNo) => { if (rowNo > 1) cell2.font = { color: { argb: 'FF666666' } }; });
     }
   });
+  // Cells that do not apply to that row (offers on a color row; the derived price of a product sold in colors).
+  for (const { row, key } of lockedCells) {
+    const cell = ws.getCell(row, colIndex(key));
+    cell.protection = { locked: true };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5E5E5' } };
+    cell.font = { color: { argb: 'FF888888' } };
+  }
   ws.getColumn(colIndex('percent')).numFmt = '0%';
   for (const k of ['observed_date', 'discount_since'] as const) ws.getColumn(colIndex(k)).numFmt = '@';
   const last = rows.length + 1;
   for (let r = 2; r <= last; r++) {
+    if (cellText(ws.getCell(r, colIndex('variant_id')).value)) continue;
     ws.getCell(r, colIndex('type')).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Market comparison,homeX discount,None"'] };
     ws.getCell(r, colIndex('enabled')).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Yes,No"'] };
   }
@@ -120,7 +146,8 @@ export async function parsePricingWorkbook(buf: Buffer): Promise<{ edits: Pricin
   const ws = wb.getWorksheet(SHEET);
   if (!ws) throw new ParseError(`Sheet "${SHEET}" not found — use the workbook downloaded from Admin.`);
   const head = COLS.map((_, i) => cellText(ws.getRow(1).getCell(i + 1).value));
-  const missing = COLS.filter((c, i) => head[i] !== c.header).map((c) => c.header);
+  const hasColorCols = head[colIndex('variant_id') - 1] === 'Color ID (do not edit)';
+  const missing = COLS.filter((c, i) => head[i] !== c.header && !(OPTIONAL_COLS.has(c.key) && !hasColorCols && !head[i])).map((c) => c.header);
   if (missing.length) throw new ParseError(`Columns were moved or renamed: ${missing.slice(0, 3).join(', ')}. Use a fresh export.`);
   if (ws.rowCount > MAX_EDITS + 1) throw new ParseError(`Too many rows (max ${MAX_EDITS}).`);
 
@@ -140,6 +167,8 @@ export async function parsePricingWorkbook(buf: Buffer): Promise<{ edits: Pricin
     const id = g('id');
     if (!id && COLS.every((_, i) => !cellText(row.getCell(i + 1).value))) continue;
     if (!UUID_RE.test(id)) { rowErrors.push({ row: r, error: 'Missing or invalid Product ID.' }); continue; }
+    const variantId = hasColorCols ? g('variant_id') : '';
+    if (variantId && !UUID_RE.test(variantId)) { rowErrors.push({ row: r, error: 'Invalid Color ID (do not edit that column).' }); continue; }
     const typeText = g('type');
     const type = parseOfferType(typeText);
     if (typeText && !type) { rowErrors.push({ row: r, error: `Unknown offer type "${typeText}".` }); continue; }
@@ -151,6 +180,7 @@ export async function parsePricingWorkbook(buf: Buffer): Promise<{ edits: Pricin
     if ([price, market, prev].some((v) => typeof v === 'number' && Number.isNaN(v))) { rowErrors.push({ row: r, error: 'A price cell is not a number.' }); continue; }
     edits.push({
       id, row: r, version: g('version'), sku: g('sku'), model: g('model'),
+      ...(variantId ? { variant_id: variantId } : {}),
       price, type, enabled: en ? ['yes', 'y', 'true'].includes(en) : undefined,
       market_price: market, retailer: textOrClear(g('retailer')), url: textOrClear(g('url')), observed_date: textOrClear(g('observed_date')),
       previous_price: prev, discount_since: textOrClear(g('discount_since')), discount_evidence: textOrClear(g('discount_evidence')),

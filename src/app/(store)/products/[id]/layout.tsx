@@ -7,7 +7,9 @@ import {
   fetchProductMetaForSeo,
 } from '@/lib/seo/fetchProductMeta';
 
+import { redirect } from 'next/navigation';
 import { BRAND_NAME, SITE_URL as SITE } from '@/lib/brand';
+import { mergedProductRedirectPath } from '@/lib/server/mergedProductRedirect';
 
 /**
  * No product pages are prebuilt; each is rendered on first visit and then served from the ISR cache
@@ -63,6 +65,14 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
 export default async function ProductIdLayout({ children, params: paramsPromise }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
   const row = await fetchProductMetaForSeo(params.id);
+  if (!row) {
+    // A per-color product merged into another product: send old links and search results to its color.
+    // Temporary (307), not permanent: browsers keep a permanent redirect indefinitely, so after an undo
+    // (unmerge_product_variants) visitors would still be sent away from the restored product. Switch to
+    // permanentRedirect once merges are final.
+    const target = await mergedProductRedirectPath(params.id);
+    if (target) redirect(target);
+  }
   const jsonLd = row && (row.image_url || row.image) ? buildProductJsonLd(row, `${SITE}/products/${params.id}`) : null;
   return (
     <>

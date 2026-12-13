@@ -21,7 +21,7 @@ import { stockStateOf, stockLabel } from '@/lib/pricing';
 
 function CartPageInner() {
   const { items, total, itemCount, removeItem, updateQuantity, clearCart, hydrated } = useCart();
-  const blocked = items.some((i) => !i.variantId && !(Number(i.product.stockCount) > 0));
+  const blocked = items.some((i) => !(Number(i.product.stockCount) > 0));
   const { language, t } = useLanguage();
 
   // Delivery depends on the governorate chosen at checkout; the cart shows the lowest fee as "from".
@@ -76,7 +76,7 @@ function CartPageInner() {
                       </div>
                       <p className="mt-1 text-xs text-gray-500">{category}</p>
                       {variantLabel && <p className="mt-1 text-xs font-semibold text-gray-700">{variantLabel}</p>}
-                      {!variantLabel && stockStateOf(product.stockCount) !== 'in_stock' && (
+                      {stockStateOf(product.stockCount) !== 'in_stock' && (
                         <p className={`mt-1 text-xs font-semibold ${product.stockCount > 0 ? 'text-homex-terracotta-ink' : 'text-red-700'}`}>
                           {stockLabel(stockStateOf(product.stockCount), language === 'ar')}
                         </p>

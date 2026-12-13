@@ -6,6 +6,7 @@
 import { getAdminServiceSupabase } from '@/lib/server/adminSupabase';
 import { clampText, isValidEgyptianPhoneLoose, normalizePhoneDigits } from '@/lib/contactValidation';
 import { resolveDelivery } from '@/lib/deliveryZones';
+import { UUID_RE } from '@/lib/adminSessionTokenShared';
 
 const MAX_ITEMS = 80;
 const KNOWN_DB_CODES = new Set([
@@ -118,6 +119,18 @@ export async function executeTrustedCheckoutDetailed(payload: CheckoutCreateInpu
   if (idempotencyKey.length < 16 || idempotencyKey.length > 128) throw new Error('ORDER_ITEMS_INVALID');
 
   const admin = getAdminServiceSupabase();
+
+  // A product sold in colors must be ordered as one color: a line without a color would take stock from the
+  // product total (the sum of its colors) instead of from a color.
+  const plainProductIds = Array.from(new Set(lines.filter((l) => !l.variantId).map((l) => l.productId)))
+    .filter((id) => UUID_RE.test(id)); // anything else is rejected by create_order_atomic
+  if (plainProductIds.length) {
+    const { data: colored, error: coloredError } = await admin
+      .from('product_variants').select('product_id').in('product_id', plainProductIds).eq('is_active', true).limit(1);
+    if (coloredError) throw new Error('ORDER_PERSIST_FAILED');
+    if (colored?.length) throw new Error('ORDER_ITEMS_INVALID');
+  }
+
   const expectedTotalPiastres = typeof payload.expectedGrandTotal === 'number' && Number.isFinite(payload.expectedGrandTotal)
     ? Math.round(payload.expectedGrandTotal * 100)
     : undefined;
