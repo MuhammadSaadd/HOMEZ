@@ -511,7 +511,10 @@ export default function ProductDetailPage() {
   // Compare-at applies to the product's own selling price only, never to a differently priced variant.
   const comparePrice = !contactForPrice && displayPrice === product.price ? validCompareAt(displayPrice, product.oldPrice) : null;
   const discountPercent = comparePrice ? discountPercentOf(displayPrice, comparePrice) : 0;
-  const buttonsOff = contactForPrice || !ORDERING_ENABLED;
+  // Sold in colors but the colors did not load (network/database error): a line without a color cannot be ordered,
+  // so hide the order buttons and say so instead of letting "Add to cart" do nothing.
+  const colorsUnavailable = Boolean(product.hasVariants) && variants.length === 0;
+  const buttonsOff = contactForPrice || !ORDERING_ENABLED || colorsUnavailable;
   const galleryPoolOrdered = Array.from(
     new Set(
       [product.imageUrl, ...(galleryImages ?? []), ...(product.images ?? [])].filter(
@@ -871,6 +874,17 @@ export default function ProductDetailPage() {
                   ? `${reviews.length} تقييم معتمد`
                   : `${reviews.length} approved review${reviews.length > 1 ? 's' : ''}`}
               </p>
+            )}
+
+            {colorsUnavailable && !contactForPrice && ORDERING_ENABLED && (
+              <div className="mt-5 border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900" role="status">
+                {language === 'ar'
+                  ? 'تعذّر تحميل الألوان المتاحة. حدّث الصفحة لاختيار اللون والطلب.'
+                  : 'The available colors could not be loaded. Refresh the page to choose a color and order.'}
+                <button type="button" onClick={() => window.location.reload()} className="ms-2 underline">
+                  {language === 'ar' ? 'تحديث' : 'Refresh'}
+                </button>
+              </div>
             )}
 
             {variants.length > 0 && (

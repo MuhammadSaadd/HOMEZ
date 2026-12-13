@@ -6,7 +6,7 @@ import { sanitizeProductForPublic } from '@/lib/productSanitize';
 import { supabase } from '@/lib/supabase';
 import { hasApprovedPrice } from '@/lib/pricing';
 
-type LiveRow = { id: string; price: number | null; price_egp: number | null; stock: number | null; stock_count: number | null; needs_price: boolean | null; price_strategy: string | null };
+type LiveRow = { id: string; price: number | null; price_egp: number | null; stock: number | null; stock_count: number | null; needs_price: boolean | null; price_strategy: string | null; has_variants: boolean | null };
 type LiveVariantRow = { id: string; product_id: string; price: number | null; stock: number | null };
 type LiveRows = { products: Map<string, LiveRow>; variants: Map<string, LiveVariantRow> };
 
@@ -76,6 +76,9 @@ function cartReducer(state: CartItem[], action: CartAction): CartItem[] {
         if (!r) return [];
         const v = i.variantId ? live.variants.get(i.variantId) : undefined;
         if (i.variantId && (!v || v.product_id !== i.product.id)) return [];
+        // The product is now sold in colors (e.g. merged after this line was added): a line without a color can no
+        // longer be ordered, so drop it rather than let checkout fail; the shopper picks a color again.
+        if (!i.variantId && r.has_variants === true) return [];
         const stock = Math.max(0, Number(v ? v.stock ?? 0 : r.stock_count ?? r.stock ?? 0));
         const price = Number((v && Number(v.price) > 0 ? v.price : null) ?? r.price ?? r.price_egp ?? 0);
         const product = { ...i.product, price, priceEGP: price, stockCount: stock, inStock: stock > 0,
@@ -142,7 +145,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     synced.current = true;
     if (!ids.length) return;
     void Promise.all([
-      supabase.from('products').select('id,price,price_egp,stock,stock_count,needs_price,price_strategy').in('id', ids),
+      supabase.from('products').select('id,price,price_egp,stock,stock_count,needs_price,price_strategy,has_variants').in('id', ids),
       variantIds.length
         ? supabase.from('product_variants').select('id,product_id,price,stock').in('id', variantIds).eq('is_active', true)
         : Promise.resolve({ data: [] as LiveVariantRow[], error: null }),

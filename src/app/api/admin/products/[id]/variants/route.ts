@@ -47,6 +47,22 @@ export async function GET(request: NextRequest, context: Ctx) {
 }
 
 /**
+ * The display name (variant_name) labels order lines. When it was just the color and only the color changed, it
+ * follows the new color; a display name the owner typed separately is kept.
+ */
+function followColorRename(input: VariantIn, before: { color?: string | null; variant_name?: string | null } | undefined): VariantIn {
+  if (!before) return input;
+  const oldColor = (before.color ?? '').trim();
+  const oldName = (before.variant_name ?? '').trim();
+  const newColor = String(input.color ?? '').trim();
+  const sentName = String(input.variantName ?? input.variant_name ?? '').trim();
+  if (oldColor && oldName === oldColor && newColor !== oldColor && (!sentName || sentName === oldName)) {
+    return { ...input, variantName: undefined, variant_name: undefined };
+  }
+  return input;
+}
+
+/**
  * Saves the product's full color list. Existing colors are updated in place (their ids stay stable for carts
  * and order history), new ones are inserted, and colors missing from the list are deactivated. Every stock
  * change goes through adjust_stock so it is audited; the product's own stock/price follow by database trigger.
@@ -80,16 +96,16 @@ export async function PUT(request: NextRequest, context: Ctx) {
     if (!product || product.deleted_at) return NextResponse.json({ ok: false, error: 'Product not found.' }, { status: 404 });
 
     const { data: existingRows, error: loadError } = await admin
-      .from('product_variants').select('id,stock,is_active').eq('product_id', productId);
+      .from('product_variants').select('id,stock,is_active,color,variant_name').eq('product_id', productId);
     if (loadError) return NextResponse.json({ ok: false, error: 'Could not load variants.' }, { status: 400 });
     const existing = new Map((existingRows ?? []).map((r) => [String(r.id), r]));
 
     const keptIds = new Set<string>();
     for (let index = 0; index < wanted.length; index += 1) {
-      const input = wanted[index];
+      const id = wanted[index].id ? String(wanted[index].id) : '';
+      const input = followColorRename(wanted[index], existing.get(id));
       const row = buildVariantRow(input, index);
       const stock = Number(input.stock ?? 0);
-      const id = input.id ? String(input.id) : '';
       let variantId = id;
       if (id && existing.has(id)) {
         const { error } = await admin.from('product_variants').update({ ...row, is_active: true }).eq('id', id).eq('product_id', productId);

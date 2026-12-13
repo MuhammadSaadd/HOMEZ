@@ -169,6 +169,16 @@ try {
   ok((await err(() => a.query('select apply_catalog_import($1::jsonb, $2, $3)', [JSON.stringify([
     { op: 'color', parent_sku: 'NO-SUCH', fields: { color: 'Blue' } },
   ]), actor, 'x.csv'])))?.includes('PARENT_NOT_FOUND'), 'color for an unknown product refused');
+
+  // ---- removing the last color ----------------------------------------------------------------------------
+  const lone = await product({ price: 300, stock: 0 });
+  await a.query(`insert into product_variants (product_id,variant_name,color,price,stock) values ($1,'Blue','Blue',300,4), ($1,'Pink','Pink',300,1)`, [lone]);
+  ok((await prod(lone)).stock === 5, 'two colors: product stock 5');
+  await a.query('update product_variants set is_active=false where product_id=$1', [lone]);
+  r = await prod(lone);
+  ok(r.has_variants === false && r.stock === 0 && r.stock_count === 0 && r.in_stock === false, 'removing every color leaves no phantom product stock');
+  await a.query('update products set stock=2, stock_count=2, in_stock=true where id=$1', [lone]);
+  ok((await prod(lone)).stock === 2, 'owner can then set a product-level stock');
 } catch (e) {
   fail++;
   console.log('FAIL (crash)', e.message);

@@ -51,6 +51,13 @@ begin
     into v_n, v_priced, v_stock, v_price
     from public.product_variants where product_id = new.id and is_active;
   if v_n = 0 then
+    -- The last color was just removed: its units went with it. Without this the product would sell again at
+    -- product level with the old sum of its colors' stock. The owner sets a product stock if it sells on.
+    if old.has_variants is true then
+      new.stock := 0;
+      new.stock_count := 0;
+      new.in_stock := false;
+    end if;
     new.has_variants := false;
     return new;
   end if;
