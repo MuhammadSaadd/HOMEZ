@@ -7,7 +7,9 @@ import {
   fetchProductMetaForSeo,
 } from '@/lib/seo/fetchProductMeta';
 
+import { permanentRedirect } from 'next/navigation';
 import { BRAND_NAME, SITE_URL as SITE } from '@/lib/brand';
+import { mergedProductRedirectPath } from '@/lib/server/mergedProductRedirect';
 
 /**
  * No product pages are prebuilt; each is rendered on first visit and then served from the ISR cache
@@ -63,6 +65,11 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
 export default async function ProductIdLayout({ children, params: paramsPromise }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
   const row = await fetchProductMetaForSeo(params.id);
+  if (!row) {
+    // A per-color product merged into another product: send old links and search results to its color.
+    const target = await mergedProductRedirectPath(params.id);
+    if (target) permanentRedirect(target);
+  }
   const jsonLd = row && (row.image_url || row.image) ? buildProductJsonLd(row, `${SITE}/products/${params.id}`) : null;
   return (
     <>

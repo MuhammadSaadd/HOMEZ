@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { hasApprovedPrice } from '@/lib/pricing';
 
 type LiveRow = { id: string; price: number | null; price_egp: number | null; stock: number | null; stock_count: number | null; needs_price: boolean | null; price_strategy: string | null };
+type LiveVariantRow = { id: string; product_id: string; price: number | null; stock: number | null };
+type LiveRows = { products: Map<string, LiveRow>; variants: Map<string, LiveVariantRow> };
 
 interface CartContextValue {
   items: CartItem[];
@@ -34,7 +36,8 @@ function cartReducer(state: CartItem[], action: CartAction): CartItem[] {
       const qty = action.quantity ?? 1;
       const nextCartKey = action.cartKey ?? action.product.id;
       const existing = state.find((i) => getCartKey(i) === nextCartKey);
-      const cap = action.variantId ? Infinity : Math.max(0, Number(action.product.stockCount ?? 0));
+      // For a color line, product.stockCount holds that color's stock (set by the product page).
+      const cap = Math.max(0, Number(action.product.stockCount ?? 0));
       if (existing) {
         return state.map((i) =>
           getCartKey(i) === nextCartKey
@@ -66,14 +69,15 @@ function cartReducer(state: CartItem[], action: CartAction): CartItem[] {
       return [];
 
     case 'SYNC_LIVE': {
-      // Refresh price and stock from the database; lines for products no longer published are dropped.
-      const live = action.rows as Map<string, LiveRow>;
+      // Refresh price and stock from the database; lines for products (or colors) no longer published are dropped.
+      const live = action.rows as LiveRows;
       return state.flatMap((i) => {
-        if (i.variantId) return [i];
-        const r = live.get(i.product.id);
+        const r = live.products.get(i.product.id);
         if (!r) return [];
-        const stock = Math.max(0, Number(r.stock_count ?? r.stock ?? 0));
-        const price = Number(r.price ?? r.price_egp ?? 0);
+        const v = i.variantId ? live.variants.get(i.variantId) : undefined;
+        if (i.variantId && (!v || v.product_id !== i.product.id)) return [];
+        const stock = Math.max(0, Number(v ? v.stock ?? 0 : r.stock_count ?? r.stock ?? 0));
+        const price = Number((v && Number(v.price) > 0 ? v.price : null) ?? r.price ?? r.price_egp ?? 0);
         const product = { ...i.product, price, priceEGP: price, stockCount: stock, inStock: stock > 0,
           needsPrice: r.needs_price === true, priceStrategy: r.price_strategy ?? undefined };
         return [{ ...i, product, quantity: stock > 0 ? Math.min(i.quantity, stock) : i.quantity }];
@@ -133,25 +137,34 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const synced = useRef(false);
   useEffect(() => {
     if (!hydrated || synced.current) return;
-    const ids = Array.from(new Set(items.filter((i) => !i.variantId).map((i) => i.product.id))).filter(Boolean).slice(0, 100);
+    const ids = Array.from(new Set(items.map((i) => i.product.id))).filter(Boolean).slice(0, 100);
+    const variantIds = Array.from(new Set(items.map((i) => i.variantId).filter((v): v is string => Boolean(v)))).slice(0, 100);
     synced.current = true;
     if (!ids.length) return;
-    void supabase
-      .from('products')
-      .select('id,price,price_egp,stock,stock_count,needs_price,price_strategy')
-      .in('id', ids)
-      .then(({ data, error }) => {
-        if (error || !data) return;
-        dispatch({ type: 'SYNC_LIVE', rows: new Map((data as LiveRow[]).map((r) => [r.id, r])) });
+    void Promise.all([
+      supabase.from('products').select('id,price,price_egp,stock,stock_count,needs_price,price_strategy').in('id', ids),
+      variantIds.length
+        ? supabase.from('product_variants').select('id,product_id,price,stock').in('id', variantIds).eq('is_active', true)
+        : Promise.resolve({ data: [] as LiveVariantRow[], error: null }),
+    ]).then(([productsRes, variantsRes]) => {
+      if (productsRes.error || !productsRes.data || variantsRes.error) return;
+      dispatch({
+        type: 'SYNC_LIVE',
+        rows: {
+          products: new Map((productsRes.data as LiveRow[]).map((r) => [r.id, r])),
+          variants: new Map(((variantsRes.data ?? []) as LiveVariantRow[]).map((r) => [r.id, r])),
+        },
       });
+    });
   }, [hydrated, items]);
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
   const total = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
   const addItem = (product: Product, quantity = 1, options?: { cartKey?: string; variantId?: string; variantLabel?: string }) =>
-    // Unpriced products are listed but never orderable (server also rejects them).
-    !hasApprovedPrice(product) || (!options?.variantId && !(Number(product.stockCount) > 0))
+    // Unpriced products are listed but never orderable (server also rejects them). A product sold in colors
+    // is only added as one color (from its product page).
+    !hasApprovedPrice(product) || !(Number(product.stockCount) > 0) || (product.hasVariants && !options?.variantId)
       ? undefined
       : dispatch({ type: 'ADD_ITEM', product, quantity, ...options });
 

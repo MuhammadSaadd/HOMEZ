@@ -25,9 +25,9 @@ export async function POST(request: NextRequest) {
     ids = new Set((rawIds as string[]).map((x) => x.toLowerCase()));
   }
   try {
-    const { products } = await loadCatalogForIo(getAdminServiceSupabase());
+    const { products, variants } = await loadCatalogForIo(getAdminServiceSupabase());
     const rows = ids ? products.filter((p) => ids!.has(p.id.toLowerCase())) : products;
-    return new NextResponse(buildExportCsv(rows), {
+    return new NextResponse(buildExportCsv(rows, variants), {
       status: 200,
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',

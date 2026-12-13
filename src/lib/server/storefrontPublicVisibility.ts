@@ -33,6 +33,7 @@ export const STOREFRONT_CATALOG_SLIM_SELECT = [
   'market_price',
   'old_price_egp',
   'stock_count',
+  'has_variants',
   'stock',
   'in_stock',
   'created_at',

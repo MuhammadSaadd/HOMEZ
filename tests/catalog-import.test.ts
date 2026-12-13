@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildExportCsv, buildTemplateCsv, CSV_COLUMNS, guardCell, parseCsv, parseMoney, planImport, toCsv, type DbProduct } from '../src/lib/catalogImport';
+import { buildExportCsv, buildTemplateCsv, CSV_COLUMNS, guardCell, parseCsv, parseMoney, planImport, toCsv, type DbProduct, type DbVariant } from '../src/lib/catalogImport';
 
 const PREFIX = 'https://example.supabase.co/storage/v1/object/public/product-media/';
 const cats = [
@@ -124,5 +124,67 @@ const partial = plan(toCsv(['id', 'stock'], [{ id: products[5].id, stock: '0' }]
 ok(partial.ops.length === 1 && Object.keys(partial.ops[0].fields).length === 0 && partial.ops[0].stock === 0, 'stock-only file');
 ok(plan('id,image_urls\n' + products[5].id + ',\n').rows[0].errors.some((e) => /image_urls is empty/.test(e)), 'blank images cannot wipe gallery');
 ok(plan('name\nfoo\n').headerErrors.length === 1, 'needs id or sku column');
+
+// ---- Colors: parent_sku + color rows ----
+const P = products[7];
+const V_BLACK = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const V_RED = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const colored: DbProduct = { ...P, stock: 5, stock_count: 5, price: 900 };
+const variants: DbVariant[] = [
+  { id: V_BLACK, product_id: P.id, color: 'Black', variant_name: 'Black', color_ar: 'أسود', variant_name_ar: 'أسود', sku: 'CLR-BK', price: 900, stock: 2, images: [`${PREFIX}c/bk.webp`], image: null, sort_order: 0, updated_at: '2026-12-01T00:00:00Z' },
+  { id: V_RED, product_id: P.id, color: 'Red', variant_name: 'Red', color_ar: 'أحمر', variant_name_ar: 'أحمر', sku: 'CLR-RD', price: 950, stock: 3, images: [], image: null, sort_order: 1, updated_at: '2026-12-01T00:00:00Z' },
+];
+const catalog = products.map((p) => (p.id === P.id ? colored : p));
+const cplan = (csv: string) => planImport(csv, catalog, cats, { imagePrefix: PREFIX }, variants);
+const colorCols = ['id', 'sku', 'parent_sku', 'color', 'color_ar', 'color_id', 'price_egp', 'stock', 'image_urls'];
+
+const cexp = parseCsv(buildExportCsv([colored], variants));
+const ch = cexp[0];
+const cell = (row: string[], c: string) => row[ch.indexOf(c)];
+ok(cexp.length === 4 && cell(cexp[2], 'parent_sku') === P.sku && cell(cexp[2], 'color') === 'Black' && cell(cexp[2], 'color_id') === V_BLACK && cell(cexp[3], 'price_egp') === '950', 'export lists each color under its product');
+ok(cplan(buildExportCsv(catalog, variants)).summary.unchanged === catalog.length + 2, 'unchanged color export re-imports as no change');
+
+let cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color_id: V_RED, color: 'Red', price_egp: '990', stock: '7' }]));
+ok(cp.summary.update === 1 && cp.ops[0].op === 'color' && cp.ops[0].id === V_RED && cp.ops[0].fields.price === 990 && cp.ops[0].stock === 7, 'color price + stock update');
+cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'red', stock: '4' }]));
+ok(cp.ops[0]?.id === V_RED && cp.ops[0].stock === 4, 'color matched by name when color_id is empty (case-insensitive)');
+cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'Silver', color_ar: 'فضي', sku: 'CLR-SV', price_egp: '1000', stock: '1' }]));
+ok(cp.summary.create === 1 && cp.ops[0].parent_id === P.id && cp.ops[0].fields.color === 'Silver' && cp.ops[0].fields.color_ar === 'فضي' && cp.ops[0].stock === 1, 'new color for an existing product');
+const plainP = products[8];
+cp = cplan(toCsv(colorCols, [{ parent_sku: plainP.sku!, color: 'White', stock: '2' }]));
+ok(cp.rows[0].warnings.some((w) => /First color/.test(w)), 'first color warns that product stock/price will come from colors');
+cp = cplan(toCsv(['sku', 'stock'], [{ sku: P.sku!, stock: '9' }]));
+ok(cp.rows[0].errors.some((e) => /sold in colors/.test(e)), 'product-level stock refused when sold in colors');
+cp = cplan(toCsv(['sku', 'price_egp'], [{ sku: P.sku!, price_egp: '800' }]));
+ok(cp.rows[0].errors.some((e) => /sold in colors/.test(e)), 'product-level price refused when sold in colors');
+cp = cplan(toCsv([...colorCols], [{ sku: plainP.sku!, stock: '20' }, { parent_sku: plainP.sku!, color: 'White', stock: '1' }]));
+ok(cp.rows[0].errors.some((e) => /sold in colors/.test(e)), 'stock refused on a product getting its first colors in the same file');
+
+// A new product and its colors in one file, color rows first: the product is created before its colors.
+const newCsv = toCsv(['sku', 'name_en', 'category_slug', 'price_egp', 'parent_sku', 'color', 'stock'], [
+  { parent_sku: 'NEW-KETTLE', color: 'Black', sku: 'NEW-KETTLE-BK', price_egp: '1200', stock: '3' },
+  { sku: 'NEW-KETTLE', name_en: 'New kettle', category_slug: 'kitchen-appliances', price_egp: '1200' },
+  { parent_sku: 'NEW-KETTLE', color: 'Red', sku: 'NEW-KETTLE-RD', stock: '2' },
+]);
+cp = cplan(newCsv);
+ok(cp.summary.error === 0 && cp.ops.length === 3 && cp.ops[0].op === 'insert' && cp.ops[1].op === 'color' && cp.ops[1].parent_sku === 'NEW-KETTLE' && cp.ops[2].stock === 2, `new product + colors ${JSON.stringify(cp.rows.flatMap((r) => r.errors))}`);
+ok(cp.rows.map((r) => r.line).join() === '2,3,4', 'preview rows stay in file order');
+
+cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'Blue' }, { parent_sku: P.sku!, color: 'blue' }]));
+ok(cp.rows[1].errors.some((e) => /more than once/.test(e)), 'duplicate color in file');
+cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color_id: V_RED, color: 'Black' }]));
+ok(cp.rows[0].errors.some((e) => /already has a color named/.test(e)), 'renaming a color onto another color refused');
+cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'Green', sku: products[2].sku! }]));
+ok(cp.rows[0].errors.some((e) => /is a product SKU/.test(e)), 'color SKU may not be a product SKU');
+cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'Green', sku: 'CLR-BK' }]));
+ok(cp.rows[0].errors.some((e) => /another color/.test(e)), 'color SKU may not belong to another color');
+cp = cplan(toCsv(colorCols, [{ parent_sku: 'NOPE-123', color: 'Green' }]));
+ok(cp.rows[0].errors.some((e) => /not an existing product/.test(e)), 'unknown parent');
+cp = cplan(toCsv(colorCols, [{ parent_sku: plainP.sku!, color_id: V_BLACK, color: 'Black' }]));
+ok(cp.rows[0].errors.some((e) => /belongs to another product/.test(e)), 'color_id of another product refused');
+cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: '' , stock: '1' }]));
+ok(cp.rows[0].errors.some((e) => /color is required/.test(e)), 'color name required');
+cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'Green', image_urls: 'https://evil.example/x.webp' }]));
+ok(cp.rows[0].errors.some((e) => /store images/.test(e)), 'color images must be store images');
 
 console.log(`catalog import: ${checks} checks passed`);

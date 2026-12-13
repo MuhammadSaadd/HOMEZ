@@ -835,6 +835,8 @@ interface VariantDraft {
   id?: string;
   variantName: string;
   color: string;
+  colorAr: string;
+  sku: string;
   size: string;
   capacity: string;
   price: string;
@@ -873,6 +875,8 @@ const emptyVariantDraft: VariantDraft = {
   id: '',
   variantName: '',
   color: '',
+  colorAr: '',
+  sku: '',
   size: '',
   capacity: '',
   price: '',
@@ -885,6 +889,8 @@ function normalizeVariantDraft(row: Row): VariantDraft {
     id: asString(row, 'id'),
     variantName: asString(row, 'variant_name', 'variantName'),
     color: asString(row, 'color'),
+    colorAr: asString(row, 'color_ar', 'colorAr'),
+    sku: asString(row, 'sku'),
     size: asString(row, 'size'),
     capacity: asString(row, 'capacity'),
     price: asNumber(row, 'price') ? String(asNumber(row, 'price')) : '',
@@ -893,10 +899,23 @@ function normalizeVariantDraft(row: Row): VariantDraft {
   };
 }
 
+const VARIANT_FIELD_LABELS: Record<Exclude<keyof VariantDraft, 'id'>, [string, string]> = {
+  color: ['Color (English), e.g. Black', 'اللون بالإنجليزية'],
+  colorAr: ['Color (Arabic), e.g. أسود', 'اللون بالعربية'],
+  sku: ['SKU', 'كود المنتج'],
+  price: ['Price (empty = product price)', 'السعر (فارغ = سعر المنتج)'],
+  stock: ['Stock', 'الكمية'],
+  variantName: ['Display name (optional)', 'اسم العرض (اختياري)'],
+  size: ['Size (optional)', 'المقاس (اختياري)'],
+  capacity: ['Capacity (optional)', 'السعة (اختياري)'],
+  image: ['Main image URL (optional)', 'رابط الصورة (اختياري)'],
+};
+
 function variantHasData(variant: VariantDraft) {
   return Boolean(
     variant.variantName.trim()
     || variant.color.trim()
+    || variant.sku.trim()
     || variant.size.trim()
     || variant.capacity.trim()
     || variant.price.trim()
@@ -984,6 +1003,8 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const [contactMessages, setContactMessages] = useState<AdminContactMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingIds, setSavingIds] = useState<string[]>([]);
+  // Active colors of products sold in colors (Inventory lists and adjusts stock per color).
+  const [inventoryVariants, setInventoryVariants] = useState<Row[]>([]);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFocusIndex, setSearchFocusIndex] = useState(0);
@@ -1030,7 +1051,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
   const [categoryFormData, setCategoryFormData] = useState(emptyCategoryForm);
   const [categorySaving, setCategorySaving] = useState(false);
   const [categoryErrors, setCategoryErrors] = useState<Record<string, string>>({});
-  const [restockProduct, setRestockProduct] = useState<Product | null>(null);
+  const [restockProduct, setRestockProduct] = useState<InventoryItem | null>(null);
   const [restockValue, setRestockValue] = useState('');
   const [reviews, setReviews] = useState<AdminReview[]>([]);
   const [reviewSavingIds, setReviewSavingIds] = useState<string[]>([]);
@@ -1236,6 +1257,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     void adminApiJson<{ counts?: { soldOut: number; one: number; two: number } }>('/api/admin/catalog/low-stock')
       .then((r) => setLowStockCounts(r.counts ?? null))
       .catch(() => setLowStockCounts(null));
+    void adminApiJson<{ variants?: Row[] }>('/api/admin/catalog/variants')
+      .then((r) => setInventoryVariants(r.variants ?? []))
+      .catch(() => setInventoryVariants([]));
     setCategories(categoriesData.map((row) => normalizeCategory(row as Row)));
     setOrderItemRows(Array.isArray(orderItemsData) ? (orderItemsData as Row[]) : []);
     setOrders(buildOrders(ordersData as Row[], orderItemsData as Row[]));
@@ -1408,13 +1432,41 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     ),
     [products, showInactiveArchived],
   );
+  // Products sold in colors appear once per color: a sold-out color must show even when the total is fine.
+  const inventoryItems = useMemo<InventoryItem[]>(() => {
+    const colorsByProduct = new Map<string, Row[]>();
+    for (const v of inventoryVariants) {
+      const pid = asString(v, 'product_id');
+      colorsByProduct.set(pid, [...(colorsByProduct.get(pid) ?? []), v]);
+    }
+    return inventoryBaseProducts.flatMap((product): InventoryItem[] => {
+      const colors = product.hasVariants ? colorsByProduct.get(product.id) ?? [] : [];
+      if (!colors.length) return [product];
+      return colors.map((v) => {
+        const stock = Math.max(0, asNumber(v, 'stock'));
+        const color = asString(v, 'color') || asString(v, 'variant_name');
+        return {
+          ...product,
+          id: `${product.id}::${asString(v, 'id')}`,
+          name: `${product.name} — ${color}`,
+          name_en: `${product.name_en || product.name} — ${color}`,
+          sku: asString(v, 'sku') || product.sku,
+          imageUrl: asString(v, 'image') || product.imageUrl,
+          stockCount: stock,
+          inStock: stock > 0,
+          inventoryProductId: product.id,
+          inventoryVariantId: asString(v, 'id'),
+        };
+      });
+    });
+  }, [inventoryBaseProducts, inventoryVariants]);
   const lowStock = useMemo(
-    () => inventoryBaseProducts.filter((product) => product.inStock && product.stockCount <= LOW_STOCK_OPS_THRESHOLD && product.stockCount > 0),
-    [inventoryBaseProducts],
+    () => inventoryItems.filter((product) => product.inStock && product.stockCount <= LOW_STOCK_OPS_THRESHOLD && product.stockCount > 0),
+    [inventoryItems],
   );
   const outOfStock = useMemo(
-    () => inventoryBaseProducts.filter((product) => !product.inStock),
-    [inventoryBaseProducts],
+    () => inventoryItems.filter((product) => !product.inStock),
+    [inventoryItems],
   );
   const visibleProducts = useMemo(
     () => inventoryBaseProducts.filter((product) => product.visible !== false),
@@ -1711,15 +1763,18 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     }
   }
 
+  /** Saves the color list in place (ids stay stable); throws so the editor shows the error. */
   async function replaceProductVariants(productId: string, variants: VariantDraft[]) {
     await assertAdminWriteAccess('products', 'update');
-    try {
-      await adminApiJson(`/api/admin/products/${encodeURIComponent(productId)}/variants`, {
+    const j = await adminApiJson<{ variants?: Row[]; product?: Row }>(`/api/admin/products/${encodeURIComponent(productId)}/variants`, {
         method: 'PUT',
         body: JSON.stringify({
-          variants: variants.map((variant) => ({
+          variants: variants.filter(variantHasData).map((variant) => ({
+            id: variant.id || undefined,
             variantName: variant.variantName,
             color: variant.color,
+            colorAr: variant.colorAr,
+            sku: variant.sku,
             size: variant.size,
             capacity: variant.capacity,
             price: variant.price,
@@ -1728,9 +1783,12 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
           })),
         }),
       });
-    } catch {
-      /* variant save is best-effort in this path */
-    }
+    setVariantDrafts((j.variants ?? []).map((row) => normalizeVariantDraft(row as Row)));
+    setInventoryVariants((current) => [
+      ...current.filter((v) => asString(v, 'product_id') !== productId),
+      ...((j.variants ?? []) as Row[]),
+    ]);
+    return j.product ? normalizeProduct(j.product as Row) : null;
   }
 
   async function handleSaveProduct() {
@@ -1882,7 +1940,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       }
       // Stock changes go through the audited adjustment (inventory history + audit log), never a direct overwrite.
       const previousStock = formMode === 'add' ? 0 : (existingProduct?.stockCount ?? null);
-      if (savedProductId && previousStock !== stockNum) {
+      const hasColorDrafts = variantDrafts.some(variantHasData);
+      // With colors, the product stock is the sum of the colors (database trigger), so it is not edited here.
+      if (savedProductId && !hasColorDrafts && previousStock !== stockNum) {
         const adj = await adminApiJson<{ product?: Row }>('/api/admin/inventory/adjust', {
           method: 'POST',
           body: JSON.stringify({ product_id: savedProductId, new_stock: stockNum, reason: 'Product editor' }),
@@ -1892,10 +1952,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
           setProducts((current) => current.map((item) => (item.id === savedProductId ? refreshed : item)));
         }
       }
-      if (savedProductId) {
-        await replaceProductVariants(savedProductId, variantDrafts);
-        const hasVariants = variantDrafts.filter(variantHasData).length > 0;
-        setProducts((current) => current.map((item) => (item.id === savedProductId ? { ...item, hasVariants } : item)));
+      if (savedProductId && (hasColorDrafts || existingProduct?.hasVariants)) {
+        const refreshed = await replaceProductVariants(savedProductId, variantDrafts);
+        if (refreshed) setProducts((current) => current.map((item) => (item.id === savedProductId ? refreshed : item)));
       }
       if (formData.isActive && !canSetActive) {
         showMessage('Activation blocked: READY requires client approval + price + image.');
@@ -1957,20 +2016,30 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     }
   }
 
-  async function handleStockAdjust(product: Product, delta: number) {
+  async function handleStockAdjust(product: InventoryItem, delta: number) {
     const nextStock = Math.max(0, product.stockCount + delta);
+    const productId = product.inventoryProductId ?? product.id;
+    const variantId = product.inventoryVariantId;
     startSaving(product.id);
 
     try {
       await assertAdminWriteAccess('products', 'update');
       const j = await adminApiJson<{ product: Row }>('/api/admin/inventory/adjust', {
         method: 'POST',
-        body: JSON.stringify({ product_id: product.id, new_stock: nextStock, reason: 'admin inventory +/- adjust' }),
+        body: JSON.stringify({
+          product_id: productId,
+          ...(variantId ? { variant_id: variantId } : {}),
+          new_stock: nextStock,
+          reason: variantId ? 'admin inventory +/- adjust (color)' : 'admin inventory +/- adjust',
+        }),
       });
       if (!j.product) throw new Error('Inventory update returned no data.');
 
       const updated = normalizeProduct(j.product as Row);
-      setProducts((current) => current.map((item) => (item.id === product.id ? updated : item)));
+      setProducts((current) => current.map((item) => (item.id === productId ? updated : item)));
+      if (variantId) {
+        setInventoryVariants((current) => current.map((v) => (asString(v, 'id') === variantId ? { ...v, stock: nextStock } : v)));
+      }
       showMessage(language === 'ar' ? 'تم تحديث المخزون.' : 'Inventory updated.');
     } catch (stockError) {
       setError(stockError instanceof Error ? stockError.message : 'Failed to update stock.');
@@ -1979,7 +2048,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     }
   }
 
-  function handleRestock(product: Product) {
+  function handleRestock(product: InventoryItem) {
     setRestockProduct(product);
     setRestockValue(String(Math.max(product.stockCount, 0) + 10));
   }
@@ -4423,12 +4492,20 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                     />
                   </FormField>
                   <FormField label={language === 'ar' ? 'الكمية المتاحة' : 'Stock'} error={formErrors.stock} required>
-                    <input
-                      type="number" min="0" step="1" value={formData.stock}
-                      onChange={(e) => { setFormData((p) => ({ ...p, stock: e.target.value })); setFormErrors((p) => ({ ...p, stock: '' })); }}
-                      className={`input-base ${formErrors.stock ? 'border-red-400' : ''}`}
-                      placeholder="0"
-                    />
+                    {variantDrafts.some(variantHasData) ? (
+                      <p className="input-base bg-gray-50 text-sm text-gray-600">
+                        {variantDrafts.filter(variantHasData).reduce((sum, v) => sum + Math.max(0, Math.floor(Number(v.stock) || 0)), 0)}
+                        {' '}
+                        <span className="text-xs">{language === 'ar' ? '(مجموع الألوان — عدّل الكمية لكل لون)' : '(sum of colors — edit each color below)'}</span>
+                      </p>
+                    ) : (
+                      <input
+                        type="number" min="0" step="1" value={formData.stock}
+                        onChange={(e) => { setFormData((p) => ({ ...p, stock: e.target.value })); setFormErrors((p) => ({ ...p, stock: '' })); }}
+                        className={`input-base ${formErrors.stock ? 'border-red-400' : ''}`}
+                        placeholder="0"
+                      />
+                    )}
                   </FormField>
                 </div>
 
@@ -4605,9 +4682,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                 <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <div>
-                      <h3 className="text-sm font-black text-gray-950">{language === 'ar' ? 'الخيارات' : 'Product Variants'}</h3>
+                      <h3 className="text-sm font-black text-gray-950">{language === 'ar' ? 'الألوان والخيارات' : 'Colors & variants'}</h3>
                       <p className="mt-1 text-xs text-gray-500">
-                        {language === 'ar' ? 'اختياري: لون، مقاس، سعة أو لتر. يتم تفعيل الحفظ بعد تطبيق جدول المتغيرات.' : 'Optional: color, size, litre/capacity. Saving variants is enabled after applying the variants table.'}
+                        {language === 'ar' ? 'لكل لون كمية وسعر وكود خاص. عند وجود ألوان تصبح كمية المنتج مجموع الألوان، وسعره أقل سعر لون. اترك السعر فارغًا لاستخدام سعر المنتج.' : 'Each color has its own stock, price and SKU. With colors, the product stock is the sum of the colors and its price is the lowest color price. Leave a price empty to use the product price.'}
                       </p>
                     </div>
                     <button
@@ -4615,35 +4692,40 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                       onClick={() => setVariantDrafts((current) => [...current, { ...emptyVariantDraft }])}
                       className="btn-outline px-3 py-2 text-xs"
                     >
-                      <Plus size={13} /> {language === 'ar' ? 'إضافة خيار' : 'Add Variant'}
+                      <Plus size={13} /> {language === 'ar' ? 'إضافة لون' : 'Add color'}
                     </button>
                   </div>
                   {variantDrafts.length === 0 ? (
                     <p className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-gray-500">
-                      {language === 'ar' ? 'لا توجد خيارات. سيستمر المنتج كسعر ومخزون واحد.' : 'No variants. Product keeps its existing single price and stock behavior.'}
+                      {language === 'ar' ? 'لا توجد ألوان. المنتج بسعر ومخزون واحد.' : 'No colors. The product has a single price and stock.'}
                     </p>
                   ) : (
                     <div className="space-y-3">
                       {variantDrafts.map((variant, index) => (
-                        <div key={index} className="rounded-lg border border-gray-200 bg-white p-3">
+                        <div key={variant.id || `new-${index}`} className="rounded-lg border border-gray-200 bg-white p-3">
                           <div className="mb-2 flex items-center justify-between">
-                            <p className="text-xs font-black text-gray-500">Variant {index + 1}</p>
+                            <p className="text-xs font-black text-gray-500">
+                              {language === 'ar' ? `لون ${index + 1}` : `Color ${index + 1}`}
+                              {variant.id ? '' : (language === 'ar' ? ' (جديد)' : ' (new)')}
+                            </p>
                             <button
                               type="button"
                               onClick={() => setVariantDrafts((current) => current.filter((_, itemIndex) => itemIndex !== index))}
                               className="text-xs font-bold text-red-600"
                             >
-                              Remove
+                              {language === 'ar' ? 'إزالة' : 'Remove'}
                             </button>
                           </div>
                           <div className="grid gap-2 sm:grid-cols-2">
-                            {(['variantName', 'color', 'size', 'capacity', 'price', 'stock', 'image'] as const).map((field) => (
+                            {(['color', 'colorAr', 'sku', 'price', 'stock', 'variantName', 'size', 'capacity', 'image'] as const).map((field) => (
                               <input
                                 key={field}
                                 value={variant[field]}
                                 onChange={(e) => setVariantDrafts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, [field]: e.target.value } : item))}
                                 className="input-base"
-                                placeholder={field === 'variantName' ? 'Variant name' : field}
+                                placeholder={VARIANT_FIELD_LABELS[field][language === 'ar' ? 1 : 0]}
+                                aria-label={VARIANT_FIELD_LABELS[field][language === 'ar' ? 1 : 0]}
+                                dir={field === 'colorAr' ? 'rtl' : field === 'sku' || field === 'image' ? 'ltr' : undefined}
                                 type={field === 'price' || field === 'stock' ? 'number' : 'text'}
                                 min={field === 'price' || field === 'stock' ? 0 : undefined}
                               />
@@ -5513,6 +5595,9 @@ function OrdersTable({
   );
 }
 
+/** A product, or one color of a product sold in colors (then id is "<product id>::<color id>"). */
+type InventoryItem = Product & { inventoryProductId?: string; inventoryVariantId?: string };
+
 function InventoryPanel({
   title,
   items,
@@ -5521,10 +5606,10 @@ function InventoryPanel({
   onRestock,
 }: {
   title: string;
-  items: Product[];
+  items: InventoryItem[];
   savingIds: string[];
-  onAdjust: (product: Product, delta: number) => Promise<void>;
-  onRestock: (product: Product) => void | Promise<void>;
+  onAdjust: (product: InventoryItem, delta: number) => Promise<void>;
+  onRestock: (product: InventoryItem) => void | Promise<void>;
 }) {
   return (
     <section className="rounded-xl border border-gray-200 bg-white shadow-sm">

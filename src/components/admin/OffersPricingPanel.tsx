@@ -81,8 +81,8 @@ export default function OffersPricingPanel({ ar }: { ar: boolean }) {
     if (!preview) return;
     setBusy(true); setMsg(null);
     try {
-      const okIds = new Set(preview.plan.filter((p) => !p.errors.length && p.changes.length).map((p) => `${p.id}|${p.row ?? ''}`));
-      const edits = preview.edits.filter((e) => okIds.has(`${e.id}|${e.row ?? ''}`));
+      const okIds = new Set(preview.plan.filter((p) => !p.errors.length && p.changes.length).map((p) => `${p.id}|${p.variant_id ?? ''}|${p.row ?? ''}`));
+      const edits = preview.edits.filter((e) => okIds.has(`${e.id}|${e.variant_id ?? ''}|${e.row ?? ''}`));
       if (!edits.length) { setMsg({ ok: false, text: tx('No valid rows to apply.', 'مفيش صفوف سليمة للتطبيق.') }); return; }
       const r = await adminApiJson<{ results: Result[]; applied: number; failed: number }>('/api/admin/offers-pricing',
         { method: 'POST', body: JSON.stringify({ action: 'apply', confirm: true, source: preview.source, edits }) });
@@ -131,7 +131,16 @@ export default function OffersPricingPanel({ ar }: { ar: boolean }) {
       price: String(r.price ?? ''), type: r.type, enabled: r.enabled ? '1' : '',
       market_price: String(r.market?.price ?? ''), url: r.market?.url ?? '', observed_date: r.market?.observed_date ?? '',
       previous_price: String(r.discount?.regular ?? ''), discount_since: r.discount?.since ?? '', discount_evidence: r.discount?.evidence ?? '',
+      ...Object.fromEntries((r.colors ?? []).map((c) => [`color:${c.variant_id}`, String(c.price ?? '')])),
     });
+  }
+  /** The product row edit, plus one price edit per color whose price was changed in the form. */
+  function editorEdits(r: PricingRow): PricingEdit[] {
+    const n = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(/[,\s]/g, '')));
+    const colorEdits = (r.colors ?? [])
+      .filter((c) => (form[`color:${c.variant_id}`] ?? '').trim() !== String(c.price ?? ''))
+      .map((c) => ({ id: r.id, variant_id: c.variant_id, version: c.version, price: n(form[`color:${c.variant_id}`] ?? '') }));
+    return [editorEdit(r), ...colorEdits];
   }
   function editorEdit(r: PricingRow): PricingEdit {
     const n = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(/[,\s]/g, '')));
@@ -203,7 +212,7 @@ export default function OffersPricingPanel({ ar }: { ar: boolean }) {
                   <tr key={`re${r.row}`} className="border-t border-gray-100 bg-red-50/50"><td className="px-2 py-1.5">{tx('Row', 'صف')} {r.row}</td><td colSpan={3} /><td className="px-2 py-1.5 font-semibold text-red-700">{r.error}</td></tr>
                 ))}
                 {preview.plan.map((p) => (
-                  <Fragment key={`${p.id}${p.row ?? ''}`}>
+                  <Fragment key={`${p.id}${p.variant_id ?? ''}${p.row ?? ''}`}>
                     {(p.changes.length ? p.changes : [{ field: '—', from: '', to: '' }]).map((c, i) => (
                       <tr key={i} className={`border-t border-gray-100 ${p.errors.length ? 'bg-red-50/50' : ''}`}>
                         {i === 0 ? <td rowSpan={Math.max(1, p.changes.length)} className="px-2 py-1.5 align-top"><span className="font-bold">{p.name}</span><span className="block text-gray-500">{p.sku}{p.row ? ` · ${tx('row', 'صف')} ${p.row}` : ''}</span></td> : null}
@@ -267,7 +276,19 @@ export default function OffersPricingPanel({ ar }: { ar: boolean }) {
                       <div className="grid gap-3 md:grid-cols-3">
                         <fieldset className="space-y-2">
                           <legend className="text-xs font-black text-gray-700">{tx('Price and offer', 'السعر والعرض')}</legend>
-                          <label className="block text-xs font-semibold text-gray-600">{tx('homeX selling price (EGP)', 'سعر بيع homeX')}<input inputMode="numeric" className={input} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
+                          {r.colors?.length ? (
+                            <div className="space-y-1">
+                              <p className="text-xs font-semibold text-gray-600">{tx('Selling price per color (EGP) — the product shows the cheapest', 'سعر البيع لكل لون — المنتج بيعرض الأرخص')}</p>
+                              {r.colors.map((c) => (
+                                <label key={c.variant_id} className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+                                  <span className="w-24 truncate" title={c.sku}>{c.color}</span>
+                                  <input inputMode="numeric" className={input} value={form[`color:${c.variant_id}`] ?? ''} onChange={(e) => setForm({ ...form, [`color:${c.variant_id}`]: e.target.value })} />
+                                </label>
+                              ))}
+                            </div>
+                          ) : (
+                            <label className="block text-xs font-semibold text-gray-600">{tx('homeX selling price (EGP)', 'سعر بيع homeX')}<input inputMode="numeric" className={input} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
+                          )}
                           <label className="block text-xs font-semibold text-gray-600">{tx('Offer type', 'نوع العرض')}
                             <select className={input} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
                               <option value="MARKET">{typeLabel('MARKET')}</option><option value="DISCOUNT">{typeLabel('DISCOUNT')}</option><option value="NONE">{typeLabel('NONE')}</option>
@@ -288,7 +309,7 @@ export default function OffersPricingPanel({ ar }: { ar: boolean }) {
                         </fieldset>
                       </div>
                       <p className="mt-2 text-[11px] text-gray-500">{tx('Customers see one offer only when homeX is at least 5% cheaper. A retailer price is never shown as a former homeX price. Stock, photos and publication are not changed here.', 'العميل بيشوف عرض واحد بس لو homeX أرخص 5% على الأقل. سعر المتجر الخارجي عمره ما يتعرض كسعر homeX قديم.')}</p>
-                      <button type="button" disabled={busy} onClick={() => void runPreview([editorEdit(r)], 'editor')} className="btn-primary mt-2 disabled:opacity-50">{tx('Review changes', 'مراجعة التغييرات')}</button>
+                      <button type="button" disabled={busy} onClick={() => void runPreview(editorEdits(r), 'editor')} className="btn-primary mt-2 disabled:opacity-50">{tx('Review changes', 'مراجعة التغييرات')}</button>
                     </td></tr>
                   ) : null}
                 </Fragment>
