@@ -754,9 +754,9 @@ export default function ProductDetailPage() {
               <p className="mb-2 text-xs font-semibold tracking-wide text-store-muted">{shelfBrand}</p>
             ) : null}
             <h1 className="font-display text-2xl font-semibold leading-tight text-store-ink md:text-3xl">{name}</h1>
-            {product.sku && (
+            {(selectedVariant?.sku || product.sku) && (
               <p className="mt-1 font-mono text-xs text-store-muted">
-                SKU: <span dir="ltr">{product.sku}</span>
+                SKU: <span dir="ltr">{selectedVariant?.sku || product.sku}</span>
               </p>
             )}
 

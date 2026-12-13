@@ -141,6 +141,27 @@ try {
   ok((await err(() => a.query('select unmerge_product_variants($1)', [m.merge_id])))?.includes('MERGE_ALREADY_UNDONE'), 'cannot undo twice');
   ok(Number((await prod(red)).price) === 8199, 'red price restored');
 
+  // ---- merge keeps the cheapest color's "was" price -------------------------------------------------------
+  // Survivor Copper 11999 (was 12450); Chrome 10499 (was 10900). The product shows 10499, so "was" must be 10900.
+  const copper = await product({ name: 'OK0060, Black/Copper', price: 11999 });
+  const chrome = await product({ name: 'OK0060, Black/Chrome', price: 10499 });
+  await a.query('update products set old_price_egp = 12450 where id=$1', [copper]);
+  await a.query('update products set old_price_egp = 10900 where id=$1', [chrome]);
+  const wasMerge = (await q1('select merge_products_into_variants($1::jsonb) r', [JSON.stringify({ primary_id: copper, name_en: 'OK0060', name_ar: 'OK0060',
+    members: [{ product_id: copper, color: 'Black/Copper' }, { product_id: chrome, color: 'Black/Chrome' }] })])).r;
+  r = await prod(copper);
+  ok(Number(r.price) === 10499 && Number(r.old_price_egp) === 10900, 'was-price follows the cheapest color (10900, not the survivor 12450)');
+  await a.query('select unmerge_product_variants($1)', [wasMerge.merge_id]);
+  r = await prod(copper);
+  ok(Number(r.price) === 11999 && Number(r.old_price_egp) === 12450, 'undo restores the survivor\'s own was-price');
+  const plain = await product({ name: 'Grinder, Black', price: 500 });
+  const plain2 = await product({ name: 'Grinder, White', price: 450 });
+  await a.query('update products set old_price_egp = 600 where id=$1', [plain]);
+  await q1('select merge_products_into_variants($1::jsonb) r', [JSON.stringify({ primary_id: plain, name_en: 'Grinder', name_ar: 'Grinder',
+    members: [{ product_id: plain, color: 'Black' }, { product_id: plain2, color: 'White' }] })]);
+  r = await prod(plain);
+  ok(Number(r.price) === 450 && r.old_price_egp === null, 'no was-price when the cheapest color had none');
+
   // ---- CSV import with colors (apply_catalog_import) ------------------------------------------------------
   const actor = randomUUID();
   const csvOps = [

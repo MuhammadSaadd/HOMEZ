@@ -175,7 +175,21 @@ ok(cp.rows[1].errors.some((e) => /more than once/.test(e)), 'duplicate color in 
 cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color_id: V_RED, color: 'Black' }]));
 ok(cp.rows[0].errors.some((e) => /already has a color named/.test(e)), 'renaming a color onto another color refused');
 cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'Green', sku: products[2].sku! }]));
-ok(cp.rows[0].errors.some((e) => /is a product SKU/.test(e)), 'color SKU may not be a product SKU');
+ok(cp.rows[0].errors.some((e) => /another product's SKU/.test(e)), 'color SKU may not be another product\'s SKU');
+
+// After a merge the surviving product's own color keeps the product's SKU: export -> re-import must still work.
+const mergedVariants = variants.map((v) => (v.id === V_BLACK ? { ...v, sku: P.sku } : v));
+const mergedPlan = (csv: string) => planImport(csv, catalog, cats, { imagePrefix: PREFIX }, mergedVariants);
+const mergedCsv = buildExportCsv(catalog, mergedVariants);
+cp = mergedPlan(mergedCsv);
+ok(cp.summary.error === 0 && cp.summary.unchanged === catalog.length + 2, `merged product (color shares the product SKU) re-imports unchanged ${JSON.stringify(cp.rows.flatMap((r) => r.errors))}`);
+const mergedRows = parseCsv(mergedCsv);
+const bkRow = mergedRows.findIndex((r, i) => i > 0 && cell(r, 'color_id') === V_BLACK);
+mergedRows[bkRow][mergedRows[0].indexOf('stock')] = '7';
+cp = mergedPlan(mergedRows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n'));
+ok(cp.summary.error === 0 && cp.ops.length === 1 && cp.ops[0].op === 'color' && cp.ops[0].stock === 7, 'stock of that color can be changed by CSV');
+cp = mergedPlan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'Green', sku: P.sku! }, { parent_sku: P.sku!, color: 'Blue', sku: P.sku! }]));
+ok(cp.rows[1].errors.some((e) => /Duplicate SKU/.test(e)), 'two color rows with the same SKU are still refused');
 cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'Green', sku: 'CLR-BK' }]));
 ok(cp.rows[0].errors.some((e) => /another color/.test(e)), 'color SKU may not belong to another color');
 cp = cplan(toCsv(colorCols, [{ parent_sku: 'NOPE-123', color: 'Green' }]));

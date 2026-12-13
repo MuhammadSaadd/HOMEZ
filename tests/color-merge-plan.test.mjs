@@ -48,6 +48,15 @@ const okka = byName('Okka');
 ok(okka && okka.status === 'review' && okka.name_en === 'Arzum Okka Turkish Coffee Machine', 'same name with different models: review group without model number');
 ok(okka.members.find((m) => m.color === 'Black/Copper').color_ar === 'أسود/نحاسي', 'Arabic color taken from specs');
 
+// Black (100, oldest, most photos) is cheaper than Red (120); the unpublished Metal (100) never counts.
+ok(style.members.find((m) => m.product_id === style.primary_id)?.color === 'Black', 'survivor is the cheapest color on sale');
+const pricier = buildColorMergePlan([
+  p({ name: 'Arzum Okka Solo OK0034, Black/Copper', brand: 'Arzum', model: 'OK0034-04', price: 10499, created: '2026-10-19T00:00:01Z' }),
+  p({ name: 'Arzum Okka Solo OK0034, Black/Chrome', brand: 'Arzum', model: 'OK0034-05', price: 9499, created: '2026-10-19T00:00:09Z' }),
+  p({ name: 'Arzum Okka Solo OK0034, Black/Gold', brand: 'Arzum', model: 'OK0034-06', price: 0, created: '2026-10-19T00:00:00Z' }),
+]).groups[0];
+ok(pricier?.members.find((m) => m.product_id === pricier.primary_id)?.color === 'Black/Chrome', 'a newer but cheaper color beats an older one; an unpriced color never survives');
+
 ok(validateGroup(style).length === 0, 'valid group passes');
 ok(validateGroup({ ...style, primary_id: 'x' }).some((e) => e.includes('primary')), 'primary must be a member');
 ok(validateGroup({ ...style, members: style.members.map((m) => ({ ...m, color: 'Black' })) }).some((e) => e.includes('same color')), 'repeated colors refused');

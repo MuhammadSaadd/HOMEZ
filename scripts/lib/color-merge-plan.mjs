@@ -97,8 +97,14 @@ function describe(p) {
 const DIFF_FIELDS = ['description_en', 'description_ar', 'key_features', 'warranty_text', 'category_slug', 'department'];
 
 function makeGroup(members, kind) {
-  // Survivor: the oldest product (its URL has had longest to be indexed), then the one with most photos.
-  const sorted = [...members].sort((a, b) => String(a.p.created_at).localeCompare(String(b.p.created_at))
+  // Survivor: the cheapest color on sale. The merged product shows the cheapest color's price, and the survivor's
+  // "was" price, market comparison and regular-price evidence stay with the product, so they must belong to that
+  // color or the discount shown would be overstated. Ties: the oldest product (its URL has had longest to be
+  // indexed), then the one with most photos.
+  const shownPrice = (m) => (m.p.is_active === true && Number(m.p.price ?? m.p.price_egp ?? 0) > 0
+    ? Number(m.p.price ?? m.p.price_egp) : Infinity);
+  const sorted = [...members].sort((a, b) => shownPrice(a) - shownPrice(b)
+    || String(a.p.created_at).localeCompare(String(b.p.created_at))
     || imageCount(b.p) - imageCount(a.p) || String(a.p.id).localeCompare(String(b.p.id)));
   const primary = sorted[0];
   const colors = members.map((m) => (m.color ?? '').toLowerCase());

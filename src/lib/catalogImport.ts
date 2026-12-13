@@ -452,9 +452,13 @@ export function planImport(
   const skuCount = new Map<string, number>();
   const idCount = new Map<string, number>();
   const modelSkus = new Map<string, Set<string>>();
+  // Product rows and color rows are counted apart: a merged product's own color keeps the product's SKU, so the
+  // same SKU on a product row and on its own color row is expected (see planColorRows).
+  const colorSkuCount = new Map<string, number>();
   for (const { rec } of allRecords) {
     const sku = (rec.sku ?? '').toUpperCase();
-    if (sku) skuCount.set(sku, (skuCount.get(sku) ?? 0) + 1);
+    const counts = isColorRow(rec) ? colorSkuCount : skuCount;
+    if (sku) counts.set(sku, (counts.get(sku) ?? 0) + 1);
     if (isColorRow(rec)) continue;
     const id = (rec.id ?? '').toLowerCase();
     if (id) idCount.set(id, (idCount.get(id) ?? 0) + 1);
@@ -708,7 +712,7 @@ export function planImport(
     if (isCreate && kind !== 'error') createSkus.add(skuKey);
   }
 
-  const colorOps = planColorRows(colorRecords, { header, current, bySku, variants, variantsByProduct, createSkus, skuCount, plan, opts });
+  const colorOps = planColorRows(colorRecords, { header, current, bySku, variants, variantsByProduct, createSkus, skuCount: colorSkuCount, plan, opts });
   // Color ops last: a product and its colors can be created by the same file.
   plan.ops = [...productOps, ...colorOps];
   plan.rows.sort((a, b) => a.line - b.line);
@@ -729,6 +733,7 @@ type ColorCtx = {
   variantsByProduct: Map<string, DbVariant[]>;
   /** SKUs of products this file creates (valid parents for new colors). */
   createSkus: Set<string>;
+  /** SKU counts among color rows only. */
   skuCount: Map<string, number>;
   plan: ImportPlan;
   opts: PlanOptions;
@@ -808,7 +813,8 @@ function planColorRows(records: { line: number; rec: Record<string, string> }[],
     if (skuRaw) {
       if (!SKU_RE.test(skuRaw)) errors.push('SKU may contain only letters, numbers and . _ - / (2-80 characters).');
       if ((skuCount.get(skuKey) ?? 0) > 1) errors.push(`Duplicate SKU in file: ${skuRaw}.`);
-      if (bySku.has(skuKey) || createSkus.has(skuKey)) errors.push(`SKU ${skuRaw} is a product SKU; give the color its own SKU or leave it empty.`);
+      // A color may share its own product's SKU (a merge keeps the surviving product's SKU on its color), never another product's.
+      if (skuKey !== parentKey && (bySku.has(skuKey) || createSkus.has(skuKey))) errors.push(`SKU ${skuRaw} is another product's SKU; give the color its own SKU or leave it empty.`);
       const owner = variantBySku.get(skuKey);
       if (owner && owner.id !== existing?.id) errors.push(`SKU ${skuRaw} already belongs to another color.`);
     }

@@ -277,6 +277,15 @@ begin
     specifications = public.strip_color_specs(specifications)
   where id = v_primary;
   perform public.sync_product_variant_rollup(v_primary);
+  -- The product now shows the cheapest color's price, so its "was" price must be that color's own. Keeping the
+  -- survivor's would overstate the discount when the survivor was not the cheapest color.
+  update public.products pr set old_price_egp = (
+    select case when min(w.was) > pr.price then min(w.was) end
+      from (select nullif(x->>'old_price_egp', '')::numeric as was,
+                   coalesce(nullif(x->>'price', '')::numeric, nullif(x->>'price_egp', '')::numeric) as price
+              from jsonb_array_elements(v_snapshot->'products') x) w
+     where w.price = pr.price)
+  where pr.id = v_primary;
 
   insert into public.product_variant_merges (primary_product_id, snapshot, variant_map, actor, note)
     values (v_primary, v_snapshot, v_map, v_actor, left(p->>'note', 500))

@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     for (let from = 0; ; from += 1000) {
       const { data, error } = await admin
         .from('product_variants')
-        .select('id,product_id,sku,color,color_ar,variant_name,variant_name_ar,price,stock,image,sort_order,products!inner(deleted_at)')
+        .select('id,product_id,sku,color,color_ar,variant_name,variant_name_ar,price,stock,image,sort_order,products!product_variants_product_id_fkey!inner(deleted_at)')
         .eq('is_active', true)
         .is('products.deleted_at', null)
         .order('product_id')

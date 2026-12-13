@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
         .limit(500),
       admin
         .from('product_variants')
-        .select('id,product_id,sku,color,color_ar,variant_name,variant_name_ar,stock,image,products!inner(id,sku,name_en,name,name_ar,image,is_active,client_approved,deleted_at)')
+        .select('id,product_id,sku,color,color_ar,variant_name,variant_name_ar,stock,image,products!product_variants_product_id_fkey!inner(id,sku,name_en,name,name_ar,image,is_active,client_approved,deleted_at)')
         .eq('is_active', true)
         .or(`stock.lte.${LOW_STOCK_MAX},stock.is.null`)
         .eq('products.is_active', true)
