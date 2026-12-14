@@ -842,6 +842,8 @@ interface VariantDraft {
   price: string;
   stock: string;
   image: string;
+  /** Read-only here: the color's previous homeX price, set with evidence in Offers & Pricing. */
+  wasPrice?: string;
 }
 
 const emptyProductForm: ProductFormState = {
@@ -896,10 +898,11 @@ function normalizeVariantDraft(row: Row): VariantDraft {
     price: asNumber(row, 'price') ? String(asNumber(row, 'price')) : '',
     stock: String(asNumber(row, 'stock')),
     image: asString(row, 'image'),
+    wasPrice: asNumber(row, 'old_price_egp') ? String(asNumber(row, 'old_price_egp')) : '',
   };
 }
 
-const VARIANT_FIELD_LABELS: Record<Exclude<keyof VariantDraft, 'id'>, [string, string]> = {
+const VARIANT_FIELD_LABELS: Record<Exclude<keyof VariantDraft, 'id' | 'wasPrice'>, [string, string]> = {
   color: ['Color (English), e.g. Black', 'اللون بالإنجليزية'],
   colorAr: ['Color (Arabic), e.g. أسود', 'اللون بالعربية'],
   sku: ['SKU', 'كود المنتج'],
@@ -1799,7 +1802,9 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
     const stockNum = Math.floor(Number(formData.stock));
     if (!Number.isFinite(stockNum) || stockNum < 0) errs.stock = language === 'ar' ? 'كمية غير صحيحة' : 'Invalid stock';
     let compareAtNum: number | null = null;
-    if (formData.compareAtPrice.trim()) {
+    // Sold in colors: each color has its own previous price (Offers & Pricing); the product's is derived from them.
+    const soldInColors = variantDrafts.some(variantHasData);
+    if (!soldInColors && formData.compareAtPrice.trim()) {
       const parsed = Number(formData.compareAtPrice);
       if (!Number.isFinite(parsed) || parsed <= 0) errs.compareAtPrice = language === 'ar' ? 'سعر غير صحيح' : 'Invalid price';
       else if (!(priceNum > 0) || parsed <= priceNum) {
@@ -1853,7 +1858,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
       name: formData.name.trim(),
       brand: formData.brand.trim() || null,
       price: priceNum,
-      old_price_egp: compareAtNum,
+      ...(soldInColors ? {} : { old_price_egp: compareAtNum }),
       market_price: marketPriceNum,
       offer_end_date: formData.offerEndDate ? new Date(formData.offerEndDate).toISOString() : null,
       competitor_name: formData.competitorName.trim() || null,
@@ -4511,6 +4516,12 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField label={language === 'ar' ? 'السعر قبل الخصم (جنيه) — اختياري' : 'Compare-at price (EGP) — optional'} error={formErrors.compareAtPrice}>
+                    {variantDrafts.some(variantHasData) ? (
+                      <p className="input-base bg-gray-50 text-sm text-gray-600">
+                        {formData.compareAtPrice || '—'}{' '}
+                        <span className="text-xs">{language === 'ar' ? '(من أرخص لون متاح — سعر كل لون السابق من «العروض والأسعار»)' : '(from the cheapest color in stock — set each color\'s previous price in Offers & Pricing)'}</span>
+                      </p>
+                    ) : (<>
                     <input
                       type="number" min="0" step="0.01" value={formData.compareAtPrice}
                       onChange={(e) => { setFormData((p) => ({ ...p, compareAtPrice: e.target.value })); setFormErrors((p) => ({ ...p, compareAtPrice: '' })); }}
@@ -4527,6 +4538,7 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                         </p>
                       ) : null;
                     })()}
+                    </>)}
                   </FormField>
                   <div className="hidden sm:block" />
                 </div>
@@ -4731,6 +4743,13 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
                               />
                             ))}
                           </div>
+                          {variant.wasPrice ? (
+                            <p className="mt-2 text-xs text-gray-500">
+                              {language === 'ar'
+                                ? `السعر السابق: ${variant.wasPrice} جنيه (يتعدّل من «العروض والأسعار»)`
+                                : `Previous price: ${variant.wasPrice} EGP (edit it in Offers & Pricing)`}
+                            </p>
+                          ) : null}
                         </div>
                       ))}
                     </div>

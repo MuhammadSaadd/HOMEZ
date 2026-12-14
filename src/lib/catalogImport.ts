@@ -33,7 +33,7 @@ export const CSV_COLUMNS = [
   'image_urls',
   'updated_at',
   // Colors: a row with parent_sku + color is one color of the product whose SKU is parent_sku. On such a row only
-  // sku (the color's SKU), price_egp, stock, image_urls, color, color_ar and color_id apply.
+  // sku (the color's SKU), price_egp, compare_at_price_egp, stock, image_urls, color, color_ar and color_id apply.
   'parent_sku',
   'color',
   'color_ar',
@@ -82,6 +82,8 @@ export type DbVariant = {
   variant_name_ar: string | null;
   sku: string | null;
   price: number | string | null;
+  /** The color's own previous homeX price ("was" price). */
+  old_price_egp?: number | string | null;
   stock: number | null;
   images: unknown;
   image: string | null;
@@ -90,7 +92,7 @@ export type DbVariant = {
 };
 
 /** Active colors only; removing a color is done in the product editor (it is kept for order history). */
-export const DB_VARIANT_COLUMNS = 'id,product_id,color,variant_name,color_ar,variant_name_ar,sku,price,stock,images,image,sort_order,updated_at';
+export const DB_VARIANT_COLUMNS = 'id,product_id,color,variant_name,color_ar,variant_name_ar,sku,price,old_price_egp,stock,images,image,sort_order,updated_at';
 
 export const DB_PRODUCT_COLUMNS =
   'id,sku,model,brand,name_en,name,name_ar,category_slug,subcategory,category,price,old_price_egp,stock,stock_count,is_active,client_approved,is_featured,featured_homepage,description_en,description,description_ar,specifications,key_features,images,image,updated_at';
@@ -273,6 +275,7 @@ export function exportColorRow(parent: DbProduct, v: DbVariant): Record<CsvColum
     sku: str(v.sku),
     name_en: `${str(parent.name_en || parent.name)} — ${colorName(v)}`,
     price_egp: price == null || price <= 0 ? '' : String(price),
+    compare_at_price_egp: num(v.old_price_egp) == null ? '' : String(num(v.old_price_egp)),
     stock: String(stock),
     availability: availabilityOf(stock),
     image_urls: variantImages(v).join(' | '),
@@ -594,9 +597,12 @@ export function planImport(
       errors.push('compare_at_price_egp must be greater than the selling price (leave it empty for no discount).');
     }
 
-    // A product sold in colors takes its price (cheapest color) and stock (sum) from its colors.
+    // A product sold in colors takes its price, previous price (cheapest color in stock) and stock (sum) from its colors.
     if (soldInColors && !isCreate && fields.price !== undefined) {
       errors.push('This product is sold in colors: set price_egp on each color row (the product shows the cheapest).');
+    }
+    if (soldInColors && !isCreate && fields.old_price_egp !== undefined) {
+      errors.push('This product is sold in colors: set compare_at_price_egp on each color row (each color has its own previous price).');
     }
     if (soldInColors && !hasColorsNow && existing) {
       warnings.push(`This file adds colors: the product's stock (${stockOf(existing)}) and price will come from its colors from now on.`);
@@ -829,6 +835,23 @@ function planColorRows(records: { line: number; rec: Record<string, string> }[],
         if (cur !== p) {
           fields.price = p;
           changes.push({ field: 'price_egp', from: cur == null || cur <= 0 ? '' : String(cur), to: String(p) });
+        }
+      }
+    }
+
+    // The color's own previous homeX price (empty = no previous price, as on a product row).
+    if (has('compare_at_price_egp')) {
+      const raw = (rec.compare_at_price_egp ?? '').trim();
+      const before = existing ? num(existing.old_price_egp) : null;
+      const c = raw ? parseMoney(raw) : null;
+      if (c !== null && (!Number.isFinite(c) || c <= 0 || c >= MAX_PRICE)) errors.push('compare_at_price_egp must be a positive EGP amount or empty.');
+      else {
+        const price = typeof fields.price === 'number' ? fields.price : existing ? num(existing.price) : null;
+        if (c !== null && !(price != null && price > 0 && c > price)) {
+          errors.push('compare_at_price_egp must be greater than this color\'s selling price (leave it empty for no discount).');
+        } else if (before !== c) {
+          fields.old_price_egp = c;
+          changes.push({ field: 'compare_at_price_egp', from: before == null ? '' : String(before), to: c == null ? '' : String(c) });
         }
       }
     }

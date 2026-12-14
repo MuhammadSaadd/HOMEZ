@@ -77,8 +77,12 @@ export async function POST(request: NextRequest) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const { data: row } = await admin.from('store_settings').select('value,updated_at').eq('key', MARKET_KEY).maybeSingle();
       const store = { items: {}, ...((row?.value as { items?: Record<string, MarketItem> }) ?? {}) } as { items: Record<string, MarketItem> };
-      const { data: prods } = await admin.from('products').select('id,price');
-      const prices = new Map((prods ?? []).map((p) => [p.id, Number(p.price)]));
+      const [{ data: prods }, { data: colors }] = await Promise.all([
+        admin.from('products').select('id,price'),
+        admin.from('product_variants').select('id,price').eq('is_active', true),
+      ]);
+      // Records are keyed by product id, or by color id for products sold in colors (checked against that color's price).
+      const prices = new Map([...(prods ?? []), ...(colors ?? [])].map((p) => [p.id, Number(p.price)]));
       const result = fn(store.items, prices);
       const now = new Date().toISOString();
       if (!row) {
@@ -133,8 +137,10 @@ export async function POST(request: NextRequest) {
         if (!dateOk) throw new Error('The observation date is required to publish (or save as a hidden draft).');
         if (body.confirm !== true) throw new Error('Confirm the listing is the exact model and variant, new, and that the price is its current cash price.');
       }
-      const { data: p } = await admin.from('products').select('sku,brand,model,price').eq('id', id).single();
+      const { data: p } = await admin.from('products').select('sku,brand,model,price,has_variants').eq('id', id).single();
       if (!p) throw new Error('Product not found.');
+      // Colors can differ in price, so each color is compared with its own listing (Admin → Offers & Pricing, per color).
+      if (p.has_variants) throw new Error('This product is sold in colors: add the market comparison on each color in Offers & Pricing.');
       const eligible = !!marketComparisonOf(Number(p.price), { price, observedAt: new Date().toISOString() });
       const observed_at = dateOk ? `${date}T12:00:00.000Z` : new Date().toISOString();
       const publish = !draft && eligible && body.enabled !== false;

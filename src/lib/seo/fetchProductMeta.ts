@@ -3,6 +3,8 @@
 import { BRAND_NAME, BRAND_SOCIAL_IMAGE, SITE_URL as BASE_URL } from '@/lib/brand';
 
 export type ProductMetaRow = {
+  /** Active colors (products sold in colors): their prices give the search-result price range. */
+  product_variants?: { price: number | null; stock: number | null; is_active: boolean | null }[] | null;
   id?: string;
   slug?: string | null;
   sku?: string | null;
@@ -62,7 +64,7 @@ export async function fetchProductMetaForSeo(id: string): Promise<ProductMetaRow
   const endpoint = new URL('/rest/v1/products', supabaseUrl);
   endpoint.searchParams.set(
     'select',
-    'id,slug,sku,model,in_stock,name,name_en,name_ar,brand,category,description,description_en,description_ar,short_description_en,short_description_ar,image_url,image,price_egp,price,is_active,client_approved',
+    'id,slug,sku,model,in_stock,name,name_en,name_ar,brand,category,description,description_en,description_ar,short_description_en,short_description_ar,image_url,image,price_egp,price,is_active,client_approved,product_variants!product_variants_product_id_fkey(price,stock,is_active)',
   );
   // Product URLs use the slug (e.g. /products/braun-mq9187); legacy links may use the UUID.
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
@@ -111,7 +113,20 @@ export function buildProductJsonLd(row: ProductMetaRow, url: string): Record<str
     ...(row.model ? { mpn: row.model } : {}),
     ...(row.brand ? { brand: { '@type': 'Brand', name: stripNoise(String(row.brand)) } } : {}),
   };
-  if (Number.isFinite(price) && price > 0) {
+  const colorPrices = (row.product_variants ?? [])
+    .filter((v) => v.is_active && Number(v.price) > 0)
+    .map((v) => Math.round(Number(v.price)));
+  const allColorsPriced = colorPrices.length > 0 && colorPrices.length === (row.product_variants ?? []).filter((v) => v.is_active).length;
+  if (allColorsPriced && new Set(colorPrices).size > 1) {
+    // Colors at different prices: one offer range from the cheapest to the dearest color.
+    product.offers = {
+      '@type': 'AggregateOffer', url, priceCurrency: 'EGP',
+      lowPrice: Math.min(...colorPrices), highPrice: Math.max(...colorPrices), offerCount: colorPrices.length,
+      availability: row.in_stock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      seller: { '@type': 'Organization', name: BRAND_NAME },
+    };
+  } else if (Number.isFinite(price) && price > 0) {
     product.offers = {
       '@type': 'Offer', url, priceCurrency: 'EGP', price: Math.round(price),
       availability: row.in_stock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',

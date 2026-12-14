@@ -10,6 +10,8 @@ import { useLanguage } from '@/context/LanguageContext';
 import ProductImage from '@/components/ui/ProductImage';
 import { formatPrice } from '@/lib/format';
 import { useMarketComparison } from '@/components/ui/MarketComparison';
+import ProductColorDots, { useProductColors } from '@/components/ui/ProductColorDots';
+import { fromColorOf } from '@/lib/productColors';
 import { marketLabels, pickLabel } from '@/lib/pricing';
 import { publicBrandLabel } from '@/lib/brandDisplay';
 import { discountPercentOf, hasApprovedPrice, priceComingSoon, referencePriceLabel, savingOf, stockLabel, stockStateOf, validCompareAt } from '@/lib/pricing';
@@ -124,8 +126,14 @@ export default function ProductCard({
   const isAvail = stockState !== 'sold_out';
   const compareAt = contactForPrice ? null : validCompareAt(product.price, product.oldPrice);
   const discount = compareAt ? discountPercentOf(product.price, compareAt) : 0;
+  // Sold in colors: the "From" price is the cheapest color in stock; its market reference is kept under that color.
+  const colors = useProductColors(product.id, Boolean(product.hasVariants));
+  const fromColor = fromColorOf(colors);
   // A verified retailer price is shown only when there is no homeX offer on the product.
-  const market = useMarketComparison(product.id, contactForPrice || compareAt ? undefined : product.price);
+  const market = useMarketComparison(
+    product.hasVariants ? fromColor?.id : product.id,
+    contactForPrice || compareAt ? undefined : product.price,
+  );
   const marketText = market ? marketLabels(ar, market) : null;
 
 
@@ -232,6 +240,10 @@ export default function ProductCard({
               <p className="mt-0.5 text-[11px] font-semibold text-homex-terracotta-ink md:text-xs">
                 {ar ? `وفر ${formatPrice(savingOf(product.price, compareAt), language)}` : `Save ${formatPrice(savingOf(product.price, compareAt), language)}`}
               </p>
+            ) : null}
+
+            {colors && !contactForPrice ? (
+              <ProductColorDots colors={colors} href={product.id} fallbackPrice={product.price} language={language} />
             ) : null}
 
             {stockState === 'in_stock' || contactForPrice ? null : (

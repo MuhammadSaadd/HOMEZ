@@ -13,6 +13,8 @@ export const dynamic = 'force-dynamic';
 
 const MAX_ITEMS = 30;
 const REVIEW_KEY = 'regular_price_review';
+/** Products sold in colors are priced and offered per color (Offers & Pricing); product-level writes here would be overwritten. */
+const SOLD_IN_COLORS = 'This product is sold in colors: set offers on each color in Offers & Pricing.';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Owner decisions on regular-price proposals. A proposal itself is never shown to customers; only approvals are. */
@@ -95,7 +97,8 @@ export async function POST(request: NextRequest) {
     for (const id of ids) {
       // Ending an offer restores the struck price as the selling price; for a regular-price reference that would RAISE it.
       if (isReferenceComparison(review, id)) { results.push({ id, ok: false, error: 'This is a regular-price comparison; disable it in the review instead.' }); continue; }
-      const { data: p } = await admin.from('products').select('id,sku,price,old_price_egp').eq('id', id).maybeSingle();
+      const { data: p } = await admin.from('products').select('id,sku,price,old_price_egp,has_variants').eq('id', id).maybeSingle();
+      if (p?.has_variants) { results.push({ id, ok: false, error: SOLD_IN_COLORS }); continue; }
       if (!p || !(Number(p.old_price_egp) > Number(p.price))) { results.push({ id, ok: false, error: 'Not an active offer.' }); continue; }
       const { data: upd } = await admin.from('products')
         .update({ price: Number(p.old_price_egp), old_price_egp: null, is_on_sale: false })
@@ -128,7 +131,7 @@ export async function POST(request: NextRequest) {
     items.push({ id: r.id, sale_price: sale });
   }
   const { data: rows, error } = await admin.from('products')
-    .select('id,sku,brand,model,name_en,price,old_price_egp,stock_count,is_active,client_approved,deleted_at,needs_price,price_strategy')
+    .select('id,sku,brand,model,name_en,price,old_price_egp,stock_count,is_active,client_approved,deleted_at,needs_price,price_strategy,has_variants')
     .in('id', items.map((i) => i.id));
   if (error) return NextResponse.json({ ok: false, error: 'Could not load products.' }, { status: 400 });
   const byId = new Map((rows ?? []).map((p) => [p.id, p]));
@@ -137,6 +140,7 @@ export async function POST(request: NextRequest) {
     const current = p ? Number(p.price) : 0;
     const problems: string[] = [];
     if (!p || !p.is_active || !p.client_approved || p.deleted_at) problems.push('not published');
+    else if (p.has_variants) problems.push(SOLD_IN_COLORS);
     else {
       if (!(current > 0) || p.needs_price || ['pending', 'contact', 'inquiry'].includes(String(p.price_strategy ?? ''))) problems.push('has no approved price');
       if (Number(p.old_price_egp) > current) problems.push('already on offer');
@@ -192,13 +196,14 @@ async function handleReference(admin: Admin, uid: string, action: string, body: 
     if (evidence.length < 10) throw new Error('Describe the evidence (e.g. the price list or period the regular price was charged).');
     if (!DATE_RE.test(since) || since > today) throw new Error('Enter the date since which the regular price applied (not in the future).');
   }
-  const { data: rows, error } = await admin.from('products').select('id,sku,price,old_price_egp,is_active,client_approved,deleted_at').in('id', items.map((i) => i.id));
+  const { data: rows, error } = await admin.from('products').select('id,sku,price,old_price_egp,is_active,client_approved,deleted_at,has_variants').in('id', items.map((i) => i.id));
   if (error) throw new Error('Could not load products.');
   const byId = new Map((rows ?? []).map((p) => [p.id, p]));
   const results: { id: string; sku: string; ok: boolean; error?: string; percent?: number }[] = [];
   for (const i of items) {
     const p = byId.get(i.id);
     if (!p) { results.push({ id: i.id, sku: '', ok: false, error: 'Not found.' }); continue; }
+    if (p.has_variants) { results.push({ id: i.id, sku: p.sku, ok: false, error: SOLD_IN_COLORS }); continue; }
     const price = Number(p.price);
     const current = review.items[p.id];
     const live = Number(p.old_price_egp) > price;
