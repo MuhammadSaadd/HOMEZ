@@ -2884,7 +2884,6 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
         >
           <LogOut size={16} /> {adminUiLanguage === 'ar' ? 'تسجيل الخروج' : 'Sign out'}
         </button>
-        <p className="mt-3 text-center text-[10px] text-gray-700">Powered by Ivori Digitals</p>
       </div>
     </div>
   );
@@ -4242,10 +4241,6 @@ function AdminControlSystemImpl({ initialSection = 'Dashboard' }: { initialSecti
             </>
           )}
         </main>
-
-        <footer className="border-t border-gray-200 px-6 py-3 text-center text-xs font-semibold text-gray-400">
-          Powered by <span className="text-gray-500">Ivori Digitals</span>
-        </footer>
       </div>
 
       {categoryFormOpen && (

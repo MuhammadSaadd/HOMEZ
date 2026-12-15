@@ -26,7 +26,7 @@ npx tsc --noEmit        # type check
 npm run lint
 npm run build / npm start
 npm run test:geidea  test:pricing  test:offers-pricing  test:catalog-import
-npm run test:catalog-search  test:search-real  test:search-variants  test:footer  test:images
+npm run test:catalog-search  test:search-real  test:search-variants  test:images
 ```
 Browser/API suites live in `tests/live/` (need a running `next start` plus `.env.local`; they create `TEST ORDER` rows, so run them locally or against a throwaway project — see §14 cleanup). Example: `BASE=http://localhost:3111 node tests/live/verify-admin-unauth.mjs`. Offline Playwright fixture suite: `tests/lab/` (`pip install -r tests/lab/requirements.txt`, `playwright install chromium`, `tests/lab/run_fixture_suite.ps1`). Database tests (embedded Postgres, `tests/db/checkout.test.mjs`) need `embedded-postgres` and `pg` installed outside the repo; set `HOMEX_ROOT` to the repo root.
 
@@ -113,4 +113,3 @@ Browser/API suites live in `tests/live/` (need a running `next start` plus `.env
 - Canonical site: `https://www.homex-eg.com`. Legacy `imzoneonline.com` / `www.imzoneonline.com` 301-redirect to it (`vercel.json`).
 - The domain registrar and DNS host are **not recorded in the repo**; confirm with the owner. Do not change DNS without the owner.
 - Accounts the owner must grant or transfer: GitHub (`adammohamedalex2000-lang/HOMEZ`), Vercel team and project `imzone-store`, Supabase project `bvpwbvjgleelcodgaeeb`, Geidea merchant portal (TEST and LIVE keys), GA4 property, Meta Pixel / Business account, domain registrar, store email/WhatsApp.
-- Footer credit "Powered by Ivori Digitals" is in `src/components/layout/IvoriCredit.tsx` (covered by `npm run test:footer`).

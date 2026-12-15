@@ -7,7 +7,6 @@ import { useLanguage } from '@/context/LanguageContext';
 import { RETAIL_DEPARTMENTS } from '@/lib/retailNav';
 import { useDepartmentAvailability, visibleDepartments } from '@/lib/departmentAvailability';
 import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
-import IvoriCredit from '@/components/layout/IvoriCredit';
 import HomexLogo from '@/components/brand/HomexLogo';
 import { STORE_ADDRESS_AR, STORE_ADDRESS_EN, STORE_EMAIL_DISPLAY } from '@/lib/sitePublic';
 
@@ -119,7 +118,6 @@ export default function Footer() {
           <p>
             © {new Date().getFullYear()} {BRAND_NAME}
           </p>
-          <IvoriCredit />
         </div>
       </div>
     </footer>
