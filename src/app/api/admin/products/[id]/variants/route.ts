@@ -13,7 +13,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const MAX_VARIANTS = 50;
 const VARIANT_LIST_SELECT =
-  'id,product_id,variant_name,variant_name_ar,color,color_ar,size,capacity,sku,price,stock,image,images,is_active,sort_order,created_at';
+  'id,product_id,variant_name,variant_name_ar,color,color_ar,size,capacity,sku,price,old_price_egp,stock,image,images,is_active,sort_order,created_at';
 
 function forbidden() {
   return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });

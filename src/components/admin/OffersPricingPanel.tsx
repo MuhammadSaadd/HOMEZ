@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { adminApiJson, adminFetch } from '@/lib/adminApiClient';
-import type { OfferType, PlannedRow, PricingEdit, PricingRow } from '@/lib/offersPricing';
+import type { ColorPriceRow, OfferType, PlannedRow, PricingEdit, PricingRow } from '@/lib/offersPricing';
 
 type Result = { id: string; sku: string; row?: number; ok: boolean; error?: string; changes?: number };
 type Preview = { plan: PlannedRow[]; edits: PricingEdit[]; source: 'editor' | 'excel'; rowErrors?: { row: number; error: string }[]; unchanged?: number };
@@ -19,6 +19,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 /**
  * Offers & Pricing (owner): one table for homeX selling prices, external market comparisons and genuine homeX
  * discounts, with an Excel download → edit → upload workflow. Every write goes through a server-side preview first.
+ * Products sold in colors: each color has its own price and offers; the editor works on one color at a time.
  */
 export default function OffersPricingPanel({ ar }: { ar: boolean }) {
   const tx = (en: string, a: string) => (ar ? a : en);
@@ -29,6 +30,8 @@ export default function OffersPricingPanel({ ar }: { ar: boolean }) {
   const [page, setPage] = useState(0);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
+  /** The color being edited (products sold in colors), else null. */
+  const [subject, setSubject] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<Preview | null>(null);
   const [results, setResults] = useState<Result[] | null>(null);
@@ -124,37 +127,51 @@ export default function OffersPricingPanel({ ar }: { ar: boolean }) {
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   }
 
-  function openEditor(r: PricingRow) {
-    if (open === r.id) { setOpen(null); return; }
-    setOpen(r.id);
+  /** Loads one product (or one of its colors) into the editor form. */
+  function fillForm(o: PricingRow | ColorPriceRow) {
     setForm({
-      price: String(r.price ?? ''), type: r.type, enabled: r.enabled ? '1' : '',
-      market_price: String(r.market?.price ?? ''), url: r.market?.url ?? '', observed_date: r.market?.observed_date ?? '',
-      previous_price: String(r.discount?.regular ?? ''), discount_since: r.discount?.since ?? '', discount_evidence: r.discount?.evidence ?? '',
-      ...Object.fromEntries((r.colors ?? []).map((c) => [`color:${c.variant_id}`, String(c.price ?? '')])),
+      price: String(o.price ?? ''), type: o.type, enabled: o.enabled ? '1' : '',
+      market_price: String(o.market?.price ?? ''), url: o.market?.url ?? '', observed_date: o.market?.observed_date ?? '',
+      previous_price: String(o.discount?.regular ?? ''), discount_since: o.discount?.since ?? '', discount_evidence: o.discount?.evidence ?? '',
     });
   }
-  /** The product row edit, plus one price edit per color whose price was changed in the form. */
-  function editorEdits(r: PricingRow): PricingEdit[] {
-    const n = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(/[,\s]/g, '')));
-    const colorEdits = (r.colors ?? [])
-      .filter((c) => (form[`color:${c.variant_id}`] ?? '').trim() !== String(c.price ?? ''))
-      .map((c) => ({ id: r.id, variant_id: c.variant_id, version: c.version, price: n(form[`color:${c.variant_id}`] ?? '') }));
-    return [editorEdit(r), ...colorEdits];
+  function openEditor(r: PricingRow, variantId?: string) {
+    if (open === r.id && (variantId === undefined || variantId === subject)) { setOpen(null); return; }
+    setOpen(r.id);
+    const c = r.colors?.length ? r.colors.find((x) => x.variant_id === variantId) ?? r.colors[0] : null;
+    setSubject(c?.variant_id ?? null);
+    fillForm(c ?? r);
   }
+  function pickColor(r: PricingRow, variantId: string) {
+    const c = r.colors?.find((x) => x.variant_id === variantId);
+    if (!c) return;
+    setSubject(variantId);
+    fillForm(c);
+  }
+  /** One edit: the product's, or the selected color's (its own price and offers). */
   function editorEdit(r: PricingRow): PricingEdit {
     const n = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(/[,\s]/g, '')));
     const t = (v: string) => (v.trim() === '' ? undefined : v.trim());
+    const c = subject ? r.colors?.find((x) => x.variant_id === subject) : undefined;
     return {
-      id: r.id, version: r.version, price: n(form.price), type: form.type as OfferType, enabled: form.enabled === '1',
+      id: r.id, ...(c ? { variant_id: c.variant_id } : {}), version: c ? c.version : r.version,
+      price: n(form.price), type: form.type as OfferType, enabled: form.enabled === '1',
       market_price: form.market_price.trim().toUpperCase() === 'CLEAR' ? null : n(form.market_price), url: t(form.url), observed_date: t(form.observed_date),
       previous_price: form.previous_price.trim().toUpperCase() === 'CLEAR' ? null : n(form.previous_price), discount_since: t(form.discount_since), discount_evidence: t(form.discount_evidence),
     };
   }
+  /** Bulk offer switch; for a product sold in colors it applies to each of its colors. */
   function bulk(type: OfferType, enabled: boolean) {
-    const edits = rows.filter((r) => sel.has(r.id)).map((r) => ({ id: r.id, version: r.version, type, enabled }));
+    const edits = rows.filter((r) => sel.has(r.id)).flatMap((r): PricingEdit[] => (r.colors?.length
+      ? r.colors.map((c) => ({ id: r.id, variant_id: c.variant_id, version: c.version, type, enabled }))
+      : [{ id: r.id, version: r.version, type, enabled }]));
     if (edits.length) void runPreview(edits, 'editor');
   }
+  const statusCell = (o: PricingRow | ColorPriceRow) => (o.shown !== 'NONE'
+    ? <span className="rounded-full bg-green-50 px-2 py-0.5 font-bold text-green-800">{tx('Shown', 'ظاهر')}</span>
+    : o.market || o.discount ? <span className="rounded-full bg-gray-100 px-2 py-0.5 font-bold text-gray-600" title={o.hidden_reason}>{o.hidden_reason ? tx('Hidden (<5%)', 'مخفي (<5%)') : tx('Disabled', 'متوقف')}</span>
+      : <span className="text-gray-400">—</span>);
+  const refOf = (o: PricingRow | ColorPriceRow) => (o.type === 'DISCOUNT' ? o.discount?.regular : o.type === 'MARKET' ? o.market?.price : null);
 
   const typeLabel = (t: OfferType) => (t === 'MARKET' ? tx('Market comparison', 'مقارنة سوق') : t === 'DISCOUNT' ? tx('homeX discount', 'خصم homeX') : tx('None', 'لا يوجد'));
   const input = 'w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm';
@@ -255,40 +272,45 @@ export default function OffersPricingPanel({ ar }: { ar: boolean }) {
             {loading ? <tr><td colSpan={8} className="px-3 py-6 text-center text-gray-500">{tx('Loading…', 'جاري التحميل…')}</td></tr> : null}
             {!loading && !view.length ? <tr><td colSpan={8} className="px-3 py-6 text-center text-gray-500">{tx('No products match.', 'مفيش منتجات مطابقة.')}</td></tr> : null}
             {view.map((r) => {
-              const ref = r.type === 'DISCOUNT' ? r.discount?.regular : r.type === 'MARKET' ? r.market?.price : null;
+              const ref = refOf(r);
+              const editing = r.colors?.find((c) => c.variant_id === subject);
               return (
                 <Fragment key={r.id}>
                   <tr className="border-t border-gray-100">
                     <td className="px-2 py-2"><input type="checkbox" aria-label={`${tx('Select', 'تحديد')} ${r.sku}`} checked={sel.has(r.id)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })} /></td>
                     <td className="px-2 py-2"><span className="block font-bold text-gray-900">{r.brand} {r.model}</span><span className="block text-xs text-gray-500">{r.sku}{r.published ? '' : ` · ${tx('unpublished', 'غير منشور')}`}</span></td>
-                    <td className="px-2 py-2 text-end font-bold tabular-nums">{egp(r.price)}</td>
+                    <td className="px-2 py-2 text-end font-bold tabular-nums">{r.colors?.length ? <span className="me-1 text-[11px] font-semibold text-gray-500">{tx('From', 'يبدأ من')}</span> : null}{egp(r.price)}</td>
                     <td className="px-2 py-2 text-end tabular-nums text-gray-600">{egp(ref)}{r.type === 'MARKET' && r.market ? <span className="block text-[11px]">{r.market.retailer} · {r.market.observed_date}</span> : null}</td>
                     <td className="px-2 py-2 text-end tabular-nums">{r.savings ? <>{egp(r.savings)}<span className="block text-[11px] text-gray-500">{r.percent}%</span></> : '—'}</td>
                     <td className="px-2 py-2 text-xs">{typeLabel(r.type)}</td>
-                    <td className="px-2 py-2 text-xs">{r.shown !== 'NONE'
-                      ? <span className="rounded-full bg-green-50 px-2 py-0.5 font-bold text-green-800">{tx('Shown', 'ظاهر')}</span>
-                      : r.market || r.discount ? <span className="rounded-full bg-gray-100 px-2 py-0.5 font-bold text-gray-600" title={r.hidden_reason}>{r.hidden_reason ? tx('Hidden (<5%)', 'مخفي (<5%)') : tx('Disabled', 'متوقف')}</span>
-                        : <span className="text-gray-400">—</span>}</td>
+                    <td className="px-2 py-2 text-xs">{statusCell(r)}</td>
                     <td className="px-2 py-2 text-end"><button type="button" onClick={() => openEditor(r)} aria-expanded={open === r.id} className="rounded-md border border-gray-300 px-2 py-1 text-xs font-bold text-gray-700 hover:bg-gray-50">{open === r.id ? tx('Close', 'قفل') : tx('Edit', 'تعديل')}</button></td>
                   </tr>
+                  {(r.colors ?? []).map((c) => (
+                    <tr key={c.variant_id} className={`border-t border-gray-50 text-xs ${open === r.id && subject === c.variant_id ? 'bg-brand-50/50' : ''}`}>
+                      <td />
+                      <td className="px-2 py-1.5 ps-5 text-gray-700"><span className="font-semibold">↳ {c.color}</span>{c.sku ? <span className="ms-1 text-gray-400">{c.sku}</span> : null}</td>
+                      <td className="px-2 py-1.5 text-end font-semibold tabular-nums">{egp(c.price)}</td>
+                      <td className="px-2 py-1.5 text-end tabular-nums text-gray-600">{egp(refOf(c))}</td>
+                      <td className="px-2 py-1.5 text-end tabular-nums">{c.savings ? <>{egp(c.savings)} <span className="text-gray-500">{c.percent}%</span></> : '—'}</td>
+                      <td className="px-2 py-1.5">{typeLabel(c.type)}</td>
+                      <td className="px-2 py-1.5">{statusCell(c)}</td>
+                      <td className="px-2 py-1.5 text-end"><button type="button" onClick={() => openEditor(r, c.variant_id)} className="rounded-md border border-gray-200 px-2 py-0.5 text-[11px] font-bold text-gray-600 hover:bg-gray-50">{tx('Edit', 'تعديل')}</button></td>
+                    </tr>
+                  ))}
                   {open === r.id ? (
                     <tr className="bg-gray-50/70"><td colSpan={8} className="px-3 py-3">
                       <div className="grid gap-3 md:grid-cols-3">
                         <fieldset className="space-y-2">
                           <legend className="text-xs font-black text-gray-700">{tx('Price and offer', 'السعر والعرض')}</legend>
                           {r.colors?.length ? (
-                            <div className="space-y-1">
-                              <p className="text-xs font-semibold text-gray-600">{tx('Selling price per color (EGP) — the product shows the cheapest', 'سعر البيع لكل لون — المنتج بيعرض الأرخص')}</p>
-                              {r.colors.map((c) => (
-                                <label key={c.variant_id} className="flex items-center gap-2 text-xs font-semibold text-gray-600">
-                                  <span className="w-24 truncate" title={c.sku}>{c.color}</span>
-                                  <input inputMode="numeric" className={input} value={form[`color:${c.variant_id}`] ?? ''} onChange={(e) => setForm({ ...form, [`color:${c.variant_id}`]: e.target.value })} />
-                                </label>
-                              ))}
-                            </div>
-                          ) : (
-                            <label className="block text-xs font-semibold text-gray-600">{tx('homeX selling price (EGP)', 'سعر بيع homeX')}<input inputMode="numeric" className={input} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
-                          )}
+                            <label className="block text-xs font-semibold text-gray-600">{tx('Color', 'اللون')}
+                              <select className={input} value={subject ?? ''} onChange={(e) => pickColor(r, e.target.value)}>
+                                {r.colors.map((c) => <option key={c.variant_id} value={c.variant_id}>{c.color}{c.sku ? ` · ${c.sku}` : ''}</option>)}
+                              </select>
+                            </label>
+                          ) : null}
+                          <label className="block text-xs font-semibold text-gray-600">{editing ? tx(`Selling price of ${editing.color} (EGP)`, `سعر بيع ${editing.color}`) : tx('homeX selling price (EGP)', 'سعر بيع homeX')}<input inputMode="numeric" className={input} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
                           <label className="block text-xs font-semibold text-gray-600">{tx('Offer type', 'نوع العرض')}
                             <select className={input} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
                               <option value="MARKET">{typeLabel('MARKET')}</option><option value="DISCOUNT">{typeLabel('DISCOUNT')}</option><option value="NONE">{typeLabel('NONE')}</option>
@@ -308,8 +330,9 @@ export default function OffersPricingPanel({ ar }: { ar: boolean }) {
                           <label className="block text-xs font-semibold text-gray-600">{tx('Evidence (price list, invoice period…)', 'الإثبات (قائمة أسعار، فواتير…)')}<input className={input} value={form.discount_evidence} onChange={(e) => setForm({ ...form, discount_evidence: e.target.value })} /></label>
                         </fieldset>
                       </div>
+                      {editing ? <p className="mt-2 text-[11px] font-semibold text-gray-600">{tx(`Price and offers here apply to ${editing.color} only. Cards show "From" the cheapest color in stock, with its offer.`, `السعر والعروض هنا للون ${editing.color} بس. الكروت بتعرض "يبدأ من" أرخص لون متاح وعرضه.`)}</p> : null}
                       <p className="mt-2 text-[11px] text-gray-500">{tx('Customers see one offer only when homeX is at least 5% cheaper. A retailer price is never shown as a former homeX price. Stock, photos and publication are not changed here.', 'العميل بيشوف عرض واحد بس لو homeX أرخص 5% على الأقل. سعر المتجر الخارجي عمره ما يتعرض كسعر homeX قديم.')}</p>
-                      <button type="button" disabled={busy} onClick={() => void runPreview(editorEdits(r), 'editor')} className="btn-primary mt-2 disabled:opacity-50">{tx('Review changes', 'مراجعة التغييرات')}</button>
+                      <button type="button" disabled={busy} onClick={() => void runPreview([editorEdit(r)], 'editor')} className="btn-primary mt-2 disabled:opacity-50">{tx('Review changes', 'مراجعة التغييرات')}</button>
                     </td></tr>
                   ) : null}
                 </Fragment>

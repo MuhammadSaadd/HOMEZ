@@ -201,4 +201,23 @@ ok(cp.rows[0].errors.some((e) => /color is required/.test(e)), 'color name requi
 cp = cplan(toCsv(colorCols, [{ parent_sku: P.sku!, color: 'Green', image_urls: 'https://evil.example/x.webp' }]));
 ok(cp.rows[0].errors.some((e) => /store images/.test(e)), 'color images must be store images');
 
+// ---- A color's own previous price (compare_at_price_egp on a color row) ----
+const wasVariants = variants.map((v) => (v.id === V_RED ? { ...v, old_price_egp: 1050 } : v));
+const wasPlan = (csv: string) => planImport(csv, catalog, cats, { imagePrefix: PREFIX }, wasVariants);
+const wasExp = parseCsv(buildExportCsv([colored], wasVariants));
+ok(cell(wasExp[3], 'compare_at_price_egp') === '1050' && cell(wasExp[2], 'compare_at_price_egp') === '', 'export writes each color\'s previous price');
+cp = wasPlan(buildExportCsv(catalog, wasVariants));
+ok(cp.summary.error === 0 && cp.summary.unchanged === catalog.length + 2, 'color previous prices re-import unchanged');
+const wasCols = [...colorCols, 'compare_at_price_egp'];
+cp = wasPlan(toCsv(wasCols, [{ parent_sku: P.sku!, color_id: V_BLACK, color: 'Black', compare_at_price_egp: '1000' }]));
+ok(cp.summary.error === 0 && cp.ops[0]?.fields.old_price_egp === 1000, 'set a color previous price');
+cp = wasPlan(toCsv(wasCols, [{ parent_sku: P.sku!, color_id: V_RED, color: 'Red', compare_at_price_egp: '' }]));
+ok(cp.summary.error === 0 && cp.ops[0]?.fields.old_price_egp === null, 'empty clears a color previous price');
+cp = wasPlan(toCsv(wasCols, [{ parent_sku: P.sku!, color_id: V_BLACK, color: 'Black', compare_at_price_egp: '900' }]));
+ok(cp.rows[0].errors.some((e) => /greater than this color's selling price/.test(e)), 'color previous price must be above that color\'s price');
+cp = wasPlan(toCsv(wasCols, [{ parent_sku: P.sku!, color_id: V_RED, color: 'Red', price_egp: '1100', compare_at_price_egp: '1050' }]));
+ok(cp.rows[0].errors.some((e) => /greater than this color's selling price/.test(e)), 'checked against the new color price in the same row');
+cp = wasPlan(toCsv(['sku', 'compare_at_price_egp'], [{ sku: P.sku!, compare_at_price_egp: '2000' }]));
+ok(cp.rows[0].errors.some((e) => /set compare_at_price_egp on each color row/.test(e)), 'product-level previous price refused on a product sold in colors');
+
 console.log(`catalog import: ${checks} checks passed`);

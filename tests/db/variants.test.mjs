@@ -38,6 +38,8 @@ try {
   }
   const variantsSql = fs.readFileSync(path.join(root, 'supabase/migrations/20261213000100_color_variants.sql'), 'utf8');
   ok(!(await err(() => a.query(variantsSql))), 'all migrations apply; color_variants re-applies');
+  const offersSql = fs.readFileSync(path.join(root, 'supabase/migrations/20261214000100_color_offers.sql'), 'utf8');
+  ok(!(await err(() => a.query(offersSql))), 'color_offers re-applies');
   await a.query(`insert into store_settings (key,value) values ('delivery','{"flat_fee_piastres":5000}') on conflict (key) do update set value=excluded.value`);
 
   const q1 = async (sql, args = []) => (await a.query(sql, args)).rows[0];
@@ -73,6 +75,31 @@ try {
   await a.query('update products set stock=99, stock_count=99, price=5 where id=$1', [p]);
   r = await prod(p);
   ok(r.stock === 4 && r.stock_count === 4 && Number(r.price) === 120 && Number(r.price_egp) === 120, 'direct product writes cannot break the color sum or from-price');
+
+  // ---- "From" price = cheapest color a shopper can buy; each color has its own "was" price ----------------
+  const fp = await product({ price: 999, stock: 0 });
+  const fCheap = (await q1(`insert into product_variants (product_id,variant_name,color,price,stock,sort_order) values ($1,'Chrome','Chrome',100,2,0) returning id`, [fp])).id;
+  const fDear = (await q1(`insert into product_variants (product_id,variant_name,color,price,stock,sort_order) values ($1,'Copper','Copper',130,2,1) returning id`, [fp])).id;
+  await a.query('update product_variants set old_price_egp=110 where id=$1', [fCheap]);
+  await a.query('update product_variants set old_price_egp=150 where id=$1', [fDear]);
+  r = await prod(fp);
+  ok(Number(r.price) === 100 && Number(r.old_price_egp) === 110 && Number(r.old_price) === 110, 'product shows the cheapest color and that color\'s own was-price');
+  await a.query('update product_variants set stock=0 where id=$1', [fCheap]);
+  r = await prod(fp);
+  ok(Number(r.price) === 130 && Number(r.old_price_egp) === 150, 'cheapest color sold out: From price and was-price move to the next color');
+  await a.query('update product_variants set stock=0 where id=$1', [fDear]);
+  r = await prod(fp);
+  ok(Number(r.price) === 100 && Number(r.old_price_egp) === 110 && r.in_stock === false, 'all sold out: back to the cheapest color');
+  await a.query('update product_variants set stock=3 where id=$1', [fCheap]);
+  await a.query('update product_variants set old_price_egp=90 where id=$1', [fCheap]);
+  ok((await variant(fCheap)).old_price_egp === null && (await prod(fp)).old_price_egp === null, 'a was-price not above the color price is cleared');
+  await a.query('update product_variants set price=160 where id=$1', [fDear]);
+  ok((await variant(fDear)).old_price_egp === null, 'raising a color to its was-price clears it');
+  await a.query('update products set old_price_egp=500 where id=$1', [fp]);
+  ok((await prod(fp)).old_price_egp === null, 'product-level was-price cannot be set by hand on a product sold in colors');
+  await a.query('update product_variants set old_price_egp=-5 where id=$1', [fDear]);
+  ok((await variant(fDear)).old_price_egp === null, 'a negative was-price is cleared');
+  ok((await err(() => a.query('update product_variants set price=1, old_price_egp=100000000 where id=$1', [fDear])))?.includes('product_variants_old_price_valid'), 'an absurd was-price is refused');
 
   // ---- stock adjustment ---------------------------------------------------------------------------------
   ok((await err(() => a.query('select adjust_stock($1,null,10,null,$2)', [p, 'x'])))?.includes('VARIANT_REQUIRED'), 'product-level stock edit refused when colors exist');
@@ -122,7 +149,7 @@ try {
 
   // ---- browser access -----------------------------------------------------------------------------------
   await a.query('set role anon');
-  ok((await a.query('select color_ar, sku, sort_order, images from product_variants where product_id=$1', [black])).rows.length === 2, 'browsers read color labels and galleries');
+  ok((await a.query('select color_ar, sku, sort_order, images, old_price_egp from product_variants where product_id=$1', [black])).rows.length === 2, 'browsers read color labels, galleries and was-prices');
   ok((await err(() => a.query('select merged_into_product_id from products limit 1')))?.includes('permission denied'), 'merge pointers are server-only');
   ok((await err(() => a.query('select merge_products_into_variants($1::jsonb)', ['{}'])))?.includes('permission denied'), 'browsers cannot merge');
   await a.query('reset role');
@@ -147,13 +174,30 @@ try {
   const chrome = await product({ name: 'OK0060, Black/Chrome', price: 10499 });
   await a.query('update products set old_price_egp = 12450 where id=$1', [copper]);
   await a.query('update products set old_price_egp = 10900 where id=$1', [chrome]);
+  await a.query(`insert into store_settings (key,value) values
+    ('market_comparisons', $1::jsonb), ('regular_price_review', $2::jsonb)
+    on conflict (key) do update set value=excluded.value`, [
+    JSON.stringify({ items: { [copper]: { price: 13999 }, [chrome]: { price: 12999 }, untouched: { price: 1 } } }),
+    JSON.stringify({ items: { [copper]: { regular: 12450, status: 'approved' } } })]);
   const wasMerge = (await q1('select merge_products_into_variants($1::jsonb) r', [JSON.stringify({ primary_id: copper, name_en: 'OK0060', name_ar: 'OK0060',
     members: [{ product_id: copper, color: 'Black/Copper' }, { product_id: chrome, color: 'Black/Chrome' }] })])).r;
   r = await prod(copper);
   ok(Number(r.price) === 10499 && Number(r.old_price_egp) === 10900, 'was-price follows the cheapest color (10900, not the survivor 12450)');
+  const wasVars = (await a.query('select id, color, old_price_egp from product_variants where product_id=$1 order by sort_order', [copper])).rows;
+  ok(Number(wasVars.find((v) => v.color === 'Black/Copper').old_price_egp) === 12450 && Number(wasVars.find((v) => v.color === 'Black/Chrome').old_price_egp) === 10900, 'each color keeps its own was-price (Copper 12450, Chrome 10900)');
+  const items = async (key) => (await q1('select value from store_settings where key=$1', [key])).value.items;
+  const copperVar = wasVars.find((v) => v.color === 'Black/Copper').id;
+  const chromeVar = wasVars.find((v) => v.color === 'Black/Chrome').id;
+  let mk = await items('market_comparisons');
+  let rv = await items('regular_price_review');
+  ok(mk[copperVar]?.price === 13999 && mk[chromeVar]?.price === 12999 && !mk[copper] && !mk[chrome] && mk.untouched?.price === 1, 'market comparisons moved to their colors (others untouched)');
+  ok(rv[copperVar]?.regular === 12450 && !rv[copper], 'regular-price evidence moved to its color');
   await a.query('select unmerge_product_variants($1)', [wasMerge.merge_id]);
   r = await prod(copper);
   ok(Number(r.price) === 11999 && Number(r.old_price_egp) === 12450, 'undo restores the survivor\'s own was-price');
+  mk = await items('market_comparisons');
+  rv = await items('regular_price_review');
+  ok(mk[copper]?.price === 13999 && mk[chrome]?.price === 12999 && !mk[copperVar] && rv[copper]?.regular === 12450 && mk.untouched?.price === 1, 'undo moves market comparisons and evidence back to the products');
   const plain = await product({ name: 'Grinder, Black', price: 500 });
   const plain2 = await product({ name: 'Grinder, White', price: 450 });
   await a.query('update products set old_price_egp = 600 where id=$1', [plain]);

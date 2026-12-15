@@ -82,6 +82,7 @@ export const VARIANT_PUBLIC_SELECT = [
   'size',
   'capacity',
   'price',
+  'old_price_egp',
   'stock',
   'image',
   'images',

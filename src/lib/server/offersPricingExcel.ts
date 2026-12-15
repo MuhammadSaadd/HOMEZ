@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { MAX_EDITS, OFFER_TYPE_LABEL, parseOfferType, type PricingEdit, type PricingRow } from '@/lib/offersPricing';
+import { MAX_EDITS, OFFER_TYPE_LABEL, parseOfferType, type ColorPriceRow, type PricingEdit, type PricingRow } from '@/lib/offersPricing';
 import { UUID_RE } from '@/lib/adminSessionTokenShared';
 
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
@@ -34,7 +34,7 @@ const COLS = [
 type ColKey = (typeof COLS)[number]['key'];
 const colIndex = (k: ColKey) => COLS.findIndex((c) => c.key === k) + 1;
 const OPTIONAL_COLS = new Set<ColKey>(['variant_id', 'color']);
-/** Offer cells: only meaningful on a product row (a color row carries just its own selling price). */
+/** Offer cells: on a product sold in colors they belong to each color row; the product row's are locked and blank. */
 const OFFER_KEYS: ColKey[] = ['type', 'enabled', 'market_price', 'retailer', 'url', 'observed_date', 'previous_price', 'discount_since', 'discount_evidence'];
 
 function cellText(v: ExcelJS.CellValue): string {
@@ -61,13 +61,13 @@ export async function buildPricingWorkbook(rows: PricingRow[]): Promise<Buffer> 
     'homeX — Prices & Offers workbook',
     `Exported ${new Date().toISOString().replace('T', ' ').slice(0, 16)} UTC · ${rows.length} products`,
     '',
-    'Products sold in colors: the product row is followed by one row per color (with "Color ID" and "Color" filled in). Change each color\'s selling price on its own row; the product shows the cheapest color. Offers (market comparison / homeX discount) stay on the product row; its price cell is read-only.',
+    'Products sold in colors: the product row is followed by one row per color (with "Color ID" and "Color" filled in). Each color has its own selling price, market comparison and homeX discount: edit them on the color\'s row. The product row is a read-only summary (customers see "From" the cheapest color in stock).',
     '',
     'Edit only the YELLOW columns on the "Prices & Offers" sheet. Grey columns are read-only and ignored on upload.',
     'Rows are matched by Product ID (column A), never by row order or name. Do not edit Product ID, SKU, Model or Row version.',
     'BLANK cell = keep the current value. To delete a value write CLEAR (reference price → removes the market comparison; previous homeX price → removes the homeX discount).',
     'Offer type: "Market comparison" (a current price seen at an external Egyptian retailer, with URL + date), "homeX discount" (a documented previous homeX selling price, with date + evidence) or "None".',
-    'Offer enabled: Yes / No. Only one offer is shown per product; enabling one type disables the other.',
+    'Offer enabled: Yes / No. Only one offer is shown per product (or per color); enabling one type disables the other.',
     'Customers only see an offer when homeX is at least 5% cheaper. Never enter a retailer price as a previous homeX price.',
     'Stock, photos, product identity, publication and orders are never changed by this file.',
     'Upload the file in Admin → Offers & Pricing → Upload Excel. You will see every change and every error before anything is saved.',
@@ -77,23 +77,23 @@ export async function buildPricingWorkbook(rows: PricingRow[]): Promise<Buffer> 
   const ws = wb.addWorksheet(SHEET, { views: [{ state: 'frozen', xSplit: 4, ySplit: 1 }] });
   ws.columns = COLS.map((c) => ({ header: c.header, key: c.key, width: c.width }));
   const lockedCells: { row: number; key: ColKey }[] = [];
+  const offerCells = (o: PricingRow | ColorPriceRow) => ({
+    shown: o.shown === 'NONE' ? (o.hidden_reason ? `None (${o.hidden_reason})` : 'None') : OFFER_TYPE_LABEL[o.shown],
+    price: o.price ?? '', type: OFFER_TYPE_LABEL[o.type], enabled: o.enabled ? 'Yes' : 'No',
+    market_price: o.market?.price ?? '', retailer: o.market?.retailer ?? '', url: o.market?.url ?? '', observed_date: o.market?.observed_date ?? '',
+    previous_price: o.discount?.regular ?? '', discount_since: o.discount?.since ?? '', discount_evidence: o.discount?.evidence ?? '',
+    savings: o.savings || '', percent: o.percent ? o.percent / 100 : '', version: o.version,
+  });
+  const summaryRows = new Set<number>();
   for (const r of rows) {
-    const productRow = ws.addRow({
-      id: r.id, sku: r.sku, brand: r.brand, model: r.model, name: r.name, published: r.published ? 'Yes' : 'No',
-      shown: r.shown === 'NONE' ? (r.hidden_reason ? `None (${r.hidden_reason})` : 'None') : OFFER_TYPE_LABEL[r.shown],
-      price: r.price ?? '', type: OFFER_TYPE_LABEL[r.type], enabled: r.enabled ? 'Yes' : 'No',
-      market_price: r.market?.price ?? '', retailer: r.market?.retailer ?? '', url: r.market?.url ?? '', observed_date: r.market?.observed_date ?? '',
-      previous_price: r.discount?.regular ?? '', discount_since: r.discount?.since ?? '', discount_evidence: r.discount?.evidence ?? '',
-      savings: r.savings || '', percent: r.percent ? r.percent / 100 : '', version: r.version,
-    });
-    if (!r.colors?.length) continue;
-    lockedCells.push({ row: productRow.number, key: 'price' });
+    const base = { id: r.id, sku: r.sku, brand: r.brand, model: r.model, name: r.name, published: r.published ? 'Yes' : 'No' };
+    if (!r.colors?.length) { ws.addRow({ ...base, ...offerCells(r) }); continue; }
+    // Summary row: what customers see on cards ("From" the cheapest color in stock). Nothing on it is editable.
+    const productRow = ws.addRow({ ...base, shown: offerCells(r).shown, price: r.price ?? '', savings: r.savings || '', percent: r.percent ? r.percent / 100 : '', version: r.version });
+    summaryRows.add(productRow.number);
+    for (const key of ['price', ...OFFER_KEYS] as ColKey[]) lockedCells.push({ row: productRow.number, key });
     for (const c of r.colors) {
-      const colorRow = ws.addRow({
-        id: r.id, sku: c.sku || r.sku, brand: r.brand, model: r.model, name: `${r.name} — ${c.color}`, published: r.published ? 'Yes' : 'No',
-        shown: '', price: c.price ?? '', version: c.version, variant_id: c.variant_id, color: c.color,
-      });
-      for (const key of OFFER_KEYS) lockedCells.push({ row: colorRow.number, key });
+      ws.addRow({ ...base, sku: c.sku || r.sku, name: `${r.name} — ${c.color}`, ...offerCells(c), variant_id: c.variant_id, color: c.color });
     }
   }
   const header = ws.getRow(1);
@@ -114,7 +114,7 @@ export async function buildPricingWorkbook(rows: PricingRow[]): Promise<Buffer> 
       col.eachCell((cell2, rowNo) => { if (rowNo > 1) cell2.font = { color: { argb: 'FF666666' } }; });
     }
   });
-  // Cells that do not apply to that row (offers on a color row; the derived price of a product sold in colors).
+  // Cells that do not apply to that row (the summary row of a product sold in colors).
   for (const { row, key } of lockedCells) {
     const cell = ws.getCell(row, colIndex(key));
     cell.protection = { locked: true };
@@ -125,7 +125,7 @@ export async function buildPricingWorkbook(rows: PricingRow[]): Promise<Buffer> 
   for (const k of ['observed_date', 'discount_since'] as const) ws.getColumn(colIndex(k)).numFmt = '@';
   const last = rows.length + 1;
   for (let r = 2; r <= last; r++) {
-    if (cellText(ws.getCell(r, colIndex('variant_id')).value)) continue;
+    if (summaryRows.has(r)) continue;
     ws.getCell(r, colIndex('type')).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Market comparison,homeX discount,None"'] };
     ws.getCell(r, colIndex('enabled')).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Yes,No"'] };
   }

@@ -114,6 +114,7 @@ function normalizeVariant(row: VariantRow): ProductVariant {
     size: asString(row, 'size') || undefined,
     capacity: asString(row, 'capacity') || undefined,
     price: 'price' in row && row.price !== null ? asNumber(row, 'price') : undefined,
+    oldPrice: Number(row.old_price_egp) > 0 ? Number(row.old_price_egp) : undefined,
     stock: asNumber(row, 'stock'),
     image: asString(row, 'image') || undefined,
     isActive: asBoolean(row, 'is_active'),
@@ -508,8 +509,12 @@ export default function ProductDetailPage() {
   const displayPrice = selectedVariant?.price ?? product.price;
   const displayStock = selectedVariant ? selectedVariant.stock : product.stockCount;
   const contactForPrice = !hasApprovedPrice({ ...product, price: displayPrice });
-  // Compare-at applies to the product's own selling price only, never to a differently priced variant.
-  const comparePrice = !contactForPrice && displayPrice === product.price ? validCompareAt(displayPrice, product.oldPrice) : null;
+  // Each color has its own "was" price; a product without colors uses the product's.
+  const comparePrice = contactForPrice
+    ? null
+    : selectedVariant
+      ? validCompareAt(displayPrice, selectedVariant.oldPrice)
+      : displayPrice === product.price ? validCompareAt(displayPrice, product.oldPrice) : null;
   const discountPercent = comparePrice ? discountPercentOf(displayPrice, comparePrice) : 0;
   // Sold in colors but the colors did not load (network/database error): a line without a color cannot be ordered,
   // so hide the order buttons and say so instead of letting "Add to cart" do nothing.
@@ -786,8 +791,9 @@ export default function ProductDetailPage() {
                   {language === 'ar' ? `وفر ${formatPrice(savingsEGP, language)}` : `Save ${formatPrice(savingsEGP, language)}`}
                 </p>
               )}
-              {!contactForPrice && !comparePrice && displayPrice === product.price ? (
-                <MarketComparison productId={product.id} price={displayPrice} />
+              {!contactForPrice && !comparePrice && (selectedVariant || displayPrice === product.price) ? (
+                // Market comparisons are kept per color (the listing was checked for that color's model).
+                <MarketComparison productId={selectedVariant?.id ?? product.id} price={displayPrice} />
               ) : null}
               {contactForPrice ? (
                 <p className="mt-3 text-sm font-semibold text-store-muted">
@@ -918,6 +924,19 @@ export default function ProductDetailPage() {
                       ) : null}
                       <p className="mt-2 text-xs font-bold text-gray-700">
                         {formatPrice(variant.price ?? product.price, language)}
+                        {(() => {
+                          const was = validCompareAt(variant.price ?? product.price, variant.oldPrice);
+                          if (!was) return null;
+                          // Own line, so the struck price and badge never overflow a narrow color button.
+                          return (
+                            <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                              <span className="font-medium text-store-muted line-through">{formatPrice(was, language)}</span>
+                              <span className="rounded bg-homex-terracotta-ink px-1 py-px text-[10px] font-bold text-white">
+                                {language === 'ar' ? `خصم ${discountPercentOf(variant.price ?? product.price, was)}%` : `-${discountPercentOf(variant.price ?? product.price, was)}%`}
+                              </span>
+                            </span>
+                          );
+                        })()}
                         <span className="block pt-1 text-[11px] font-semibold text-store-muted md:inline md:ms-2 md:text-xs">
                           {stockLabel(stockStateOf(variant.stock), language === 'ar')}
                         </span>

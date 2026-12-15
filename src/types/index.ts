@@ -102,6 +102,8 @@ export interface ProductVariant {
   size?: string;
   capacity?: string;
   price?: number;
+  /** This color's own documented previous homeX price ("was" price); shown only when above its price. */
+  oldPrice?: number;
   stock: number;
   image?: string;
   isActive: boolean;

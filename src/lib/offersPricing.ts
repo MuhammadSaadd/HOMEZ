@@ -5,6 +5,8 @@
  *  - DISCOUNT: a documented previous homeX selling price (products.old_price_egp + 'regular_price_review' approval).
  * At most one is shown to customers: an active homeX discount takes precedence (storefront rule), so enabling one type
  * through this editor disables the other to keep the stored state unambiguous.
+ * Products sold in colors: each color is priced and offered on its own (product_variants.price / old_price_egp, and
+ * both settings stores keyed by the color id). The product row then only summarises the cheapest color in stock.
  */
 import { UUID_RE } from '@/lib/adminSessionTokenShared';
 import { MAX_REFERENCE_DISCOUNT_PERCENT, MIN_MARKET_SAVING_PERCENT, marketComparisonOf, marketRetailerOf, validCompareAt } from '@/lib/pricing';
@@ -27,12 +29,22 @@ export type PricingRow = {
   colors?: ColorPriceRow[];
 };
 
-export type ColorPriceRow = { variant_id: string; color: string; sku: string; price: number | null; version: string };
+/** One color of a product sold in colors: its own price and offers (same shape as a product row's offer state). */
+export type ColorPriceRow = {
+  variant_id: string; color: string; sku: string;
+  price: number | null;
+  compare_at: number | null;
+  market: PricingRow['market'];
+  discount: PricingRow['discount'];
+  shown: OfferType; type: OfferType; enabled: boolean;
+  savings: number; percent: number; hidden_reason: string;
+  version: string;
+};
 
 /** undefined = keep the current value; null = clear it explicitly; otherwise the new value. */
 export type PricingEdit = {
   id: string; version?: string; sku?: string; model?: string; row?: number;
-  /** Set for a color row: only `price` applies (the color's selling price). */
+  /** Set for a color row: the edit applies to that color's price and offers. */
   variant_id?: string;
   price?: number | null;
   type?: OfferType;
@@ -60,8 +72,8 @@ export function rowVersion(r: Pick<PricingRow, 'price' | 'compare_at' | 'market'
   return hashString(JSON.stringify([r.price, r.compare_at, r.market, r.discount]));
 }
 
-export function colorVersion(price: number | null): string {
-  return hashString(JSON.stringify(['color', price]));
+export function colorVersion(r: Pick<ColorPriceRow, 'price' | 'compare_at' | 'market' | 'discount'>): string {
+  return hashString(JSON.stringify(['color', r.price, r.compare_at, r.market, r.discount]));
 }
 
 function hashString(s: string): string {
@@ -92,46 +104,64 @@ export function buildRow(base: Omit<PricingRow, 'shown' | 'type' | 'enabled' | '
   return { ...base, shown: d.shown, type, enabled, savings: d.savings, percent: d.percent, hidden_reason: d.hidden, version: rowVersion(base) };
 }
 
+/** Offer state for one color, derived exactly like a product row's. */
+export function buildColorRow(base: Pick<ColorPriceRow, 'variant_id' | 'color' | 'sku' | 'price' | 'compare_at' | 'market' | 'discount'>): ColorPriceRow {
+  const r = buildRow({ id: '', sku: base.sku, brand: '', model: '', name: '', published: true, price: base.price, compare_at: base.compare_at, market: base.market, discount: base.discount });
+  return {
+    ...base, shown: r.shown, type: r.type, enabled: r.enabled, savings: r.savings, percent: r.percent,
+    hidden_reason: r.hidden_reason, version: colorVersion(base),
+  };
+}
+
+/** A color seen as a product row, so the product planner validates its price and offers with the same rules. */
+export function colorSubject(cur: PricingRow, c: ColorPriceRow): PricingRow {
+  return {
+    ...cur, sku: c.sku || cur.sku, name: `${cur.name} — ${c.color}`,
+    price: c.price, compare_at: c.compare_at, market: c.market, discount: c.discount,
+    shown: c.shown, type: c.type, enabled: c.enabled, savings: c.savings, percent: c.percent, hidden_reason: c.hidden_reason,
+    version: c.version, colors: undefined,
+  };
+}
+
 function validDate(d: string) { return DATE_RE.test(d) && d >= '2020-01-01' && d <= todayIso() && !Number.isNaN(Date.parse(d)); }
 function money(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) && Number.isInteger(n) && n > 0 && n < 100_000_000 ? n : null;
 }
 
-/** Plans a color row: only the color's selling price can change; offers belong to the product row. */
+/**
+ * Plans a color row: the color's selling price and its own offers, validated with the product rules against that
+ * color's price. Stored under the color (product_variants.old_price_egp; settings keyed by the color id).
+ */
 export function planColorRow(cur: PricingRow | undefined, e: PricingEdit): PlannedRow {
   const color = cur?.colors?.find((c) => c.variant_id === e.variant_id);
-  const out: PlannedRow = {
-    id: e.id, row: e.row, variant_id: e.variant_id, sku: color?.sku || cur?.sku || e.sku || '',
-    name: cur ? `${cur.brand} ${cur.model} — ${color?.color ?? '?'}`.trim() : '', changes: [], errors: [], warnings: [],
-  };
-  if (!cur) { out.errors.push('Unknown product ID.'); return out; }
-  if (!color) { out.errors.push('This color no longer exists for the product (it was removed or the product ID changed); download a fresh copy.'); return out; }
-  const offerFields = [e.type, e.enabled, e.market_price, e.retailer, e.url, e.observed_date, e.previous_price, e.discount_since, e.discount_evidence];
-  if (offerFields.some((v) => v !== undefined)) out.errors.push('Offers are set on the product row, not on a color row.');
-  if (e.price === null) out.errors.push('A color price cannot be cleared here.');
-  else if (e.price !== undefined && String(e.price).trim() !== String(color.price ?? '').trim()) {
-    const p = money(e.price);
-    if (p === null) out.errors.push('Color price must be a whole number of EGP above 0.');
-    else {
-      out.changes.push({ field: `Price (${color.color})`, from: fmt(color.price), to: fmt(p) });
-      out.color_next = { price: p, from: color.price };
-      if (color.price && Math.abs(p - color.price) / color.price > 0.4) out.warnings.push(`Large price change (${Math.round((Math.abs(p - color.price) / color.price) * 100)}%) — double-check.`);
-      if (cur.compare_at && cur.compare_at <= Math.min(p, ...cur.colors!.filter((c) => c.variant_id !== color.variant_id).map((c) => c.price ?? Infinity))) {
-        out.warnings.push('The cheapest color price would reach the previous homeX price, so the homeX discount will be removed.');
-      }
-      if (!cur.published) out.warnings.push('Product is not published; the price is saved but customers cannot see it.');
-    }
+  if (!cur || !color) {
+    return {
+      id: e.id, row: e.row, variant_id: e.variant_id, sku: color?.sku || cur?.sku || e.sku || '',
+      name: cur ? `${cur.brand} ${cur.model} — ?`.trim() : '', changes: [], errors: [
+        !cur ? 'Unknown product ID.' : 'This color no longer exists for the product (it was removed or the product ID changed); download a fresh copy.',
+      ], warnings: [],
+    };
   }
-  if (out.changes.length && e.version !== undefined && e.version !== color.version) {
-    out.errors.push('This color was changed after your export/page load; download a fresh copy and redo this row.');
-  }
+  // SKU / model cells on a color row show the color's SKU and the product model: not identity checks here.
+  const out = planProductRow(colorSubject(cur, color), { ...e, variant_id: undefined, sku: undefined, model: undefined });
+  out.variant_id = color.variant_id;
+  out.name = `${cur.brand} ${cur.model} — ${color.color}`.trim();
+  out.changes = out.changes.map((c) => ({ ...c, field: `${c.field} (${color.color})` }));
+  out.errors = out.errors.map((x) => x
+    .replace('The homeX price cannot be cleared here.', 'A color price cannot be cleared here.')
+    .replace('This product was changed after', 'This color was changed after'));
+  if (out.next && out.next.price !== color.price && out.next.price !== null) out.color_next = { price: out.next.price, from: color.price };
   return out;
 }
 
-/** Plans one row: computes the desired state, validates it and lists only the fields that actually change. */
+/** Plans one row (a product row, or a color row of a product sold in colors). */
 export function planRow(cur: PricingRow | undefined, input: PricingEdit): PlannedRow {
-  if (input.variant_id) return planColorRow(cur, input);
+  return input.variant_id ? planColorRow(cur, input) : planProductRow(cur, input);
+}
+
+/** Plans one product row: computes the desired state, validates it and lists only the fields that actually change. */
+function planProductRow(cur: PricingRow | undefined, input: PricingEdit): PlannedRow {
   let e = input;
   const out: PlannedRow = { id: e.id, row: e.row, sku: cur?.sku ?? e.sku ?? '', name: cur ? `${cur.brand} ${cur.model}`.trim() : '', changes: [], errors: [], warnings: [] };
   if (!cur) { out.errors.push('Unknown product ID.'); return out; }
@@ -151,6 +181,13 @@ export function planRow(cur: PricingRow | undefined, input: PricingEdit): Planne
   if (same(e.discount_evidence, cur.discount?.evidence)) e.discount_evidence = undefined;
   if (e.market_price === null && !cur.market) e.market_price = undefined;
   if (e.previous_price === null && !cur.discount) e.previous_price = undefined;
+
+  // Sold in colors: price and offers are set per color; the product row only summarises the cheapest color.
+  if (cur.colors?.length) {
+    const offerEdit = [e.market_price, e.url, e.observed_date, e.retailer, e.previous_price, e.discount_since, e.discount_evidence].some((v) => v !== undefined)
+      || (e.type !== undefined && e.type !== cur.type) || (e.enabled !== undefined && e.enabled !== cur.enabled);
+    if (offerEdit) out.errors.push('This product is sold in colors: set the market comparison or homeX discount on each color row.');
+  }
 
   // Price
   let price = cur.price;
